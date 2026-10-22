@@ -1,4 +1,4 @@
--- Migration 4/7: giỏ hàng, mã giảm giá, đơn hàng, thanh toán, trả hàng, sổ cái ví
+-- Migration 4/7: giỏ hàng, mã giảm giá, đơn hàng, thanh toán, trả hàng
 
 set search_path = public, extensions;
 
@@ -19,6 +19,7 @@ create table cart_items (
   updated_at timestamptz not null default now(),
   unique (cart_id, book_id)
 );
+create index idx_cart_items_cart on cart_items(cart_id);
 create index idx_cart_items_book on cart_items(book_id);
 
 create table coupons (
@@ -69,10 +70,9 @@ create table orders (
   delivered_at      timestamptz,
   completed_at      timestamptz,
   cancelled_at      timestamptz,
-  cancel_reason     text,
-  cancelled_by      actor_type,
   created_at        timestamptz not null default now(),
   updated_at        timestamptz not null default now(),
+  check (discount_amount <= subtotal),
   check (total_amount = subtotal - discount_amount + shipping_fee),
   constraint uq_orders_user_idempotency unique (user_id, idempotency_key)
 );
@@ -119,29 +119,39 @@ create table coupon_usages (
 create index idx_coupon_usages_coupon_user on coupon_usages(coupon_id, user_id);
 
 create table payments (
-  id         uuid primary key default gen_random_uuid(),
-  order_id   uuid not null unique references orders(id) on delete cascade,
-  method     payment_method not null,
-  amount     bigint not null check (amount > 0),
-  status     payment_status not null default 'pending',
-  paid_at    timestamptz,
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  id                     uuid primary key default gen_random_uuid(),
+  order_id               uuid not null unique references orders(id) on delete cascade,
+  method                 payment_method not null,
+  amount                 bigint not null check (amount > 0),
+  status                 payment_status not null default 'pending',
+  transfer_ref           varchar(50) unique,
+  qr_code_url            text,
+  expires_at             timestamptz,
+  webhook_received_at    timestamptz,
+  gateway_transaction_id varchar(100),
+  paid_at                timestamptz,
+  created_at             timestamptz not null default now(),
+  updated_at             timestamptz not null default now()
 );
 
 create table return_requests (
-  id            uuid primary key default gen_random_uuid(),
-  order_id      uuid not null references orders(id),
-  user_id       uuid not null references users(id),
-  reason        text not null,
-  image_urls    text[],
-  status        return_status not null default 'requested',
-  refund_amount bigint check (refund_amount >= 0),
-  admin_note    text,
-  reviewed_by   uuid references users(id),
-  reviewed_at   timestamptz,
-  created_at    timestamptz not null default now(),
-  updated_at    timestamptz not null default now()
+  id                    uuid primary key default gen_random_uuid(),
+  order_id              uuid not null references orders(id),
+  user_id               uuid not null references users(id),
+  reason                text not null,
+  image_urls            text[],
+  status                return_status not null default 'requested',
+  refund_amount         bigint check (refund_amount >= 0),
+  bank_name             varchar(100),
+  bank_account_number   varchar(30),
+  bank_account_name     varchar(100),
+  refund_transferred_at timestamptz,
+  refund_transfer_note  text,
+  admin_note            text,
+  reviewed_by           uuid references users(id),
+  reviewed_at           timestamptz,
+  created_at            timestamptz not null default now(),
+  updated_at            timestamptz not null default now()
 );
 create index idx_return_requests_user on return_requests(user_id);
 -- Mỗi đơn chỉ có một yêu cầu "đang mở"
@@ -152,21 +162,7 @@ create table return_request_items (
   id                uuid primary key default gen_random_uuid(),
   return_request_id uuid not null references return_requests(id) on delete cascade,
   order_item_id     uuid not null references order_items(id),
-  quantity          int not null check (quantity > 0)
+  quantity          int not null check (quantity > 0),
+  unique (return_request_id, order_item_id)
 );
 create index idx_return_items_request on return_request_items(return_request_id);
-
--- Sổ cái ví: chỉ thêm dòng mới, không sửa/xóa dòng cũ
-create table wallet_transactions (
-  id                bigint generated always as identity primary key,
-  user_id           uuid not null references wallets(user_id),
-  type              wallet_tx_type not null,
-  amount            bigint not null check (amount <> 0),
-  balance_after     bigint not null check (balance_after >= 0),
-  order_id          uuid references orders(id),
-  return_request_id uuid references return_requests(id),
-  note              text,
-  created_at        timestamptz not null default now()
-);
-create index idx_wallet_tx_user  on wallet_transactions(user_id, created_at desc);
-create index idx_wallet_tx_order on wallet_transactions(order_id);
