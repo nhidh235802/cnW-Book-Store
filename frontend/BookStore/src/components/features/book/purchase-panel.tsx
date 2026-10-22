@@ -1,0 +1,27 @@
+"use client";
+
+import { useState } from "react";
+import { QuantityStepper } from "@/components/features/cart/cart-item-row";
+import { WishlistButton } from "@/components/features/wishlist/wishlist-button";
+import type { Book } from "@/types/book";
+import { AddToCartButton } from "./add-to-cart-button";
+
+export function PurchasePanel({ book }: { book: Book }) {
+  const [quantity, setQuantity] = useState(1);
+  const inStock = book.stock > 0;
+
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <QuantityStepper value={quantity} onChange={(q) => setQuantity(Math.min(q, book.stock))} />
+      <AddToCartButton
+        book={book}
+        quantity={quantity}
+        size="lg"
+        showIcon
+        className="flex-1 sm:flex-none"
+      />
+      <WishlistButton bookId={book.id} className="size-12 border border-line shadow-none" />
+      {!inStock && <p className="w-full text-xs text-[#9a3a2a]">Currently out of stock.</p>}
+    </div>
+  );
+}

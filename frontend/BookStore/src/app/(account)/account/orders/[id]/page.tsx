@@ -1,0 +1,74 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { BookCover } from "@/components/common/book-cover";
+import { Icon } from "@/components/common/icon";
+import { AddressLines } from "@/components/features/address/address-card";
+import { OrderSummaryRows } from "@/components/features/cart/cart-view";
+import { OrderStatusBadge } from "@/components/features/order/order-card";
+import { getOrderById, getOrders } from "@/lib/api/account";
+import { formatDate } from "@/lib/utils/format-date";
+import { formatPrice } from "@/lib/utils/format-price";
+
+export async function generateStaticParams() {
+  const orders = await getOrders();
+  return orders.map((order) => ({ id: order.id }));
+}
+
+export async function generateMetadata({ params }: PageProps<"/account/orders/[id]">): Promise<Metadata> {
+  const order = await getOrderById((await params).id);
+  return { title: order ? `Order ${order.orderNumber}` : "Order" };
+}
+
+export default async function OrderDetailPage({ params }: PageProps<"/account/orders/[id]">) {
+  const order = await getOrderById((await params).id);
+  if (!order) notFound();
+
+  return (
+    <section>
+      <Link href="/account/orders" className="inline-flex items-center gap-1 text-xs text-muted hover:text-foreground">
+        <Icon name="chevron-left" size={12} /> All orders
+      </Link>
+      <div className="mt-4 mb-6 flex flex-wrap items-center gap-3">
+        <h1 className="font-serif text-3xl">Order {order.orderNumber}</h1>
+        <OrderStatusBadge status={order.status} />
+      </div>
+      <p className="-mt-4 mb-8 text-sm text-muted">Placed {formatDate(order.date)}</p>
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
+        <ul className="divide-y divide-line rounded-sm border border-line bg-surface px-5">
+          {order.items.map((item) => (
+            <li key={item.bookId} className="flex items-center gap-4 py-4">
+              <Link href={`/books/${item.slug}`} className="w-14 shrink-0">
+                <BookCover title={item.title} authorName={item.authorName} cover={item.cover} />
+              </Link>
+              <div className="flex-1">
+                <Link href={`/books/${item.slug}`} className="font-serif hover:underline">
+                  {item.title}
+                </Link>
+                <p className="text-xs text-muted">
+                  {item.authorName} · Qty {item.quantity}
+                </p>
+              </div>
+              <span className="text-sm">{formatPrice(item.price * item.quantity)}</span>
+            </li>
+          ))}
+        </ul>
+
+        <div className="space-y-4">
+          <div className="rounded-sm border border-line bg-surface p-5">
+            <OrderSummaryRows subtotal={order.subtotal} shipping={order.shipping} total={order.total} />
+          </div>
+          <div className="rounded-sm border border-line bg-surface p-5">
+            <p className="eyebrow mb-3">Ship to</p>
+            <AddressLines address={order.shippingAddress} />
+          </div>
+          <div className="rounded-sm border border-line bg-surface p-5">
+            <p className="eyebrow mb-2">Payment</p>
+            <p className="text-sm">{order.paymentSummary}</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

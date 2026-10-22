@@ -1,0 +1,68 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { AccountSection } from "@/components/features/account/account-section";
+import { StatCard } from "@/components/features/account/stat-card";
+import { OrderCard } from "@/components/features/order/order-card";
+import { getAddresses, getCurrentUser, getOrders } from "@/lib/api/account";
+import { formatDate } from "@/lib/utils/format-date";
+import { formatPrice } from "@/lib/utils/format-price";
+
+export const metadata: Metadata = { title: "My account" };
+
+export default async function AccountPage() {
+  const [user, orders, addresses] = await Promise.all([getCurrentUser(), getOrders(), getAddresses()]);
+  const totalSpent = orders.reduce((sum, order) => sum + order.total, 0);
+  const booksOwned = orders.flatMap((order) => order.items).reduce((sum, item) => sum + item.quantity, 0);
+
+  return (
+    <AccountSection
+      title={`Welcome back, ${user.fullName.split(" ").at(-1)}`}
+      description={`Member since ${formatDate(user.memberSince)}`}
+    >
+      <div className="grid gap-4 sm:grid-cols-3">
+        <StatCard label="Orders" value={orders.length} icon="package" />
+        <StatCard label="Books collected" value={booksOwned} icon="book-open" />
+        <StatCard label="Total spent" value={formatPrice(totalSpent)} icon="credit-card" />
+      </div>
+
+      <div className="mt-10 flex items-center justify-between">
+        <h2 className="font-serif text-xl">Recent orders</h2>
+        <Link href="/account/orders" className="text-xs text-muted hover:text-foreground">
+          View all
+        </Link>
+      </div>
+      <div className="mt-4 space-y-3">
+        {orders.slice(0, 2).map((order) => (
+          <OrderCard key={order.id} order={order} />
+        ))}
+      </div>
+
+      <div className="mt-10 grid gap-4 md:grid-cols-2">
+        <div className="rounded-sm border border-line bg-surface p-5">
+          <p className="eyebrow">Profile</p>
+          <p className="mt-3 text-sm">{user.fullName}</p>
+          <p className="text-sm text-muted">{user.email}</p>
+          <p className="text-sm text-muted">{user.phone}</p>
+          <Link href="/account/settings" className="mt-4 inline-block text-xs underline underline-offset-4">
+            Edit profile
+          </Link>
+        </div>
+        <div className="rounded-sm border border-line bg-surface p-5">
+          <p className="eyebrow">Default address</p>
+          {addresses
+            .filter((address) => address.isDefault)
+            .map((address) => (
+              <p key={address.id} className="mt-3 text-sm leading-relaxed text-muted">
+                {address.line1}
+                <br />
+                {address.city}, {address.country}
+              </p>
+            ))}
+          <Link href="/account/addresses" className="mt-4 inline-block text-xs underline underline-offset-4">
+            Manage addresses
+          </Link>
+        </div>
+      </div>
+    </AccountSection>
+  );
+}
