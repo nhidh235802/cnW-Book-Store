@@ -1,0 +1,87 @@
+import Image from "next/image";
+import Link from "next/link";
+import { BookCover } from "@/components/common/book-cover";
+import { RatingBadge } from "@/components/common/rating";
+import { WishlistButton } from "@/components/features/wishlist/wishlist-button";
+import { cn } from "@/lib/utils/cn";
+import { formatPrice } from "@/lib/utils/format-price";
+import type { Book } from "@/types/book";
+import { AddToCartButton } from "./add-to-cart-button";
+
+interface BookCardProps {
+  book: Book;
+  /** "compact" matches the Best Sellers row, "feature" the New Arrivals row. */
+  variant?: "compact" | "feature";
+}
+
+export function BookCard({ book, variant = "compact" }: BookCardProps) {
+  const isFeature = variant === "feature";
+
+  return (
+    <article className="group flex h-full flex-col rounded-card bg-surface p-4 shadow-card transition-shadow hover:shadow-md">
+      <div className="relative">
+        <Link
+          href={`/books/${book.slug}`}
+          className={cn(
+            "relative flex items-center justify-center overflow-hidden bg-cream",
+            isFeature ? "aspect-3/4" : "aspect-2/3",
+          )}
+        >
+          {book.coverImage ? (
+            <Image
+              src={book.coverImage}
+              alt={`${book.title} by ${book.authorName}`}
+              fill
+              sizes="(min-width: 1024px) 240px, (min-width: 640px) 33vw, 50vw"
+              className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+            />
+          ) : (
+            <div className="w-[64%]">
+              <BookCover title={book.title} authorName={book.authorName} cover={book.cover} />
+            </div>
+          )}
+        </Link>
+        {isFeature && book.badge && (
+          <span className="absolute top-2 left-2 bg-background/90 px-1 py-0.5 text-label font-medium tracking-[0.55px] text-black uppercase shadow-xs">
+            {book.badge}
+          </span>
+        )}
+        {!isFeature && <WishlistButton bookId={book.id} className="absolute top-2 right-2" />}
+      </div>
+
+      <div className="flex flex-1 flex-col pt-4">
+        <RatingBadge value={book.rating} suffix={isFeature && book.isNewArrival ? "(New)" : "/ 5.0"} />
+        <h3
+          className={cn(
+            "mt-1 font-serif text-card-title font-semibold text-black",
+            !isFeature && "truncate",
+          )}
+        >
+          <Link href={`/books/${book.slug}`} className="hover:underline">
+            {book.title}
+          </Link>
+        </h3>
+        <p className="mt-1 truncate text-meta text-muted">{book.authorName}</p>
+        <div className="mt-auto flex items-center justify-between gap-2 pt-5">
+          <span className="text-ui font-semibold text-black">{formatPrice(book.price)}</span>
+          <AddToCartButton
+            book={book}
+            label={isFeature ? "Add to cart" : "Add"}
+            showIcon={!isFeature}
+            className={isFeature ? "px-4" : undefined}
+          />
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export function BookGrid({ books, variant }: { books: Book[]; variant?: BookCardProps["variant"] }) {
+  return (
+    <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-8">
+      {books.map((book) => (
+        <BookCard key={book.id} book={book} variant={variant} />
+      ))}
+    </div>
+  );
+}
