@@ -51,7 +51,8 @@ create table orders (
                     default ('DH' || to_char(now() at time zone 'Asia/Ho_Chi_Minh', 'YYMMDD')
                              || lpad(nextval('order_code_seq')::text, 6, '0')),
   user_id           uuid not null references users(id),
-  status            order_status not null default 'pending_confirmation',
+  -- BEFORE INSERT bên dưới chọn trạng thái ban đầu theo phương thức thanh toán.
+  status            order_status not null,
   payment_method    payment_method not null,
   idempotency_key   varchar(64) not null,
   recipient_name    varchar(100) not null,
@@ -74,11 +75,43 @@ create table orders (
   updated_at        timestamptz not null default now(),
   check (discount_amount <= subtotal),
   check (total_amount = subtotal - discount_amount + shipping_fee),
-  constraint uq_orders_user_idempotency unique (user_id, idempotency_key)
+  constraint uq_orders_user_idempotency unique (user_id, idempotency_key),
+  -- Khóa tham chiếu để payments/return_requests không lệch dữ liệu đơn gốc.
+  constraint uq_orders_payment_terms unique (id, payment_method, total_amount),
+  constraint uq_orders_transfer_ref unique (id, code),
+  constraint uq_orders_owner unique (id, user_id),
+  constraint ck_orders_method_status check (
+    (payment_method = 'cod' and status not in ('pending_payment', 'cancelled'))
+    or (payment_method = 'banking' and status <> 'pending_confirmation')
+  )
 );
 create index idx_orders_status_created on orders(status, created_at);
 create index idx_orders_user_created   on orders(user_id, created_at desc);
 create index idx_orders_coupon         on orders(coupon_id);
+
+create or replace function public.init_order_status()
+returns trigger
+language plpgsql
+as $$
+declare
+  initial_status order_status;
+begin
+  initial_status := case when new.payment_method = 'banking'
+                         then 'pending_payment'::order_status
+                         else 'pending_confirmation'::order_status end;
+  if new.status is null then
+    new.status := initial_status;
+  elsif new.status <> initial_status then
+    raise exception 'Invalid initial status % for payment method %', new.status, new.payment_method
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger trg_orders_init_status
+before insert on orders
+for each row execute function public.init_order_status();
 
 create table order_items (
   id             uuid primary key default gen_random_uuid(),
@@ -120,7 +153,7 @@ create index idx_coupon_usages_coupon_user on coupon_usages(coupon_id, user_id);
 
 create table payments (
   id                     uuid primary key default gen_random_uuid(),
-  order_id               uuid not null unique references orders(id) on delete cascade,
+  order_id               uuid not null unique,
   method                 payment_method not null,
   amount                 bigint not null check (amount > 0),
   status                 payment_status not null default 'pending',
@@ -128,32 +161,74 @@ create table payments (
   qr_code_url            text,
   expires_at             timestamptz,
   webhook_received_at    timestamptz,
-  gateway_transaction_id varchar(100),
+  gateway_transaction_id varchar(100) unique
+                         check (length(btrim(gateway_transaction_id)) > 0),
   paid_at                timestamptz,
   created_at             timestamptz not null default now(),
-  updated_at             timestamptz not null default now()
+  updated_at             timestamptz not null default now(),
+  constraint fk_payments_order_terms foreign key (order_id, method, amount)
+    references orders(id, payment_method, total_amount) on delete cascade,
+  constraint fk_payments_transfer_ref foreign key (order_id, transfer_ref)
+    references orders(id, code) on delete cascade,
+  constraint ck_payments_method_details check (
+    (method = 'banking'
+      and transfer_ref is not null
+      and qr_code_url is not null and length(btrim(qr_code_url)) > 0
+      and expires_at is not null and expires_at > created_at)
+    or (method = 'cod'
+      and transfer_ref is null and qr_code_url is null and expires_at is null
+      and webhook_received_at is null and gateway_transaction_id is null
+      and status <> 'expired')
+  ),
+  constraint ck_payments_paid_details check (
+    status not in ('success', 'refunded')
+    or (paid_at is not null
+      and (method = 'cod'
+        or (webhook_received_at is not null and gateway_transaction_id is not null)))
+  )
 );
+
+-- amount là số tiền phải trả (= orders.total_amount), không phải số tiền webhook nhận được.
+-- Số tiền thực nhận, chuyển dư/thiếu và tiền đến sau khi hết hạn cần được đối soát
+-- ở handler sau này; không xác nhận lại đơn cancelled hoặc cộng lại kho lần nữa.
+-- expires_at được tính từ cùng banking_qr_ttl_minutes dùng cho delayed job.
+-- Webhook và worker phải đổi trạng thái có điều kiện trong cùng transaction với
+-- cập nhật payments, stock, coupon_usages và order_status_history.
+create index idx_payments_pending_expiry on payments(expires_at)
+  where method = 'banking' and status = 'pending';
 
 create table return_requests (
   id                    uuid primary key default gen_random_uuid(),
-  order_id              uuid not null references orders(id),
+  order_id              uuid not null,
   user_id               uuid not null references users(id),
   reason                text not null,
   image_urls            text[],
   status                return_status not null default 'requested',
   refund_amount         bigint check (refund_amount >= 0),
-  bank_name             varchar(100),
-  bank_account_number   varchar(30),
-  bank_account_name     varchar(100),
+  bank_name             varchar(100) not null check (length(btrim(bank_name)) > 0),
+  bank_account_number   varchar(30) not null check (length(btrim(bank_account_number)) > 0),
+  bank_account_name     varchar(100) not null check (length(btrim(bank_account_name)) > 0),
   refund_transferred_at timestamptz,
   refund_transfer_note  text,
   admin_note            text,
   reviewed_by           uuid references users(id),
   reviewed_at           timestamptz,
   created_at            timestamptz not null default now(),
-  updated_at            timestamptz not null default now()
+  updated_at            timestamptz not null default now(),
+  constraint fk_return_requests_order_owner foreign key (order_id, user_id)
+    references orders(id, user_id),
+  constraint ck_return_requests_refund_amount check (
+    status not in ('approved', 'completed') or refund_amount is not null
+  ),
+  constraint ck_return_requests_transfer check (
+    (status = 'completed' and refund_transferred_at is not null
+      and refund_transfer_note is not null and length(btrim(refund_transfer_note)) > 0)
+    or (status <> 'completed' and refund_transferred_at is null)
+  )
 );
 create index idx_return_requests_user on return_requests(user_id);
+-- Index một phần bên dưới không bao phủ các yêu cầu đã đóng khi tra lịch sử đơn.
+create index idx_return_requests_order on return_requests(order_id);
 -- Mỗi đơn chỉ có một yêu cầu "đang mở"
 create unique index uq_return_requests_open on return_requests(order_id)
   where status in ('requested', 'approved');
@@ -166,3 +241,15 @@ create table return_request_items (
   unique (return_request_id, order_item_id)
 );
 create index idx_return_items_request on return_request_items(return_request_id);
+
+-- Quy tắc liên bảng khi duyệt trả hàng (transaction + khóa đơn gốc):
+-- order_item phải thuộc đơn của return_request; tổng lượng approved/completed
+-- cộng lượng đang duyệt không được vượt order_items.quantity.
+-- Hoàn một phần phải phân bổ giảm giá trên từng dòng trước, rồi phân bổ giá trị
+-- sau giảm theo quantity thực trả, không lấy toàn bộ line_total cho một cuốn.
+-- Dùng phân bổ lũy kế: floor(net_line_total * total_returned_qty / bought_qty)
+-- trừ số tiền đã hoàn của dòng đó; dùng numeric khi nhân để tránh tràn bigint.
+-- Tổng refund_amount không vượt subtotal - discount_amount, không hoàn phí ship.
+-- Chỉ completed sau khi chuyển khoản; cập nhật payments.refunded cùng transaction.
+-- Việc cho phép yêu cầu bổ sung khi đơn đã returned cần được chốt ở service;
+-- schema giữ nhiều yêu cầu lịch sử và chỉ cho phép một yêu cầu đang mở mỗi đơn.
