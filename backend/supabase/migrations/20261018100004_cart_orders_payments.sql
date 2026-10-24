@@ -50,7 +50,9 @@ create table orders (
   code              varchar(20) not null unique
                     default ('DH' || to_char(now() at time zone 'Asia/Ho_Chi_Minh', 'YYMMDD')
                              || lpad(nextval('order_code_seq')::text, 6, '0')),
-  user_id           uuid not null references users(id),
+  -- Null = đơn của guest (chỉ banking, không coupon, thông báo qua guest_email + recipient_phone).
+  user_id           uuid references users(id),
+  guest_email       citext,
   -- BEFORE INSERT bên dưới chọn trạng thái ban đầu theo phương thức thanh toán.
   status            order_status not null,
   payment_method    payment_method not null,
@@ -68,9 +70,11 @@ create table orders (
   paid_at           timestamptz,
   confirmed_at      timestamptz,
   shipped_at        timestamptz,
+  refused_at        timestamptz,
   delivered_at      timestamptz,
   completed_at      timestamptz,
   cancelled_at      timestamptz,
+  returned_at       timestamptz,
   created_at        timestamptz not null default now(),
   updated_at        timestamptz not null default now(),
   check (discount_amount <= subtotal),
@@ -83,11 +87,28 @@ create table orders (
   constraint ck_orders_method_status check (
     (payment_method = 'cod' and status not in ('pending_payment', 'cancelled'))
     or (payment_method = 'banking' and status <> 'pending_confirmation')
+  ),
+  -- Guest: chỉ banking, không coupon, bắt buộc email để nhận thông báo trạng thái.
+  constraint ck_orders_guest check (
+    user_id is not null
+    or (payment_method = 'banking'
+      and guest_email is not null and length(btrim(guest_email::text)) > 0
+      and coupon_id is null)
+  ),
+  -- Có giảm giá thì phải có coupon, và coupon_id/coupon_code đi cùng nhau.
+  constraint ck_orders_coupon check (
+    ((coupon_id is null) = (coupon_code is null))
+    and (coupon_id is not null or discount_amount = 0)
   )
 );
+-- Đơn guest không có user_id nên unique (user_id, idempotency_key) không chống trùng được.
+create unique index uq_orders_guest_idempotency on orders(idempotency_key) where user_id is null;
 create index idx_orders_status_created on orders(status, created_at);
 create index idx_orders_user_created   on orders(user_id, created_at desc);
 create index idx_orders_coupon         on orders(coupon_id);
+-- Cho job S08 (hoàn kho đơn không nhận) và S09 (tự hoàn tất đơn đã giao).
+create index idx_orders_refused_at   on orders(refused_at)   where status = 'delivery_refused';
+create index idx_orders_delivered_at on orders(delivered_at) where status = 'delivered';
 
 create or replace function public.init_order_status()
 returns trigger
@@ -144,10 +165,12 @@ create table coupon_usages (
   id              uuid primary key default gen_random_uuid(),
   coupon_id       uuid not null references coupons(id),
   user_id         uuid not null references users(id),
-  order_id        uuid not null unique references orders(id) on delete cascade,
+  order_id        uuid not null unique,
   discount_amount bigint not null check (discount_amount >= 0),
   released_at     timestamptz,
-  created_at      timestamptz not null default now()
+  created_at      timestamptz not null default now(),
+  constraint fk_coupon_usages_order_owner foreign key (order_id, user_id)
+    references orders(id, user_id) on delete cascade
 );
 create index idx_coupon_usages_coupon_user on coupon_usages(coupon_id, user_id);
 
@@ -194,20 +217,45 @@ create table payments (
 -- expires_at được tính từ cùng banking_qr_ttl_minutes dùng cho delayed job.
 -- Webhook và worker phải đổi trạng thái có điều kiện trong cùng transaction với
 -- cập nhật payments, stock, coupon_usages và order_status_history.
+-- Banking failed -> pending được phép khi khách thanh toán lại, miễn là chưa quá expires_at
+-- (giữ nguyên expires_at; hết hạn mà vẫn failed thì job hủy xử lý như chưa trả tiền).
+-- Đơn COD không nhận hàng: payments pending -> failed khi đơn thành returned.
+-- Đơn banking đã trả mà không nhận hàng: payments giữ success, không hoàn tiền.
 create index idx_payments_pending_expiry on payments(expires_at)
-  where method = 'banking' and status = 'pending';
+  where method = 'banking' and status in ('pending', 'failed');
+
+-- Nhật ký webhook Sepay: chống xử lý trùng và đối soát tiền đến muộn / thiếu / dư.
+create table payment_webhook_events (
+  id                     bigint generated always as identity primary key,
+  gateway_transaction_id varchar(100) not null unique,
+  transfer_ref           varchar(50),
+  amount                 bigint check (amount >= 0),
+  order_id               uuid references orders(id) on delete set null,
+  -- matched / underpaid / overpaid / late (đơn đã hủy hoặc hết hạn) / unmatched / duplicate
+  result                 varchar(20) not null,
+  payload                jsonb not null,
+  received_at            timestamptz not null default now()
+);
+create index idx_payment_webhook_events_order on payment_webhook_events(order_id);
 
 create table return_requests (
   id                    uuid primary key default gen_random_uuid(),
-  order_id              uuid not null,
+  -- Trả toàn bộ đơn (không tách từng sách); mỗi đơn chỉ một yêu cầu, bị từ chối là kết thúc.
+  order_id              uuid not null unique,
   user_id               uuid not null references users(id),
   reason                text not null,
   image_urls            text[],
+  -- Khách tick cam kết "tôi chưa bóc seal" khi gửi yêu cầu.
+  seal_confirmed        boolean not null check (seal_confirmed),
+  -- requested: chờ admin duyệt
+  -- approved : admin đã duyệt, đơn thành returned, kho đã cộng lại, chờ khách điền STK nhận hoàn
+  -- completed: khách đã điền STK, hoàn tiền (mô phỏng) xong
   status                return_status not null default 'requested',
   refund_amount         bigint check (refund_amount >= 0),
-  bank_name             varchar(100) not null check (length(btrim(bank_name)) > 0),
-  bank_account_number   varchar(30) not null check (length(btrim(bank_account_number)) > 0),
-  bank_account_name     varchar(100) not null check (length(btrim(bank_account_name)) > 0),
+  -- Điền sau khi admin duyệt (autofill từ user_bank_accounts, khách được sửa).
+  bank_name             varchar(100),
+  bank_account_number   varchar(30),
+  bank_account_name     varchar(100),
   refund_transferred_at timestamptz,
   refund_transfer_note  text,
   admin_note            text,
@@ -220,36 +268,77 @@ create table return_requests (
   constraint ck_return_requests_refund_amount check (
     status not in ('approved', 'completed') or refund_amount is not null
   ),
+  -- Ba cột bank cùng null hoặc cùng có giá trị không rỗng.
+  constraint ck_return_requests_bank check (
+    num_nonnulls(bank_name, bank_account_number, bank_account_name) in (0, 3)
+    and coalesce(length(btrim(bank_name)) > 0, true)
+    and coalesce(length(btrim(bank_account_number)) > 0, true)
+    and coalesce(length(btrim(bank_account_name)) > 0, true)
+  ),
   constraint ck_return_requests_transfer check (
-    (status = 'completed' and refund_transferred_at is not null
-      and refund_transfer_note is not null and length(btrim(refund_transfer_note)) > 0)
+    (status = 'completed' and refund_transferred_at is not null and bank_name is not null)
     or (status <> 'completed' and refund_transferred_at is null)
   )
 );
 create index idx_return_requests_user on return_requests(user_id);
--- Index một phần bên dưới không bao phủ các yêu cầu đã đóng khi tra lịch sử đơn.
-create index idx_return_requests_order on return_requests(order_id);
--- Mỗi đơn chỉ có một yêu cầu "đang mở"
-create unique index uq_return_requests_open on return_requests(order_id)
-  where status in ('requested', 'approved');
 
-create table return_request_items (
-  id                uuid primary key default gen_random_uuid(),
-  return_request_id uuid not null references return_requests(id) on delete cascade,
-  order_item_id     uuid not null references order_items(id),
-  quantity          int not null check (quantity > 0),
-  unique (return_request_id, order_item_id)
-);
-create index idx_return_items_request on return_request_items(return_request_id);
+-- Chỉ tạo yêu cầu khi đơn đang delivered. FOR SHARE khóa dòng đơn nên không thể
+-- đồng thời chuyển sang completed (xem trigger trg_orders_guard_status).
+create or replace function public.guard_return_request_insert()
+returns trigger
+language plpgsql
+as $$
+declare
+  o_status order_status;
+begin
+  select status into o_status from orders where id = new.order_id for share;
+  if o_status is distinct from 'delivered' then
+    raise exception 'Order % is not delivered (status %)', new.order_id, o_status
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
 
--- Quy tắc liên bảng khi duyệt trả hàng (transaction + khóa đơn gốc):
--- order_item phải thuộc đơn của return_request; tổng lượng approved/completed
--- cộng lượng đang duyệt không được vượt order_items.quantity.
--- Hoàn một phần phải phân bổ giảm giá trên từng dòng trước, rồi phân bổ giá trị
--- sau giảm theo quantity thực trả, không lấy toàn bộ line_total cho một cuốn.
--- Dùng phân bổ lũy kế: floor(net_line_total * total_returned_qty / bought_qty)
--- trừ số tiền đã hoàn của dòng đó; dùng numeric khi nhân để tránh tràn bigint.
--- Tổng refund_amount không vượt subtotal - discount_amount, không hoàn phí ship.
--- Chỉ completed sau khi chuyển khoản; cập nhật payments.refunded cùng transaction.
--- Việc cho phép yêu cầu bổ sung khi đơn đã returned cần được chốt ở service;
--- schema giữ nhiều yêu cầu lịch sử và chỉ cho phép một yêu cầu đang mở mỗi đơn.
+create trigger trg_return_requests_guard_insert
+before insert on return_requests
+for each row execute function public.guard_return_request_insert();
+
+-- Chặn bước chuyển trạng thái sai (kể cả khi admin chỉnh trạng thái đơn).
+-- completed / returned / cancelled là trạng thái cuối. Không cho completed khi còn yêu cầu trả hàng đang mở.
+create or replace function public.guard_order_status_transition()
+returns trigger
+language plpgsql
+as $$
+begin
+  if not (
+    (old.status = 'pending_payment'         and new.status in ('confirmed', 'cancelled'))
+    or (old.status = 'pending_confirmation' and new.status = 'confirmed')
+    or (old.status = 'confirmed'            and new.status = 'shipping')
+    or (old.status = 'shipping'             and new.status in ('delivered', 'delivery_refused'))
+    or (old.status = 'delivery_refused'     and new.status = 'returned')
+    or (old.status = 'delivered'            and new.status in ('completed', 'returned'))
+  ) then
+    raise exception 'Invalid order status transition % -> %', old.status, new.status
+      using errcode = '23514';
+  end if;
+  if new.status = 'completed' and exists (
+    select 1 from return_requests r
+     where r.order_id = new.id and r.status in ('requested', 'approved')
+  ) then
+    raise exception 'Order % has an open return request', new.id using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger trg_orders_guard_status
+before update of status on orders
+for each row when (old.status is distinct from new.status)
+execute function public.guard_order_status_transition();
+
+-- Quy tắc còn lại do service đảm nhiệm (transaction + khóa đơn gốc):
+-- trả hàng toàn bộ đơn trong return_window_days; refund_amount = subtotal - discount_amount
+-- (không hoàn phí ship); duyệt thì đơn thành returned và cộng kho cho mọi dòng order_items.
+-- Chỉ completed sau khi khách điền STK và hoàn tiền xong; cập nhật payments.refunded cùng transaction.
+-- Khách không điền STK thì yêu cầu giữ nguyên approved, cửa hàng không bị ảnh hưởng.

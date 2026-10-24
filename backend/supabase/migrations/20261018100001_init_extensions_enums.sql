@@ -20,10 +20,12 @@ create type user_status         as enum ('unverified', 'active', 'locked');
 create type payment_method      as enum ('cod', 'banking');
 create type payment_status      as enum ('pending', 'success', 'failed', 'expired', 'refunded');
 create type order_status        as enum ('pending_payment', 'pending_confirmation', 'confirmed',
-                                         'shipping', 'delivered', 'completed', 'cancelled', 'returned');
+                                         'shipping', 'delivery_refused', 'delivered', 'completed',
+                                         'cancelled', 'returned');
 create type book_status         as enum ('active', 'hidden', 'discontinued');
 create type content_status      as enum ('pending', 'approved', 'rejected');
-create type stock_movement_type as enum ('import', 'sale', 'cancel_release', 'return', 'adjustment');
+create type stock_movement_type as enum ('import', 'sale', 'cancel_release', 'return',
+                                         'refused_return', 'adjustment');
 create type discount_type       as enum ('percent', 'fixed');
 create type return_status       as enum ('requested', 'approved', 'rejected', 'completed');
 create type complaint_type      as enum ('order', 'product', 'payment', 'service', 'other');

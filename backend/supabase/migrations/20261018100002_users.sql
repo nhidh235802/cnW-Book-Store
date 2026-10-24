@@ -1,4 +1,4 @@
--- Migration 2/7: người dùng, địa chỉ, phương thức thanh toán mock
+-- Migration 2/7: người dùng, địa chỉ, tài khoản ngân hàng nhận hoàn tiền
 
 set search_path = public, extensions;
 
@@ -37,14 +37,16 @@ create table addresses (
 create index idx_addresses_user on addresses(user_id);
 create unique index uq_addresses_one_default on addresses(user_id) where is_default;
 
-create table saved_payment_methods (
-  id           uuid primary key default gen_random_uuid(),
-  user_id      uuid not null references users(id) on delete cascade,
-  type         varchar(20) not null,
-  display_name varchar(100) not null,
-  last4        char(4),
-  is_default   boolean not null default false,
-  created_at   timestamptz not null default now(),
-  updated_at   timestamptz not null default now()
+-- Tài khoản ngân hàng nhận hoàn tiền; form hoàn tiền autofill từ đây, khách sửa tùy ý.
+create table user_bank_accounts (
+  id             uuid primary key default gen_random_uuid(),
+  user_id        uuid not null references users(id) on delete cascade,
+  bank_name      varchar(100) not null check (length(btrim(bank_name)) > 0),
+  account_number varchar(30)  not null check (length(btrim(account_number)) > 0),
+  account_name   varchar(100) not null check (length(btrim(account_name)) > 0),
+  is_default     boolean not null default false,
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now()
 );
-create index idx_saved_pm_user on saved_payment_methods(user_id);
+create index idx_user_bank_accounts_user on user_bank_accounts(user_id);
+create unique index uq_user_bank_accounts_one_default on user_bank_accounts(user_id) where is_default;

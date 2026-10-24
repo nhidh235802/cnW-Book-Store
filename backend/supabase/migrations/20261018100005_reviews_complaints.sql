@@ -61,7 +61,7 @@ create table complaints (
                   default ('KN' || to_char(now() at time zone 'Asia/Ho_Chi_Minh', 'YYMMDD')
                            || lpad(nextval('complaint_code_seq')::text, 6, '0')),
   user_id         uuid not null references users(id),
-  order_id        uuid references orders(id),
+  order_id        uuid,
   type            complaint_type not null,
   subject         varchar(200) not null,
   content         text not null,
@@ -70,7 +70,10 @@ create table complaints (
   resolution_note text,
   resolved_at     timestamptz,
   created_at      timestamptz not null default now(),
-  updated_at      timestamptz not null default now()
+  updated_at      timestamptz not null default now(),
+  -- Chỉ khiếu nại trên đơn của chính mình (bỏ qua khi order_id null).
+  constraint fk_complaints_order_owner foreign key (order_id, user_id)
+    references orders(id, user_id)
 );
 create index idx_complaints_user   on complaints(user_id, created_at desc);
 create index idx_complaints_status on complaints(status, created_at desc);
