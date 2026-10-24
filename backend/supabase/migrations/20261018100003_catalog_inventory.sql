@@ -45,11 +45,11 @@ create table books (
   language       varchar(20) not null default 'vi',
   status         book_status not null default 'active',
   stock          int not null default 0 check (stock >= 0),
-  rating_avg     numeric(3,2) not null default 0,
-  rating_count   int not null default 0,
-  favorite_count int not null default 0,
-  view_count     int not null default 0,
-  sold_count     int not null default 0,
+  rating_avg     numeric(3,2) not null default 0 check (rating_avg between 0 and 5),
+  rating_count   int not null default 0 check (rating_count >= 0),
+  favorite_count int not null default 0 check (favorite_count >= 0),
+  view_count     int not null default 0 check (view_count >= 0),
+  sold_count     int not null default 0 check (sold_count >= 0),
   deleted_at     timestamptz,
   created_at     timestamptz not null default now(),
   updated_at     timestamptz not null default now()
@@ -139,6 +139,14 @@ create table stock_movements (
   ref_id      uuid,
   note        text,
   created_by  uuid references users(id),
-  created_at  timestamptz not null default now()
+  created_at  timestamptz not null default now(),
+  check (
+    (type = 'sale' and quantity < 0)
+    or (type in ('import', 'cancel_release', 'return', 'refused_return') and quantity > 0)
+    or (type = 'adjustment' and quantity <> 0)
+  )
 );
 create index idx_stock_movements_book on stock_movements(book_id, created_at desc);
+-- Chống cộng/trừ kho hai lần cho cùng một chứng từ khi job hoặc webhook chạy lại.
+create unique index uq_stock_movements_ref on stock_movements(type, ref_id, book_id)
+  where ref_id is not null and type in ('sale', 'cancel_release', 'refused_return', 'return');
