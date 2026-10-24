@@ -140,7 +140,7 @@ Database chặn mọi bước chuyển sai thứ tự bằng trigger `trg_orders
 | Không nhận hàng | Admin chuyển `shipping` → `delivery_refused`; job S08 sau `refused_restock_days` (7) chuyển `returned` có điều kiện `WHERE status='delivery_refused'`, cộng kho. COD: `payments` → `failed`; banking đã trả: không hoàn tiền |
 | Thanh toán lại | `payments` banking `failed` → `pending` được phép khi chưa quá `expires_at`; `expires_at` không gia hạn. Quá hạn mà vẫn `failed`/`pending` thì job hủy xử lý như chưa trả |
 | `sold_count` | Tăng khi admin chuyển sang `delivered` (không tăng với đơn `delivery_refused`). Không giảm khi trả hàng. Cập nhật bằng service layer, không trigger |
-| Thanh toán banking (Sepay) | Khi đặt đơn banking: tạo `payments` với `transfer_ref = orders.code`, `expires_at = now() + 10 phút`; tạo QR VietQR; schedule BullMQ delayed job sau 10 phút. Webhook Sepay đến: xác thực chữ ký → khớp `transfer_ref` → kiểm tra `amount >= orders.total_amount` → trong transaction: `payments.status = 'success'`, `orders.status = 'confirmed'`, `webhook_received_at = now()`, `order_status_history` → gửi email. Mọi webhook ghi vào `payment_webhook_events` (UQ `gateway_transaction_id`, nhận ra webhook gửi lại) với `result`: `matched`, `underpaid` (thiếu tiền, đơn giữ `pending_payment`), `overpaid`, `late` (đơn đã hủy/hết hạn, cần đối soát tay, không xác nhận lại đơn), `unmatched`, `duplicate`. Webhook đến sau job cancel → không đổi đơn (idempotent) |
+| Thanh toán banking (Sepay) | Khi đặt đơn banking: tạo `payments` với `transfer_ref = orders.code`, `expires_at = now() + banking_qr_ttl_minutes * interval '1 minute'`; tạo QR và delayed job cùng thời hạn. Xác thực webhook rồi gọi `record_payment_webhook_event` trong cùng transaction xử lý đơn. Một giao dịch có `amount >= orders.total_amount`, được nhận trước `expires_at`, chỉ xác nhận khi đơn còn `pending_payment`; chuyển `payments` sang `success`, đơn sang `confirmed`, ghi các mốc thời gian và lịch sử. Giao dịch thiếu tiền không tự cộng dồn; tiền dư/thiếu/đến muộn được đối soát. Một dòng sự kiện cho mỗi `gateway_transaction_id`; nhận lại thì tăng `receipt_count`, cập nhật `last_received_at`, giữ kết quả/payload ban đầu và không xử lý đơn lần nữa. Xem quy tắc chi tiết bên dưới |
 | Hủy tự động banking | BullMQ delayed job sau 10 phút: `UPDATE orders SET status='cancelled' WHERE id=? AND status='pending_payment'`; nếu 0 rows skip. Nếu thành công: cộng lại stock + `stock_movements` + hoàn lượt coupon + `payments.status='expired'` + `order_status_history (actor_type='system')` + email |
 | Trả hàng và hoàn tiền | Chỉ Member, chỉ đơn `delivered` trong `return_window_days`; phải tick cam kết chưa bóc seal (`seal_confirmed`). Luồng: `requested` → admin duyệt (`approved`: đơn `returned`, cộng kho, tính `refund_amount`) → khách điền thông tin ngân hàng (autofill từ `user_bank_accounts`) → `completed` + `payments.status = 'refunded'` + `refund_transferred_at` (hoàn mô phỏng). Trả toàn bộ đơn, mỗi đơn một yêu cầu (bị từ chối là kết thúc); khi duyệt cộng kho cho mọi dòng `order_items`. **Công thức hoàn tiền:** `refund_amount = subtotal - discount_amount` — **không hoàn phí vận chuyển**. Khách không điền STK thì yêu cầu giữ `approved`, cửa hàng không chịu thiệt |
 | Doanh thu | Chỉ tính đơn `completed`. Đơn trả hàng đã `returned` từ `delivered` nên chưa từng vào doanh thu; không cần trừ ngược. Khoản hoàn đang chờ khách điền STK (yêu cầu `approved`) báo cáo riêng một dòng. Đơn banking đã trả mà không nhận hàng: không vào doanh thu `completed`, ghi nhận riêng là khoản giữ lại |
@@ -150,6 +150,16 @@ Database chặn mọi bước chuyển sai thứ tự bằng trigger `trg_orders
 | Gợi ý | Hoãn, làm sau bằng code JS (xem M15); chưa có bảng riêng |
 | Vai trò của Redis | Refresh token và phiên; OTP email (TTL 10 phút) và bộ đếm giới hạn; hàng đợi BullMQ (gửi email, delayed job auto-cancel); cache trang chủ và báo cáo |
 | Việc do code backend đảm nhiệm | Giới hạn 10 địa chỉ/người; tăng `view_count` có chống nhiễu; đổi địa chỉ mặc định trong một transaction; kiểm tra hạn trả hàng (`return_window_days`) và chủ đơn trước khi tạo yêu cầu; điền `reviewed_by`/`reviewed_at`/`returned_at` và các mốc thời gian của đơn; đối chiếu `payments` với `orders` trong cùng transaction; tính `refund_amount`; (trigger DB đã chặn bước chuyển sai, backend vẫn nên kiểm tra để trả lỗi rõ); tính nhãn Đã mua hàng; tăng `sold_count` khi chuyển `delivered`; xác thực chữ ký webhook Sepay |
+
+**Quy tắc phân loại giao dịch banking:**
+
+- Không tìm thấy đơn: `unmatched`, giữ dữ liệu nhận được để đối soát.
+- Đơn đã hủy, hoặc đơn còn chờ nhưng webhook được nhận từ `expires_at` trở đi: `late`, không xác nhận đơn, không gia hạn QR. Mốc hết hạn dựa trên thời điểm server nhận webhook, không phụ thuộc job hủy đã chạy hay chưa.
+- Đơn còn `pending_payment`, chưa hết hạn: một giao dịch bằng tổng đơn là `matched`, lớn hơn là `overpaid`; cả hai đều đủ điều kiện xác nhận. `payments.amount` luôn là số tiền phải trả, còn `payment_webhook_events.amount` là số thực nhận. Phần dư chỉ ghi nhận để đối soát, không tự hoàn trong luồng này.
+- Một giao dịch nhỏ hơn tổng đơn là `underpaid`: đơn giữ `pending_payment`. Không tự cộng dồn nhiều giao dịch thiếu tiền hoặc cho chuyển bù phần còn lại; các khoản thiếu được đối soát riêng.
+- Giao dịch mới chuyển thêm cho đơn đã thanh toán được ghi `overpaid` để đối soát; không xác nhận lại đơn hay thay mã giao dịch đã chốt trong `payments`.
+- Cùng `gateway_transaction_id` gửi lại: hàm trả `is_new = false`, chỉ tăng số lần nhận và cập nhật thời điểm nhận cuối. `duplicate` không phải giá trị của `result`; không ghi đè `matched`/`underpaid`/`overpaid`/`late`/`unmatched` ban đầu.
+- Hàm ghi sự kiện không tự xác nhận đơn. Handler phải gọi hàm và xử lý payment/đơn trong cùng transaction; nếu transaction lỗi thì ghi sự kiện cũng rollback, lần gửi lại có thể xử lý lại. Chỉ phát thông báo sau commit.
 
 ## 4. Thiết kế CSDL (PostgreSQL / Supabase)
 
@@ -420,20 +430,24 @@ Index một phần `payments(expires_at)` WHERE banking và `status in ('pending
 | refund_transferred_at | timestamptz | Lúc hoàn tiền xong (khách điền form); NN khi `completed` |
 | refund_transfer_note | text | Ghi chú đối soát (tùy chọn) |
 
-UQ `order_id`: mỗi đơn chỉ một yêu cầu trả hàng (trả toàn bộ đơn nên không có bảng chi tiết sách trả). Trigger `trg_return_requests_guard_insert` chỉ cho tạo khi đơn đang `delivered`.
+UQ `order_id`: mỗi đơn chỉ một yêu cầu trả hàng (trả toàn bộ đơn nên không có bảng chi tiết sách trả). Trigger `trg_return_requests_guard_insert` chỉ cho tạo với trạng thái `requested` khi đơn đang `delivered`. Trigger `trg_return_requests_guard_update` giữ nguyên `order_id`/`user_id` và chỉ cho `requested` → `approved` hoặc `rejected`, `approved` → `completed`; `rejected`/`completed` là trạng thái cuối. Cập nhật cùng trạng thái được phép nhưng vẫn phải thỏa các CHECK. Đồng bộ trạng thái đơn, payment, kho và số tiền hoàn vẫn do service thực hiện trong cùng transaction.
 
-**payment_webhook_events** (nhật ký webhook Sepay, chống xử lý trùng và đối soát)
+**payment_webhook_events** (một dòng mỗi giao dịch Sepay, chống xử lý trùng và đối soát)
 
 | Cột | Kiểu | Ràng buộc / ghi chú |
 |---|---|---|
 | id | bigint | PK identity |
-| gateway_transaction_id | varchar(100) | NN, UQ; webhook gửi lại thì nhận ra trùng |
+| gateway_transaction_id | varchar(100) | NN, UQ; không rỗng, không có khoảng trắng ở hai đầu |
 | transfer_ref | varchar(50) | Nội dung chuyển khoản nhận được |
-| amount | bigint | CK ≥ 0; số tiền thực nhận |
+| amount | bigint | NN, CK ≥ 0; số tiền thực nhận |
 | order_id | uuid | FK orders (null nếu không khớp đơn) |
-| result | varchar(20) | NN: matched, underpaid, overpaid, late, unmatched, duplicate |
+| result | varchar(20) | NN, CHECK chỉ nhận matched, underpaid, overpaid, late, unmatched; kết quả ban đầu được giữ nguyên khi webhook gửi lại |
 | payload | jsonb | NN; nội dung webhook gốc |
 | received_at | timestamptz | NN, mặc định now() |
+| last_received_at | timestamptz | NN, mặc định now(); ≥ received_at; thời điểm nhận gần nhất |
+| receipt_count | int | NN, mặc định 1, CK > 0; tổng số lần nhận, gồm lần đầu |
+
+Ghi qua `record_payment_webhook_event(gateway_transaction_id, transfer_ref, amount, order_id, result, payload)`, trả về `(event_id, is_new)`. `INSERT ... ON CONFLICT DO UPDATE` tăng bộ đếm nguyên tử khi trùng ID, không thay số tiền, payload, liên kết đơn hoặc kết quả ban đầu. `is_new = false` thì handler bỏ qua xử lý nghiệp vụ; lần nhận lại không tạo dòng sự kiện mới. Đây là nhật ký theo giao dịch, không lưu từng payload gửi lại.
 
 ### 4.6 Nhóm 4: nội dung và khiếu nại
 
@@ -499,7 +513,7 @@ Giá trị khởi tạo của `system_settings`:
 | books – authors / categories | n–n | Qua book_authors, book_categories |
 | books – publishers | n–1 | |
 | orders – order_items – books | 1–n–1 | order_items giữ bản chụp tên, giá |
-| orders – payment_webhook_events | 1–n | Mỗi webhook Sepay một dòng; `order_id` null nếu không khớp đơn |
+| orders – payment_webhook_events | 1–n | Mỗi giao dịch Sepay một dòng; đếm lần gửi lại bằng receipt_count; `order_id` null nếu không khớp đơn |
 | orders – payments | 1–1 | Mỗi đơn đúng một bản ghi thanh toán (`payments.order_id` UQ) |
 | orders – coupons | n–1 | Cộng với coupon_usages để đếm lượt |
 | orders – return_requests | 1–1 | Trả toàn bộ đơn, mỗi đơn tối đa một yêu cầu |
@@ -523,6 +537,7 @@ Giá trị khởi tạo của `system_settings`:
 - **Chống trùng:** `orders(user_id, idempotency_key)` và `orders(idempotency_key)` cho đơn guest (`uq_orders_guest_idempotency`), `users.email` (chỉ tài khoản chưa xóa), `coupon_usages.order_id`, `reviews(user_id, book_id)`, một địa chỉ mặc định mỗi người, mỗi đơn một yêu cầu trả hàng (`return_requests.order_id` UQ), `payments.transfer_ref` (UQ), `payment_webhook_events.gateway_transaction_id` (UQ), chứng từ kho (`uq_stock_movements_ref`: không cộng/trừ kho hai lần cho cùng đơn).
 - **Ràng buộc V2 mới:** `orders.discount_amount <= orders.subtotal`; `ck_orders_coupon` (coupon_id/coupon_code đi cùng nhau, có giảm giá thì có coupon); `stock_movements` kiểm tra dấu số lượng theo loại; `complaints` và `coupon_usages` chỉ gắn với đơn của chính chủ (FK ghép `(order_id, user_id)`).
 - **Trigger chuyển trạng thái đơn:** `trg_orders_guard_status` chỉ cho các bước ở bảng 3.1 (`completed`, `returned`, `cancelled` là trạng thái cuối; không sang `completed` khi còn yêu cầu trả hàng `requested`/`approved`). `trg_return_requests_guard_insert` khóa dòng đơn (`FOR SHARE`) và chỉ cho tạo yêu cầu khi đơn `delivered`, nên không thể đồng thời `completed`.
+- **Trigger phiếu trả hàng:** chỉ khởi tạo `requested`; `trg_return_requests_guard_update` chặn nhảy bước/mở lại trạng thái cuối và đổi chủ đơn/chứng từ (mục 4.5).
 - **Trigger:**
   - `set_updated_at` trên mọi bảng có cột `updated_at`.
   - `favorites` cập nhật `books.favorite_count`.

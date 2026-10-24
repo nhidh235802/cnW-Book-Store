@@ -212,8 +212,9 @@ create table payments (
 );
 
 -- amount là số tiền phải trả (= orders.total_amount), không phải số tiền webhook nhận được.
--- Số tiền thực nhận, chuyển dư/thiếu và tiền đến sau khi hết hạn cần được đối soát
--- ở handler sau này; không xác nhận lại đơn cancelled hoặc cộng lại kho lần nữa.
+-- Một giao dịch đủ tiền (amount >= total_amount) đến trước expires_at mới được
+-- xác nhận đơn pending_payment. Chuyển thiếu không tự cộng dồn giữa các giao dịch.
+-- Tiền dư/thiếu/đến muộn được đối soát; không xác nhận lại đơn cancelled.
 -- expires_at được tính từ cùng banking_qr_ttl_minutes dùng cho delayed job.
 -- Webhook và worker phải đổi trạng thái có điều kiện trong cùng transaction với
 -- cập nhật payments, stock, coupon_usages và order_status_history.
@@ -224,19 +225,50 @@ create table payments (
 create index idx_payments_pending_expiry on payments(expires_at)
   where method = 'banking' and status in ('pending', 'failed');
 
--- Nhật ký webhook Sepay: chống xử lý trùng và đối soát tiền đến muộn / thiếu / dư.
+-- Một dòng cho mỗi GIAO DỊCH Sepay, không phải mỗi lần gateway gửi webhook.
+-- Webhook gửi lại chỉ tăng receipt_count/last_received_at, giữ kết quả và payload gốc.
 create table payment_webhook_events (
   id                     bigint generated always as identity primary key,
-  gateway_transaction_id varchar(100) not null unique,
+  gateway_transaction_id varchar(100) not null unique
+                         check (length(btrim(gateway_transaction_id)) > 0
+                           and gateway_transaction_id = btrim(gateway_transaction_id)),
   transfer_ref           varchar(50),
-  amount                 bigint check (amount >= 0),
+  amount                 bigint not null check (amount >= 0),
   order_id               uuid references orders(id) on delete set null,
-  -- matched / underpaid / overpaid / late (đơn đã hủy hoặc hết hạn) / unmatched / duplicate
-  result                 varchar(20) not null,
+  -- duplicate là lần nhận lại, không phải kết quả thay thế giao dịch ban đầu.
+  result                 varchar(20) not null
+                         check (result in ('matched', 'underpaid', 'overpaid', 'late', 'unmatched')),
   payload                jsonb not null,
-  received_at            timestamptz not null default now()
+  received_at            timestamptz not null default now(),
+  last_received_at       timestamptz not null default now(),
+  receipt_count          int not null default 1 check (receipt_count > 0),
+  check (last_received_at >= received_at)
 );
 create index idx_payment_webhook_events_order on payment_webhook_events(order_id);
+
+-- Gọi sau xác thực webhook; ghi sự kiện và xử lý đơn trong CÙNG transaction.
+-- is_new=false: chỉ ghi nhận lần gửi lại, không xử lý tiền/kho/coupon/email lần nữa.
+-- ON CONFLICT khóa dòng để hai webhook cùng transaction ID không cùng là is_new.
+create or replace function public.record_payment_webhook_event(
+  p_gateway_transaction_id varchar(100),
+  p_transfer_ref varchar(50),
+  p_amount bigint,
+  p_order_id uuid,
+  p_result varchar(20),
+  p_payload jsonb
+)
+returns table (event_id bigint, is_new boolean)
+language sql
+as $$
+  insert into public.payment_webhook_events as e
+    (gateway_transaction_id, transfer_ref, amount, order_id, result, payload)
+  values
+    (p_gateway_transaction_id, p_transfer_ref, p_amount, p_order_id, p_result, p_payload)
+  on conflict (gateway_transaction_id) do update
+    set receipt_count = e.receipt_count + 1,
+        last_received_at = greatest(e.last_received_at, clock_timestamp())
+  returning e.id, e.receipt_count = 1;
+$$;
 
 create table return_requests (
   id                    uuid primary key default gen_random_uuid(),
@@ -291,6 +323,10 @@ as $$
 declare
   o_status order_status;
 begin
+  if new.status is distinct from 'requested' then
+    raise exception 'Return request must start at requested, got %', new.status
+      using errcode = '23514';
+  end if;
   select status into o_status from orders where id = new.order_id for share;
   if o_status is distinct from 'delivered' then
     raise exception 'Order % is not delivered (status %)', new.order_id, o_status
@@ -303,6 +339,33 @@ $$;
 create trigger trg_return_requests_guard_insert
 before insert on return_requests
 for each row execute function public.guard_return_request_insert();
+
+-- requested -> approved/rejected; approved -> completed; không mở lại trạng thái cuối.
+-- Giữ nguyên chủ đơn/chứng từ để không chuyển một phiếu hợp lệ sang đơn khác.
+create or replace function public.guard_return_request_transition()
+returns trigger
+language plpgsql
+as $$
+begin
+  if new.order_id is distinct from old.order_id
+     or new.user_id is distinct from old.user_id then
+    raise exception 'Return request order and owner cannot be changed'
+      using errcode = '23514';
+  end if;
+  if new.status is distinct from old.status and not (
+    (old.status = 'requested' and new.status in ('approved', 'rejected'))
+    or (old.status = 'approved' and new.status = 'completed')
+  ) then
+    raise exception 'Invalid return request status transition % -> %', old.status, new.status
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger trg_return_requests_guard_update
+before update on return_requests
+for each row execute function public.guard_return_request_transition();
 
 -- Chặn bước chuyển trạng thái sai (kể cả khi admin chỉnh trạng thái đơn).
 -- completed / returned / cancelled là trạng thái cuối. Không cho completed khi còn yêu cầu trả hàng đang mở.

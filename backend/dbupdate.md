@@ -135,9 +135,9 @@ npx supabase db push
    - Hoàn lại coupon (nếu có dùng).
 2. **Sepay Webhook Handler:**  
    - Kiểm tra mã `transfer_ref` trong nội dung chuyển khoản để tìm `order_id`.
-   - Kiểm tra số tiền chuyển khớp với `orders.total_amount`.
+   - Một giao dịch được nhận trước `expires_at`, có số tiền `>= orders.total_amount`, mới đủ điều kiện xác nhận đơn còn `pending_payment`: bằng là `matched`, dư là `overpaid`. Không tự cộng dồn các giao dịch thiếu tiền; phần dư/thiếu được đối soát riêng. `payments.amount` vẫn bằng tổng đơn, số thực nhận lưu ở bảng sự kiện.
    - Cập nhật `orders.status = 'confirmed'`, `payments.status = 'success'`, lưu `gateway_transaction_id`.
-   - (V2.1) Ghi mọi webhook vào `payment_webhook_events` (UQ `gateway_transaction_id` để nhận ra webhook gửi lại; `result`: matched/underpaid/overpaid/late/unmatched/duplicate). Thiếu tiền thì đơn giữ `pending_payment`; đến sau khi đơn đã hủy thì chỉ ghi nhận `late`, không xác nhận lại đơn.
+   - (V2.1 final) Xác thực webhook rồi gọi `record_payment_webhook_event` trong cùng transaction xử lý đơn. Mỗi giao dịch một dòng theo UQ `gateway_transaction_id`; lần gửi lại chỉ tăng `receipt_count` và `last_received_at`, giữ dữ liệu gốc. Hàm trả `is_new = false` thì không xử lý nghiệp vụ lần nữa; lỗi transaction phải rollback cả ghi sự kiện. `result` chỉ gồm matched/underpaid/overpaid/late/unmatched, không có duplicate. Thiếu tiền giữ đơn `pending_payment`; đã hủy hoặc webhook được nhận từ thời điểm hết hạn trở đi thì ghi `late` dù job hủy chưa chạy. Giao dịch mới chuyển thêm vào đơn đã thanh toán được ghi `overpaid` để đối soát, không thay giao dịch đã chốt. Quy tắc đầy đủ ở dbV2.md mục 3.2.
 3. **Cập nhật `sold_count`:**  
    - Đặt listener hoặc cập nhật trực tiếp tại hàm admin chuyển đơn sang `delivered`:  
      `UPDATE books SET sold_count = sold_count + ? WHERE id = ?`.
@@ -168,3 +168,12 @@ Việc cần làm ở service: job S08 (hoàn kho đơn không nhận), S09 (t�
 - Trả hàng toàn bộ đơn: bỏ bảng `return_request_items` (mục 3.3 ở trên chỉ còn là lịch sử); `return_requests.order_id` unique, `refund_amount = subtotal - discount_amount`. Bị từ chối là kết thúc, không gửi lại. Khách không điền STK thì cửa hàng không chịu thiệt.
 - Sửa CHECK `ck_return_requests_bank` (ba cột ngân hàng cùng null hoặc cùng có giá trị).
 - Thêm trigger chặn chuyển trạng thái đơn sai và chặn tạo yêu cầu trả khi đơn không `delivered`; thêm bảng `payment_webhook_events`; FK chủ đơn cho `complaints`, `coupon_usages`; check nhất quán coupon trên `orders`; chống ghi kho trùng và check dấu số lượng ở `stock_movements`; index cho job S08/S09; mở rộng `idx_payments_pending_expiry` cho `failed`; check ≥ 0 cho các cột đếm của `books`.
+
+### Chốt V2.1 sau rà soát (24/10/2026)
+
+- Giữ nguyên chính sách: banking không nhận hàng không được hoàn tiền; guest không được trả hàng/hoàn tiền. Hoàn tiền cho Member vẫn là mô phỏng.
+- Phiếu trả hàng bắt đầu ở `requested`; chỉ được `requested` → `approved`/`rejected`, `approved` → `completed`. Không mở lại `rejected`/`completed`, không đổi đơn hoặc chủ phiếu. Việc đồng bộ đơn, payment và kho vẫn nằm trong transaction ở service.
+- `payment_webhook_events` lưu một dòng mỗi giao dịch. Hàm SQL `record_payment_webhook_event` tăng `receipt_count`/`last_received_at` khi gửi lại và giữ nguyên kết quả/payload đầu tiên; không dùng `result = duplicate`. Không lưu riêng từng payload gửi lại.
+- Bắt buộc mã giao dịch không rỗng/không có khoảng trắng hai đầu, số tiền thực nhận không null và ≥ 0, `result` thuộc đúng năm giá trị. Số lần nhận > 0, thời điểm nhận cuối không trước lần đầu.
+- Thống nhất chấp nhận một giao dịch đủ hoặc dư (`>= total_amount`) trước hạn cho đơn còn chờ; không tự cộng dồn giao dịch thiếu, không tự hoàn phần dư. Thiếu/dư/đến muộn được đối soát; không xác nhận lại đơn đã hủy hoặc đã thanh toán. Mốc hết hạn dựa trên lúc server nhận webhook.
+- Các thay đổi tiếp tục được sửa vào migration gốc `004` vì chưa chạy lên database dùng chung; không thêm migration vá hoặc code backend.
