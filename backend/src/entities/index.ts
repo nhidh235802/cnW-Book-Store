@@ -1,0 +1,92 @@
+import { Address } from './address.entity';
+import { AuditLog } from './audit-log.entity';
+import { Author } from './author.entity';
+import { BookAuthor } from './book-author.entity';
+import { BookCategory } from './book-category.entity';
+import { BookImage } from './book-image.entity';
+import { Book } from './book.entity';
+import { CartItem } from './cart-item.entity';
+import { Cart } from './cart.entity';
+import { Category } from './category.entity';
+import { Complaint } from './complaint.entity';
+import { CouponUsage } from './coupon-usage.entity';
+import { Coupon } from './coupon.entity';
+import { Favorite } from './favorite.entity';
+import { OrderItem } from './order-item.entity';
+import { OrderStatusHistory } from './order-status-history.entity';
+import { Order } from './order.entity';
+import { PaymentWebhookEvent } from './payment-webhook-event.entity';
+import { Payment } from './payment.entity';
+import { Publisher } from './publisher.entity';
+import { ReturnRequest } from './return-request.entity';
+import { Review } from './review.entity';
+import { StockImportItem } from './stock-import-item.entity';
+import { StockImport } from './stock-import.entity';
+import { StockMovement } from './stock-movement.entity';
+import { SystemSetting } from './system-setting.entity';
+import { UserBankAccount } from './user-bank-account.entity';
+import { User } from './user.entity';
+
+export * from './enums';
+export {
+  Address,
+  AuditLog,
+  Author,
+  Book,
+  BookAuthor,
+  BookCategory,
+  BookImage,
+  Cart,
+  CartItem,
+  Category,
+  Complaint,
+  Coupon,
+  CouponUsage,
+  Favorite,
+  Order,
+  OrderItem,
+  OrderStatusHistory,
+  Payment,
+  PaymentWebhookEvent,
+  Publisher,
+  ReturnRequest,
+  Review,
+  StockImport,
+  StockImportItem,
+  StockMovement,
+  SystemSetting,
+  User,
+  UserBankAccount,
+};
+
+/** Dùng cho TypeOrmModule.forRoot({ entities }). 28 bảng. */
+export const ALL_ENTITIES = [
+  Address,
+  AuditLog,
+  Author,
+  Book,
+  BookAuthor,
+  BookCategory,
+  BookImage,
+  Cart,
+  CartItem,
+  Category,
+  Complaint,
+  Coupon,
+  CouponUsage,
+  Favorite,
+  Order,
+  OrderItem,
+  OrderStatusHistory,
+  Payment,
+  PaymentWebhookEvent,
+  Publisher,
+  ReturnRequest,
+  Review,
+  StockImport,
+  StockImportItem,
+  StockMovement,
+  SystemSetting,
+  User,
+  UserBankAccount,
+];
