@@ -3,7 +3,7 @@
 > **Dành cho:** Toàn bộ thành viên Team Backend & Frontend  
 > **Dự án:** CNW Book Store  
 > **Cập nhật:** 25/10/2026  
-> **Tài liệu liên quan:** [dbupdate.md](dbupdate.md), [dbV2.md](dbV2.md)
+> **Tài liệu liên quan:** [dbV2.md](dbV2.md)
 
 ---
 

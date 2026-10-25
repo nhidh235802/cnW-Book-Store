@@ -1,0 +1,25 @@
+import { ApiProperty } from '@nestjs/swagger';
+
+export class UploadAvatarResultDto {
+  @ApiProperty({
+    example: 'https://xxxx.supabase.co/storage/v1/object/public/avatars/<userId>/1729814400000.webp',
+    description: 'URL công khai (đã chuyển sang webp). Lưu vào users.avatar_url bằng API cập nhật hồ sơ',
+  })
+  url: string;
+}
+
+export class UploadTestResultDto {
+  @ApiProperty({ example: 'books' })
+  bucket: string;
+
+  @ApiProperty({
+    example: 'https://xxxx.supabase.co/storage/v1/object/public/books/test/a1b2c3d4.webp',
+    description: 'Bucket public: URL đầy đủ. Bucket private (`support-evidence`): đường dẫn tương đối',
+  })
+  value: string;
+}
+
+export class SignedUrlDto {
+  @ApiProperty({ description: 'URL tạm thời, hết hạn sau 30 phút' })
+  url: string;
+}

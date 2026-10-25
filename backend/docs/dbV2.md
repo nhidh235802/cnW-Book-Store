@@ -1,8 +1,8 @@
 # Đặc tả hệ thống Nhà sách trực tuyến
 
-Phiên bản 4.1 (V2). Gồm đặc tả chức năng, quy tắc nghiệp vụ và thiết kế CSDL PostgreSQL (Supabase). Schema được quản lý bằng migration trong [supabase/migrations/](supabase/migrations/) (mục 7).
+Phiên bản 4.1 (V2). Gồm đặc tả chức năng, quy tắc nghiệp vụ và thiết kế CSDL PostgreSQL (Supabase). Schema được quản lý bằng migration trong [supabase/migrations/](../supabase/migrations/) (mục 7).
 
-> **Lưu ý:** Đây là bản cập nhật từ V1 (`dbtest.md`). Xem `dbupdate.md` để biết danh sách thay đổi cụ thể so với V1.
+> **Lưu ý:** Đây là bản cập nhật từ V1.
 
 ## 1. Phạm vi và vai trò
 
@@ -604,7 +604,7 @@ Giá trị khởi tạo của `system_settings`:
 
 ## 7. Migration
 
-Schema nằm trong [supabase/migrations/](supabase/migrations/). Do dự án chưa chạy migration lên Supabase, toàn bộ thiết kế V2 đã được chuẩn hóa và cập nhật trực tiếp vào 7 file migration gốc để khi khởi chạy lần đầu database sẽ được tạo sạch sẽ 100%:
+Schema nằm trong [supabase/migrations/](../supabase/migrations/). Do dự án chưa chạy migration lên Supabase, toàn bộ thiết kế V2 đã được chuẩn hóa và cập nhật trực tiếp vào 7 file migration gốc để khi khởi chạy lần đầu database sẽ được tạo sạch sẽ 100%:
 
 | File | Nội dung V2 |
 |---|---|
@@ -625,4 +625,4 @@ npx supabase link --project-ref <project-ref>
 npx supabase db push                   # áp dụng toàn bộ 7 file migration V2 lên Supabase
 ```
 
-> **Quy tắc:** Sau khi đã `db push` lên môi trường dùng chung/production, bất kỳ thay đổi schema nào trong tương lai mới bắt buộc phải tạo file migration mới (`008...`) dùng `ALTER TABLE`. Xem [dbupdate.md](dbupdate.md) để nắm rõ lịch sử và các quyết định thay đổi từ V1 sang V2.
+> **Quy tắc:** Sau khi đã `db push` lên môi trường dùng chung/production, bất kỳ thay đổi schema nào trong tương lai mới bắt buộc phải tạo file migration mới (`008...`) dùng `ALTER TABLE`.

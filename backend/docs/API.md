@@ -1,0 +1,212 @@
+# API — Book Store
+
+## 1. Convention chung (khách / user)
+
+| Mục | Quy ước |
+|---|---|
+| Base URL | `/api/v1` |
+| Định dạng | JSON (UTF-8). Upload file dùng `multipart/form-data`. Tiền tệ VND, số nguyên (không số lẻ). |
+| Xác thực | User: header `Authorization: Bearer <accessToken>`. Guest: không cần header. |
+| Giỏ hàng Guest | Hỗ trợ hai cách (mục 4.1). Cách 1: giỏ lưu ở trình duyệt, lúc đặt hàng gửi `items`. Cách 2: header `X-Cart-Token: <cartToken>`; server trả `cartToken` ở lần thêm sản phẩm đầu tiên; FE lưu localStorage/cookie. Khi login/register gọi `POST /cart/merge`. |
+| Đơn hàng Guest | `POST /orders` nhận `contact` + `shippingAddress` + `payment` (+ `items` nếu không dùng `X-Cart-Token`). Guest chỉ thanh toán banking, không coupon. Response có `trackingToken` để xem confirmation; sau đó tra cứu bằng `POST /orders/track` (`orderNumber` + `email`). |
+| Response thành công | `{ "data": <object\|array>, "meta": { page, limit, total, totalPages } }` (`meta` chỉ có khi phân trang) |
+| Response lỗi | `{ "error": { "code": "VALIDATION_ERROR", "message": "string", "details": [ { "field": "email", "message": "Invalid email" } ] } }` |
+| Phân trang / sắp xếp | Query `page` (từ 1) và `limit` (1–100, mặc định 20). `sort` viết dạng `<tên>_<asc\|desc>`, ví dụ `created_desc`. Cùng một kiểu cho cả user và admin. |
+| Quy ước ký hiệu | `*` = bắt buộc. `'a\|b'` = một trong các giá trị. `\|null` = có thể null. `<Tên>` = object chung, xem sheet Schemas. |
+| Mã trạng thái chung | 401 chưa đăng nhập / token hết hạn · 403 không đủ quyền · 404 không tìm thấy · 409 trùng dữ liệu · 422 sai dữ liệu · 429 quá giới hạn request · 500 lỗi server |
+| Access token | Sống 15 phút. Refresh token nằm trong cookie HttpOnly, dùng một lần (xoay vòng). |
+| Id | uuid. |
+| Sheets | API List (bảng chính, lọc theo Module/Role/Method) · Schemas (object dùng chung) · Summary (thống kê) |
+
+## 2. Convention API Admin
+
+| Mục | Quy ước |
+|---|---|
+| Base URL | `api/v1/admin` |
+| Xác thực | Gửi header `Authorization: Bearer <accessToken>` cho mọi API, trừ `/auth/login` và `/auth/refresh`. Access token sống 15 phút. |
+| Định dạng | `Content-Type: application/json; UTF-8`. Ngày giờ ISO 8601 UTC (`2026-10-12T03:15:00Z`). Ngày thuần `YYYY-MM-DD`. Tiền là số nguyên, đơn vị VND (không số lẻ). |
+| Response thành công (1 bản ghi) | `{"data": {"id": "3f2b9c1e-7a41-4d8e-9b6a-0c5d2e8f1a37", "title": "Atomic Habits"}}` |
+| Response thành công (danh sách) | `{ "data": [{"id": "3f2b9c1e-7a41-4d8e-9b6a-0c5d2e8f1a37"}], "meta": {"page": 1, "limit": 10, "total": 42, "totalPages": 5} }` |
+| Response lỗi (mọi API) | `{ "error": { "code": "VALIDATION_ERROR", "message": "Dữ liệu không hợp lệ", "details": [{"field": "salePrice", "message": "Giá khuyến mãi phải nhỏ hơn giá gốc"}] } }` |
+| Phân trang / sắp xếp | Giống API user: `page` (bắt đầu từ 1), `limit` (1–100, mặc định 20). `sort` viết dạng `<tên>_<asc\|desc>`, ví dụ `updated_desc`. |
+| Ký hiệu | `{id}` trong endpoint = thay bằng id thật. `null` = không có giá trị. `—` = không áp dụng. |
+
+## 3. Hướng dẫn test nhanh (Swagger)
+
+Swagger (dev): `http://localhost:5000/docs` · API: `http://localhost:5000/api/v1`. Swagger có đủ schema thành công/lỗi cho từng API; file này là bản tổng hợp để rà soát nhanh sau mỗi session.
+
+**Chuẩn bị:** `docker compose up -d` (Redis) · `.env` đủ (kể cả `MAIL_*`) · có sẵn một tài khoản admin (xem bên dưới) · `npm run start:dev` · mở `/docs`.
+
+**Tạo tài khoản admin đầu tiên** (chưa có API/script tạo admin): đăng ký một user bình thường và xác thực OTP, rồi chạy trong Supabase SQL editor `update users set role = 'admin' where email = 'email-cua-ban';`. Các admin sau cấp bằng `PATCH /admin/users/{id}/role`.
+
+**Gọi API cần đăng nhập:** gọi `POST /auth/login` (hoặc `/admin/auth/login`) → copy `accessToken` → nút **Authorize** → dán token (không gõ chữ `Bearer`). API có ổ khóa = cần token. Cookie refresh (HttpOnly) trình duyệt tự lưu/gửi; chỉ gửi đúng path (`/api/v1/auth` hoặc `/api/v1/admin/auth`), nên phải mở Swagger đúng origin của API.
+
+**Kiểm tra Redis khi cần:**
+
+```powershell
+docker exec bookstore-redis redis-cli keys "*"                       # mọi khóa
+docker exec bookstore-redis redis-cli keys "bl:*"                    # access token đã bị blacklist (xem ttl)
+docker exec bookstore-redis redis-cli keys "rt:*"                    # refresh token đang sống
+docker exec bookstore-redis redis-cli zrange bull:mail:failed 0 -1   # email gửi lỗi
+```
+
+**Lỗi thường gặp:**
+
+| Hiện tượng | Cách xử lý |
+|---|---|
+| App không khởi động, báo `Thiếu biến môi trường` | Điền biến còn thiếu trong `.env` (xem `.env.example`) |
+| `/health` có `redis` down | Chưa `docker compose up -d`, hoặc `REDIS_URL` sai |
+| Không nhận email | `MAIL_PASS` phải là Gmail **App Password** (16 ký tự, bật 2FA); xem `bull:mail:failed`; kiểm tra Spam. BullMQ tự thử lại 3 lần |
+| Authorize rồi vẫn 401 | Token hết hạn (15 phút) / đã đăng xuất / đã đổi mật khẩu → đăng nhập lại |
+| `refresh` luôn 401 | Mở Swagger đúng origin API (`localhost:5000`); cookie chỉ gửi cho path của nó |
+| Upload lỗi 500 `Upload Supabase thất bại` | Kiểm tra `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` và bucket đã tồn tại |
+
+---
+
+## 4. Các quyết định đã chốt (đã phản ánh ở mục 1–2)
+
+| Chủ đề | Quyết định |
+|---|---|
+| Base URL | `/api/v1` cho **cả** khách và admin (admin: `/api/v1/admin/...`) |
+| Phân trang | Một kiểu chung cho mọi vai trò: `page` (từ 1) và `limit` (1–100, mặc định 20); `meta` = `{ page, limit, total, totalPages }` |
+| Sort | Query `sort` dạng `<tên>_<asc\|desc>` (ví dụ `created_desc`); chỉ nhận các tên được API liệt kê |
+| Access token | 15 phút cho mọi vai trò (kể cả admin) |
+| Id | uuid |
+| Tiền tệ | VND, số nguyên (không số lẻ), khớp DB (`bigint`), `FE_BE_CONTRACT.md` và phí ship 30000 |
+| Sai dữ liệu | HTTP 422 `VALIDATION_ERROR` kèm `details[{ field, message }]` |
+| Đơn guest | Hỗ trợ cả hai cách (4.1) |
+| Route không tồn tại | 404 `NOT_FOUND` đúng định dạng lỗi |
+
+### 4.1 Đơn guest: hỗ trợ cả hai hướng (chưa làm, thuộc module cart/orders)
+
+| | Hướng A — theo `dbV2.md` (G05, G09) | Hướng B — theo convention |
+|---|---|---|
+| Giỏ hàng | Lưu ở trình duyệt; lúc đặt hàng gửi `items` lên | Lưu trên server (Redis, theo `cartToken`, có hạn); header `X-Cart-Token`; `POST /cart/merge` khi login/register |
+| Đặt hàng | `POST /orders` có `items[]` + `contact` + `shippingAddress` | `POST /orders` không cần `items` nếu có `X-Cart-Token` |
+| Xem lại đơn | Chỉ nhận email thông báo trạng thái | `trackingToken` trong response đặt hàng + `POST /orders/track` (`orderNumber` + `email`, tra `orders.code` + `orders.guest_email`) |
+
+`POST /orders` chấp nhận cả `items[]` lẫn `X-Cart-Token`; không có cái nào thì 422. Luật guest dùng chung: chỉ banking, không coupon, bắt buộc email và SĐT, không review/khiếu nại/trả hàng. Không cần đổi schema.
+
+---
+
+## 5. Danh sách API đã làm
+
+Mọi endpoint nằm sau `/api/v1`. **Role:** `Public` = không cần token · `User` = mọi tài khoản đã đăng nhập · `Admin` = `role = admin` (user thường → 403). `<…>` = object ở mục 6. Mọi API còn có thể trả **429** (vượt 100 request/phút/IP) và **500** — không lặp lại ở cột lỗi. JSON mẫu ở cột Response thành công đã bọc `{ "data": … }`.
+
+### 5.1 Hệ thống
+
+| Module | Role | Method | Endpoint | Mô tả | Path / Query params | Request body | Response thành công | Lỗi có thể trả về | Ghi chú nghiệp vụ |
+|---|---|---|---|---|---|---|---|---|---|
+| System | Public | GET | `/health` | Kiểm tra Postgres, Redis, hàng đợi mail | — | — | `200` `{"data":{"status":"ok","database":"up","redis":"up","mailQueue":"up"}}` | — | Luôn HTTP 200; `status: "degraded"` khi có thành phần down (giá trị là `{"down":"<lý do>"}`) |
+| Settings | Public | GET | `/settings` | Cấu hình hệ thống cho FE hiển thị | — | — | `200` `{"data":{"return_window_days":7,"shipping_fee":30000,"low_stock_threshold":5,"banking_qr_ttl_minutes":10,"refused_restock_days":7}}` | — | Đọc bảng `system_settings`, cache Redis 60 giây. Tiền VND |
+
+### 5.2 Auth — khách / user
+
+| Module | Role | Method | Endpoint | Mô tả | Path / Query params | Request body | Response thành công | Lỗi có thể trả về | Ghi chú nghiệp vụ |
+|---|---|---|---|---|---|---|---|---|---|
+| Auth | Public | POST | `/auth/register` | G06 Đăng ký, gửi OTP qua email | — | `{"fullName":"Nguyễn Văn A","email":"user@example.com","password":"Matkhau123","confirmPassword":"Matkhau123"}` | `201` `{"data":{"message":"Đã gửi mã OTP tới email, vui lòng xác thực"}}` | `409 CONFLICT` email đã đăng ký<br>`422 VALIDATION_ERROR` (password < 8 ký tự hoặc thiếu chữ/số; `confirmPassword` không khớp; field lạ)<br>`429 TOO_MANY_REQUESTS` gửi OTP quá nhanh | Tài khoản tạo ở trạng thái `unverified`. Email tự chuyển chữ thường. Đăng ký lại email chưa xác thực: cập nhật thông tin + gửi OTP mới. OTP 6 số lưu băm ở Redis, sống 10 phút; gửi lại cách ≥ 60 giây, tối đa 5 lần/giờ. Mật khẩu băm argon2 |
+| Auth | Public | POST | `/auth/verify-otp` | G07 Xác thực email, tự đăng nhập | — | `{"email":"user@example.com","otp":"123456"}` | `200` `{"data":{"accessToken":"eyJhbGciOi…","user":<UserProfile>}}` + `Set-Cookie: refresh_token` | `422 VALIDATION_ERROR` (định dạng)<br>`422 INVALID_OTP` sai mã / không ở trạng thái cần OTP<br>`422 OTP_EXPIRED` hết hạn hoặc chưa gửi<br>`422 OTP_ATTEMPTS_EXCEEDED` sai ≥ 5 lần, mã bị hủy | Thành công: `status → active`, `emailVerifiedAt` ghi lại. Refresh token KHÔNG nằm trong body |
+| Auth | Public | POST | `/auth/resend-otp` | Gửi lại OTP xác thực | — | `{"email":"user@example.com"}` | `200` `{"data":{"message":"Nếu email hợp lệ, mã xác thực đã được gửi"}}` | `422 VALIDATION_ERROR`<br>`429 TOO_MANY_REQUESTS` (< 60 giây hoặc > 5 lần/giờ) | Luôn trả thông báo trung tính, không lộ email có tồn tại / đã xác thực |
+| Auth | Public | POST | `/auth/login` | G08 Đăng nhập web khách | — | `{"email":"user@example.com","password":"Matkhau123"}` | `200` `{"data":{"accessToken":"eyJhbGciOi…","user":<UserProfile>}}` + `Set-Cookie: refresh_token` | `401 INVALID_CREDENTIALS`<br>`403 EMAIL_NOT_VERIFIED` (đã gửi OTP → FE sang bước nhập OTP)<br>`403 ACCOUNT_LOCKED` (admin khóa)<br>`422 VALIDATION_ERROR`<br>`429 TOO_MANY_REQUESTS` (sai 5 lần → khóa 15 phút) | Bộ đếm sai theo email nằm ở Redis; đúng mật khẩu thì xóa bộ đếm. Trong lúc bị khóa, đúng mật khẩu vẫn 429. Cookie `refresh_token`: HttpOnly, path `/api/v1/auth`, 7 ngày |
+| Auth | Public (cookie) | POST | `/auth/refresh` | Làm mới token | — | — (đọc cookie `refresh_token`) | `200` `{"data":{"accessToken":"eyJhbGciOi…","user":<UserProfile>}}` + cookie mới | `401 INVALID_REFRESH_TOKEN` thiếu cookie / sai / hết hạn / đã dùng / bị thu hồi / tài khoản không còn `active` | Xoay vòng: mỗi refresh token dùng một lần. Cookie của cổng admin KHÔNG dùng được ở đây |
+| Auth | User | POST | `/auth/logout` | Đăng xuất phiên hiện tại | — | — | `200` `{"data":{"message":"Đã đăng xuất"}}` | `401 UNAUTHORIZED` | Access token vào blacklist Redis (`bl:<jti>`) tới khi hết hạn; xóa refresh token + cookie |
+| Auth | User | POST | `/auth/logout-all` | Đăng xuất mọi thiết bị | — | — | `200` `{"data":{"message":"Đã đăng xuất khỏi mọi thiết bị"}}` | `401 UNAUTHORIZED` | Xóa mọi `rt:<userId>:*`, đặt mốc `revoked-before`: mọi access token cấp trước đó mất hiệu lực (cả phiên admin) |
+| Auth | Public | POST | `/auth/forgot-password` | M14 Gửi OTP đặt lại mật khẩu | — | `{"email":"user@example.com"}` | `200` `{"data":{"message":"Nếu email hợp lệ, mã xác thực đã được gửi"}}` | `422 VALIDATION_ERROR` | Luôn trả thông báo trung tính (kể cả bị giới hạn tốc độ). Chỉ tài khoản `active` nhận OTP (mục đích `reset_password`) |
+| Auth | Public | POST | `/auth/reset-password` | M14 Đặt lại mật khẩu bằng OTP | — | `{"email":"user@example.com","otp":"123456","newPassword":"Matkhau456"}` | `200` `{"data":{"message":"Đặt lại mật khẩu thành công, vui lòng đăng nhập"}}` | `422 VALIDATION_ERROR`<br>`422 INVALID_OTP` / `OTP_EXPIRED` / `OTP_ATTEMPTS_EXCEEDED` | Thu hồi mọi phiên, xóa bộ đếm/khóa đăng nhập. FE chuyển về màn hình đăng nhập |
+| Auth | User | POST | `/auth/change-password` | M13 Đổi mật khẩu | — | `{"oldPassword":"Matkhau123","newPassword":"Matkhau456"}` | `200` `{"data":{"message":"Đổi mật khẩu thành công, vui lòng đăng nhập lại"}}` | `401 UNAUTHORIZED`<br>`422 VALIDATION_ERROR` (`details`: `oldPassword` sai; `newPassword` trùng cũ hoặc sai quy tắc) | Thu hồi mọi phiên kể cả phiên hiện tại; xóa cookie; FE bắt đăng nhập lại |
+| Auth | User | GET | `/auth/me` | Hồ sơ tài khoản đang đăng nhập | — | — | `200` `{"data":<UserProfile>}` | `401 UNAUTHORIZED`<br>`404 NOT_FOUND` tài khoản đã bị xóa | Không bao giờ trả `passwordHash` |
+| Upload | User | POST | `/uploads/avatar` | Upload ảnh đại diện của chính mình | — | `multipart/form-data`: `file*` (jpeg/png/webp, ≤ 2MB) | `201` `{"data":{"url":"https://<project>.supabase.co/storage/v1/object/public/avatars/<userId>/1729814400000.webp"}}` | `401 UNAUTHORIZED`<br>`413 PAYLOAD_TOO_LARGE` > 10MB<br>`422 VALIDATION_ERROR` (`file`: thiếu / sai loại / quá 2MB / không phải ảnh) | Ảnh xoay đúng chiều, thu nhỏ tối đa 1600px, chuyển webp. Chỉ trả URL; ghi vào `users.avatar_url` do API cập nhật hồ sơ (chưa làm) |
+
+### 5.3 Admin — đăng nhập
+
+| Module | Role | Method | Endpoint | Mô tả | Path / Query params | Request body | Response thành công | Lỗi có thể trả về | Ghi chú nghiệp vụ |
+|---|---|---|---|---|---|---|---|---|---|
+| Admin / Auth | Public | POST | `/admin/auth/login` | Đăng nhập trang quản trị | — | `{"email":"admin@bookstore.local","password":"Matkhau123"}` | `200` `{"data":{"accessToken":"eyJhbGciOi…","user":<UserProfile>}}` + `Set-Cookie: admin_refresh_token` | `401 INVALID_CREDENTIALS`<br>`403 ADMIN_ONLY` đúng mật khẩu nhưng không phải admin (không cấp cookie)<br>`403 ACCOUNT_LOCKED` / `EMAIL_NOT_VERIFIED`<br>`422 VALIDATION_ERROR`<br>`429 TOO_MANY_REQUESTS` | Cookie riêng `admin_refresh_token` (HttpOnly, path `/api/v1/admin/auth`) nên không đè phiên web khách. Ghi `audit_logs` `admin.login`. Chung bộ đếm sai 5 lần/15 phút với cổng khách. Tạo admin đầu tiên: xem mục 3 (đổi `role` bằng SQL) |
+| Admin / Auth | Public (cookie) | POST | `/admin/auth/refresh` | Làm mới token admin | — | — (đọc cookie `admin_refresh_token`) | `200` `{"data":{"accessToken":"eyJhbGciOi…","user":<UserProfile>}}` + cookie mới | `401 INVALID_REFRESH_TOKEN` (kể cả khi tài khoản đã bị hạ xuống `user`) | Vai trò đọc lại từ DB mỗi lần refresh |
+| Admin / Auth | Admin | POST | `/admin/auth/logout` | Đăng xuất trang quản trị | — | — | `200` `{"data":{"message":"Đã đăng xuất"}}` | `401 UNAUTHORIZED`<br>`403 FORBIDDEN` | Blacklist access token hiện tại + xóa refresh admin + cookie |
+| Admin / Auth | Admin | GET | `/admin/auth/me` | Thông tin admin đang đăng nhập (header/sidebar) | — | — | `200` `{"data":<UserProfile>}` | `401 UNAUTHORIZED`<br>`403 FORBIDDEN`<br>`404 NOT_FOUND` | — |
+
+### 5.4 Admin — quản lý người dùng (A09)
+
+| Module | Role | Method | Endpoint | Mô tả | Path / Query params | Request body | Response thành công | Lỗi có thể trả về | Ghi chú nghiệp vụ |
+|---|---|---|---|---|---|---|---|---|---|
+| Admin / Users | Admin | GET | `/admin/users` | Danh sách người dùng | Query: `page`, `limit` (≤ 100), `keyword` (email/họ tên), `role='user'\|'admin'`, `status='unverified'\|'active'\|'locked'`, `sort` = `created\|last_login\|email\|full_name` + `_asc\|_desc` (mặc định `created_desc`) | — | `200` `{"data":[<AdminUserRow>],"meta":{"page":1,"limit":20,"total":42,"totalPages":3}}` | `401 UNAUTHORIZED`<br>`403 FORBIDDEN`<br>`422 VALIDATION_ERROR` (`limit` > 100, `sort` ngoài danh sách, enum sai) | `keyword` tìm không phân biệt hoa thường, ký tự `%` `_` được escape (tìm đúng nghĩa đen) |
+| Admin / Users | Admin | GET | `/admin/users/{id}` | Chi tiết một người dùng | Path: `id` (uuid) | — | `200` `{"data":<AdminUserRow>}` | `401`<br>`403`<br>`404 NOT_FOUND`<br>`422 VALIDATION_ERROR` (`id` không phải uuid) | — |
+| Admin / Users | Admin | PATCH | `/admin/users/{id}/status` | Khóa / mở khóa tài khoản | Path: `id` (uuid) | `{"status":"locked","reason":"Vi phạm điều khoản"}` (`status*`: `active\|locked`; `reason` ≤ 500 ký tự) | `200` `{"data":<AdminUserRow>}` (đã đổi trạng thái) | `401`<br>`403`<br>`404 NOT_FOUND`<br>`422 VALIDATION_ERROR` (tự khóa mình; đã ở trạng thái đó; `status` ngoài `active\|locked`) | Khóa: thu hồi mọi phiên ngay (token đang dùng → 401); đăng nhập → `403 ACCOUNT_LOCKED`. Mở khóa: về `active` nếu đã xác thực email, ngược lại `unverified`. Ghi `audit_logs` `user.lock` / `user.unlock` (kèm `reason`) |
+| Admin / Users | Admin | PATCH | `/admin/users/{id}/role` | Đổi vai trò user ↔ admin | Path: `id` (uuid) | `{"role":"admin"}` (`role*`: `user\|admin`) | `200` `{"data":<AdminUserRow>}` | `401`<br>`403`<br>`404 NOT_FOUND`<br>`422 VALIDATION_ERROR` (tự đổi vai trò mình; đã đúng vai trò; cấp admin cho tài khoản chưa `active`) | Thu hồi mọi phiên của người bị đổi để token mới mang vai trò mới. Ghi `audit_logs` `user.role_change` (trước/sau) |
+
+### 5.5 Admin — công cụ kiểm tra (mail, Storage)
+
+| Module | Role | Method | Endpoint | Mô tả | Path / Query params | Request body | Response thành công | Lỗi có thể trả về | Ghi chú nghiệp vụ |
+|---|---|---|---|---|---|---|---|---|---|
+| Admin / Mail | Admin | POST | `/admin/mail/test` | Gửi email thử | — | `{"to":"you@example.com"}` | `201` `{"data":{"jobId":"12"}}` | `401`<br>`403`<br>`422 VALIDATION_ERROR` | Chỉ đẩy job vào hàng đợi BullMQ `mail`; 201 chưa đảm bảo thư đã tới (xem hộp thư / `bull:mail:failed`). Thử lại 3 lần, backoff 5s |
+| Admin / Uploads | Admin | POST | `/admin/uploads/test/{bucket}` | Upload thử vào một bucket | Path: `bucket='books'\|'avatars'\|'reviews'\|'support-evidence'` | `multipart/form-data`: `file*` (jpeg/png/webp) | `201` `{"data":{"bucket":"books","value":"https://<project>.supabase.co/storage/v1/object/public/books/test/a1b2c3d4.webp"}}` | `401`<br>`403`<br>`413 PAYLOAD_TOO_LARGE` > 10MB<br>`422 VALIDATION_ERROR` (`bucket` không tồn tại; `file` thiếu / sai loại / vượt giới hạn bucket) | Bucket public trả URL; `support-evidence` (private) trả đường dẫn tương đối (vd `test/a1b2c3d4.webp`). Giới hạn: books/reviews 5MB, avatars 2MB, support-evidence 10MB. File nằm trong `test/` — xóa tay sau khi thử |
+| Admin / Uploads | Admin | GET | `/admin/uploads/test/signed-url` | Sinh Signed URL xem ảnh private | Query: `path*` (đường dẫn trong `support-evidence`) | — | `200` `{"data":{"url":"https://<project>.supabase.co/storage/v1/object/sign/support-evidence/test/a1b2c3d4.webp?token=…"}}` | `401`<br>`403`<br>`422 VALIDATION_ERROR` (`path` thiếu hoặc không tồn tại) | URL hết hạn sau 30 phút |
+
+Chưa làm (module sau): catalog, cart (kể cả `POST /cart/merge`), orders (`POST /orders`, `POST /orders/track`), payments, reviews, complaints, returns, cập nhật hồ sơ / địa chỉ / tài khoản ngân hàng.
+
+---
+
+## 6. Schemas dùng chung
+
+```ts
+interface UserProfile {
+  id: string;                     // uuid
+  email: string;
+  fullName: string;               // ≤ 100 ký tự
+  phone: string | null;           // ≤ 15
+  avatarUrl: string | null;
+  birthDate: string | null;       // YYYY-MM-DD
+  role: 'user' | 'admin';
+  status: 'unverified' | 'active' | 'locked';
+  emailVerifiedAt: string | null; // ISO 8601 UTC
+  createdAt: string;              // ISO 8601 UTC
+}
+
+interface AdminUserRow extends UserProfile {
+  lastLoginAt: string | null;     // ISO 8601 UTC
+}
+```
+
+Ví dụ `<UserProfile>`:
+
+```json
+{
+  "id": "3f2b9c1e-7a41-4d8e-9b6a-0c5d2e8f1a37",
+  "email": "user@example.com",
+  "fullName": "Nguyễn Văn A",
+  "phone": null,
+  "avatarUrl": null,
+  "birthDate": null,
+  "role": "user",
+  "status": "active",
+  "emailVerifiedAt": "2026-10-25T03:00:00.000Z",
+  "createdAt": "2026-10-25T03:00:00.000Z"
+}
+```
+
+---
+
+## 7. Bảng mã lỗi `error.code`
+
+Mỗi API có đầy đủ mã lỗi riêng trong Swagger (`/docs`, mục Responses).
+
+| `code` | HTTP | Khi nào |
+|---|---|---|
+| `VALIDATION_ERROR` | 422 | Dữ liệu sai; `details[{ field, message }]` nêu từng field |
+| `INVALID_OTP` | 422 | OTP sai, hoặc tài khoản không ở trạng thái cần OTP |
+| `OTP_EXPIRED` | 422 | OTP hết hạn (10 phút) hoặc chưa từng được gửi |
+| `OTP_ATTEMPTS_EXCEEDED` | 422 | Nhập sai OTP quá 5 lần — mã bị hủy, yêu cầu mã mới |
+| `BAD_REQUEST` | 400 | Yêu cầu hỏng (ví dụ JSON sai cú pháp) |
+| `UNAUTHORIZED` | 401 | Thiếu / sai / hết hạn / bị thu hồi access token |
+| `INVALID_CREDENTIALS` | 401 | Sai email hoặc mật khẩu khi đăng nhập |
+| `INVALID_REFRESH_TOKEN` | 401 | Refresh token thiếu, sai, hết hạn, đã dùng, bị thu hồi, hoặc tài khoản không còn hợp lệ |
+| `FORBIDDEN` | 403 | Không đủ quyền (cần admin) |
+| `ADMIN_ONLY` | 403 | Tài khoản không phải admin đăng nhập cổng admin |
+| `EMAIL_NOT_VERIFIED` | 403 | Chưa xác thực email (đã gửi OTP) |
+| `ACCOUNT_LOCKED` | 403 | Tài khoản bị admin khóa |
+| `NOT_FOUND` | 404 | Không tìm thấy (kể cả route không tồn tại) |
+| `CONFLICT` | 409 | Trùng dữ liệu (email đã đăng ký) |
+| `PAYLOAD_TOO_LARGE` | 413 | File upload vượt 10MB |
+| `TOO_MANY_REQUESTS` | 429 | Vượt giới hạn: throttle chung 100 request/phút/IP, gửi OTP quá nhanh (60 giây / 5 lần mỗi giờ), đăng nhập sai 5 lần (khóa 15 phút) |
+| `INTERNAL_ERROR` | 500 | Lỗi hệ thống |
