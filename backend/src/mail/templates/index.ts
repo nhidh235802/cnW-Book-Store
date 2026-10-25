@@ -1,0 +1,57 @@
+import type { MailPayloads, MailType } from '../mail.types';
+
+interface Rendered {
+  subject: string;
+  html: string;
+}
+
+const escapeHtml = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+const layout = (title: string, body: string) => `
+<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;color:#222">
+  <h2 style="margin:0 0 16px">${escapeHtml(title)}</h2>
+  ${body}
+  <hr style="border:none;border-top:1px solid #eee;margin:24px 0" />
+  <p style="font-size:12px;color:#888">Email tự động từ Book Store, vui lòng không trả lời.</p>
+</div>`;
+
+const renderers: { [K in MailType]: (d: MailPayloads[K]) => Rendered } = {
+  otp: (d) => {
+    const reset = d.purpose === 'reset_password';
+    return {
+      subject: reset ? 'Mã đặt lại mật khẩu' : 'Mã xác thực email',
+      html: layout(
+        reset ? 'Đặt lại mật khẩu' : 'Xác thực email',
+        `<p>Xin chào ${escapeHtml(d.fullName ?? 'bạn')},</p>
+         <p>Mã OTP của bạn:</p>
+         <p style="font-size:32px;letter-spacing:8px;font-weight:bold">${escapeHtml(d.code)}</p>
+         <p>Mã có hiệu lực trong ${d.ttlMinutes} phút. Không chia sẻ mã này cho bất kỳ ai.</p>`,
+      ),
+    };
+  },
+  'order-status': (d) => ({
+    subject: `Đơn hàng ${d.orderCode}: ${d.statusLabel}`,
+    html: layout(
+      `Đơn hàng ${d.orderCode}`,
+      `<p>Trạng thái mới: <b>${escapeHtml(d.statusLabel)}</b></p>${
+        d.note ? `<p>${escapeHtml(d.note)}</p>` : ''
+      }`,
+    ),
+  }),
+  'complaint-reply': (d) => ({
+    subject: `Phản hồi khiếu nại ${d.complaintCode}`,
+    html: layout(
+      `Khiếu nại ${d.complaintCode}`,
+      `<p><b>${escapeHtml(d.subject)}</b></p><p>${escapeHtml(d.reply)}</p>`,
+    ),
+  }),
+  test: (d) => ({
+    subject: 'Email thử Book Store',
+    html: layout('Email thử', `<p>${escapeHtml(d.message)}</p>`),
+  }),
+};
+
+export function render<T extends MailType>(type: T, data: MailPayloads[T]): Rendered {
+  return (renderers[type] as (d: MailPayloads[T]) => Rendered)(data);
+}

@@ -1,8 +1,8 @@
 # Hợp đồng dữ liệu FE ↔ BE
 
-Mô tả **dữ liệu JSON** mà API trả về / nhận vào, viết bằng TypeScript để FE hình dung kiểu hiển thị. Nguồn: [dbV2.md](dbV2.md), [supabase/migrations/](supabase/migrations/), entity ở [src/entities/](src/entities/).
+Mô tả **dữ liệu JSON** mà API trả về / nhận vào, viết bằng TypeScript để FE hình dung kiểu hiển thị. Nguồn: [dbV2.md](docs/dbV2.md), [supabase/migrations/](supabase/migrations/), entity ở [src/entities/](src/entities/).
 
-> Đây là hợp đồng dữ liệu (shape), chưa phải danh sách endpoint. Các shape "màn hình" (mục 4–9) là gợi ý để BE làm DTO; entity thô (mục 3) không trả nguyên ra FE.
+> Đây là hợp đồng dữ liệu (shape), chưa phải danh sách endpoint. Base URL `/api/v1` (admin: `/api/v1/admin`). Xem [docs/API.md](docs/API.md). Các shape "màn hình" (mục 4–9) là gợi ý để BE làm DTO; entity thô (mục 3) không trả nguyên ra FE.
 
 ## 1. Quy ước chung
 
@@ -16,7 +16,7 @@ Mô tả **dữ liệu JSON** mà API trả về / nhận vào, viết bằng Ty
 | Có thể trống | `T \| null` | `salePrice: null` | Ẩn phần tử hoặc hiện "—" |
 | Điểm sao | `number` 0–5, 2 số lẻ | `4.35` | Làm tròn 1 số lẻ khi hiển thị |
 | Mảng ảnh | `string[]` (URL) | `["https://…"]` | Rỗng/`null` = không có ảnh |
-| Phân trang | `Page<T>` (mục 2) | | |
+| Phân trang | `PagedResponse<T>` (mục 2) | | |
 
 - Tên field dùng **camelCase** (khác tên cột DB là snake_case).
 - Mọi `createdAt`/`updatedAt` có ở hầu hết entity; không lặp lại ở từng bảng dưới đây khi không cần.
@@ -31,18 +31,25 @@ type IsoDateTime = string; // 2026-10-25T03:00:00.000Z
 type IsoDate = string;     // 2026-10-25
 type Vnd = number;         // nguyên, >= 0
 
-interface Page<T> {
-  items: T[];
-  page: number;       // bắt đầu từ 1
-  pageSize: number;
-  total: number;      // tổng số bản ghi
-  totalPages: number;
+/** Mọi phản hồi thành công bọc trong { data }; danh sách phân trang có thêm meta. */
+interface ApiResponse<T> { data: T }
+interface PagedResponse<T> {
+  data: T[];
+  meta: {
+    page: number;       // bắt đầu từ 1
+    limit: number;
+    total: number;      // tổng số bản ghi
+    totalPages: number;
+  };
 }
 
+/** Phản hồi lỗi (mọi API). Dữ liệu sai → HTTP 422 + details. */
 interface ApiError {
-  statusCode: number;
-  message: string | string[]; // lỗi validate có thể là mảng
-  error?: string;
+  error: {
+    code: string;       // danh sách đầy đủ: docs/API.md mục 6 (VALIDATION_ERROR, INVALID_CREDENTIALS, INVALID_OTP, OTP_EXPIRED, INVALID_REFRESH_TOKEN, EMAIL_NOT_VERIFIED, ACCOUNT_LOCKED, ADMIN_ONLY, …)
+    message: string;
+    details?: { field: string; message: string }[];
+  };
 }
 ```
 
@@ -87,7 +94,7 @@ Nhãn tiếng Việt gợi ý cho FE:
 | `ComplaintStatus` | new → Mới · in_progress → Đang xử lý · resolved → Đã giải quyết · rejected → Từ chối |
 | `ContentStatus` | pending → Chờ duyệt · approved → Đã duyệt · rejected → Bị từ chối |
 
-Luồng trạng thái đơn (để vẽ timeline): xem [dbV2.md mục 3](dbV2.md).
+Luồng trạng thái đơn (để vẽ timeline): xem [dbV2.md mục 3](docs/dbV2.md).
 
 ## 4. Người dùng và tài khoản
 
@@ -129,6 +136,25 @@ interface LoginRequest { email: string; password: string }
 interface AuthResponse { accessToken: string; user: UserProfile } // refresh token ở cookie HttpOnly
 interface ChangePasswordRequest { oldPassword: string; newPassword: string }
 interface ResetPasswordRequest { email: string; otp: string; newPassword: string }
+```
+
+### Đăng nhập admin và quản lý người dùng (admin)
+
+```ts
+// POST /admin/auth/login  (body LoginRequest) -> AuthResponse; 403 { error: { code: 'ADMIN_ONLY' } } nếu không phải admin
+// POST /admin/auth/refresh, POST /admin/auth/logout   (cookie riêng: admin_refresh_token)
+// Lỗi đăng nhập đáng chú ý: 403 error.code = 'EMAIL_NOT_VERIFIED' -> chuyển sang bước nhập OTP;
+//                           403 error.code = 'ACCOUNT_LOCKED'; 429 khi sai mật khẩu 5 lần (khóa 15 phút)
+
+interface AdminUserRow extends UserProfile { lastLoginAt: IsoDateTime | null }
+interface AdminUserQuery {       // GET /admin/users
+  keyword?: string;              // email hoặc họ tên
+  role?: UserRole; status?: UserStatus;
+  sort?: string;                 // created_desc | last_login_asc | email_asc | full_name_asc …
+  page?: number; limit?: number; // limit <= 100
+}                                // -> PagedResponse<AdminUserRow>
+interface UpdateUserStatusRequest { status: 'active' | 'locked'; reason?: string } // PATCH /admin/users/:id/status
+interface UpdateUserRoleRequest { role: UserRole }                                // PATCH /admin/users/:id/role
 ```
 
 ## 5. Sách, danh mục, tác giả, NXB
@@ -187,7 +213,7 @@ interface BookListQuery {
   minRating?: number;            // 1–5
   inStock?: boolean;
   sort?: 'newest' | 'price_asc' | 'price_desc' | 'best_selling' | 'rating';
-  page?: number; pageSize?: number;
+  page?: number; limit?: number;
 }
 ```
 
@@ -338,7 +364,7 @@ interface AdminOrderQuery {
   status?: OrderStatus; paymentMethod?: PaymentMethod;
   code?: string; keyword?: string;   // tên/email/SĐT khách
   from?: IsoDate; to?: IsoDate;
-  page?: number; pageSize?: number;
+  page?: number; limit?: number;
 }
 interface AdminOrderRow extends OrderSummary {
   customerName: string;          // user.fullName hoặc recipientName
@@ -411,7 +437,7 @@ interface CreateReviewRequest {
 }
 interface ReviewQuery {          // lọc review
   bookId?: Uuid; rating?: number; hasImage?: boolean; verifiedOnly?: boolean;
-  sort?: 'newest' | 'oldest'; page?: number; pageSize?: number;
+  sort?: 'newest' | 'oldest'; page?: number; limit?: number;
 }
 /** Chủ review thấy thêm */
 interface MyReviewView extends ReviewView {
