@@ -212,7 +212,7 @@ interface BookListQuery {
   minPrice?: Vnd; maxPrice?: Vnd;
   minRating?: number;            // 1–5
   inStock?: boolean;
-  sort?: 'newest' | 'price_asc' | 'price_desc' | 'best_selling' | 'rating';
+  sort?: 'created_desc' | 'price_asc' | 'price_desc' | 'sold_desc' | 'rating_desc' | 'title_asc';
   page?: number; limit?: number;
 }
 ```
@@ -437,7 +437,7 @@ interface CreateReviewRequest {
 }
 interface ReviewQuery {          // lọc review
   bookId?: Uuid; rating?: number; hasImage?: boolean; verifiedOnly?: boolean;
-  sort?: 'newest' | 'oldest'; page?: number; limit?: number;
+  sort?: 'created_desc' | 'created_asc'; page?: number; limit?: number;
 }
 /** Chủ review thấy thêm */
 interface MyReviewView extends ReviewView {
