@@ -132,6 +132,10 @@ describe('Catalog HTTP and Swagger contract', () => {
       const res = await request(app.getHttpServer()).get(`/api/v1/${path}`);
       expect(res.status).toBe(422);
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
+      expect(res.body.error.details[0]).toMatchObject({
+        field: path.startsWith('authors/') ? 'id' : expect.any(String),
+        message: expect.any(String),
+      });
     }
   });
   it('builds schemas and optional Bearer security for all routes', () => {

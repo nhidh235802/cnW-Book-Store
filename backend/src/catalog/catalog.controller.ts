@@ -4,6 +4,7 @@ import {
   CurrentUser,
   type AuthUser,
 } from '../common/decorators/current-user.decorator';
+import { validationError } from '../common/errors';
 import { OptionalAuth } from '../common/decorators/optional-auth.decorator';
 import { ApiData, ApiErrors, ApiPaged, E } from '../common/swagger/api-docs';
 import { CatalogService } from './catalog.service';
@@ -26,6 +27,9 @@ import {
   SuggestionsDto,
 } from './dto/catalog-response.dto';
 
+const authorIdPipe = new ParseUUIDPipe({
+  exceptionFactory: () => validationError('id', 'ID tác giả phải là UUID'),
+});
 const errors = () =>
   ApiErrors(E.unauthorized(), E.validation(), E.notFound('dữ liệu Catalog'));
 const slugParam = () => ApiParam({ name: 'slug', description: 'Slug sách' });
@@ -196,7 +200,7 @@ export class AuthorsController {
   @ApiPaged(BookCardDto, 'Trang sách')
   @errors()
   async books(
-    @Param('id', new ParseUUIDPipe({ errorHttpStatusCode: 422 })) id: string,
+    @Param('id', authorIdPipe) id: string,
     @Query() q: BookQueryDto,
     @CurrentUser() user?: AuthUser,
   ) {
@@ -209,9 +213,7 @@ export class AuthorsController {
   @ApiOperation({ summary: 'Chi tiết tác giả' })
   @ApiData(AuthorDetailDto, { description: 'Tác giả' })
   @errors()
-  detail(
-    @Param('id', new ParseUUIDPipe({ errorHttpStatusCode: 422 })) id: string,
-  ) {
+  detail(@Param('id', authorIdPipe) id: string) {
     return this.catalog.author(id);
   }
 }

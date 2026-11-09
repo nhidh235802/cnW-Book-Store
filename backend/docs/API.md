@@ -1,5 +1,20 @@
 # API — Book Store
 
+**09/11/2026 - Xong Catalog cho khách và người dùng đăng nhập**
+
+Session này bổ sung 16 endpoint `GET` dưới `/api/v1`. [Mục 5.6](#56-catalog--khách--user) mô tả query và response cho từng route.
+
+| Nhóm | Route đã thêm |
+|---|---|
+| Trang chủ và tìm kiếm (2) | `/home`, `/search/suggestions` |
+| Sách và review (7) | `/books`, `/books/facets`, `/books/best-sellers`, `/books/new-arrivals`, `/books/{slug}`, `/books/{slug}/related`, `/books/{slug}/reviews` |
+| Danh mục (3) | `/categories`, `/categories/{slug}`, `/categories/{slug}/books` |
+| Tác giả và NXB (4) | `/authors`, `/authors/{id}`, `/authors/{id}/books`, `/publishers` |
+
+FE hiện dùng dữ liệu mẫu. Khi nối API, lấy danh sách từ `data`, thông tin phân trang từ `meta`, truyền slug cho route review của sách và UUID cho route tác giả. Trang Shop có thể gửi `limit=8` để giữ kích thước trang hiện tại. Ví dụ sort giá tăng dùng `price_asc`.
+
+Kiểm tra bàn giao đã đạt TypeScript, lint và build. Bộ test backend có 47 test đạt, gồm kiểm tra HTTP và Swagger của cả 16 route và truy vấn chỉ đọc trên Supabase. Một test tích hợp cho sách liên quan và review còn chờ DB có sách công khai. [Ghi chú kiểm chứng Catalog](CATALOG_NOTES.md)
+
 ## 1. Convention chung (khách / user)
 
 | Mục | Quy ước |
