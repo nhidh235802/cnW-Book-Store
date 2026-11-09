@@ -1,5 +1,20 @@
 # API — Book Store
 
+**09/11/2026 - Xong Catalog cho khách và người dùng đăng nhập**
+
+Session này bổ sung 16 endpoint `GET` dưới `/api/v1`. [Mục 5.6](#56-catalog--khách--user) mô tả query và response cho từng route.
+
+| Nhóm | Route đã thêm |
+|---|---|
+| Trang chủ và tìm kiếm (2) | `/home`, `/search/suggestions` |
+| Sách và review (7) | `/books`, `/books/facets`, `/books/best-sellers`, `/books/new-arrivals`, `/books/{slug}`, `/books/{slug}/related`, `/books/{slug}/reviews` |
+| Danh mục (3) | `/categories`, `/categories/{slug}`, `/categories/{slug}/books` |
+| Tác giả và NXB (4) | `/authors`, `/authors/{id}`, `/authors/{id}/books`, `/publishers` |
+
+FE hiện dùng dữ liệu mẫu. Khi nối API, lấy danh sách từ `data`, thông tin phân trang từ `meta`, truyền slug cho route review của sách và UUID cho route tác giả. Trang Shop có thể gửi `limit=8` để giữ kích thước trang hiện tại. Ví dụ sort giá tăng dùng `price_asc`.
+
+Kiểm tra bàn giao đã đạt TypeScript, lint và build. Bộ test backend có 47 test đạt, gồm kiểm tra HTTP và Swagger của cả 16 route và truy vấn chỉ đọc trên Supabase. Một test tích hợp cho sách liên quan và review còn chờ DB có sách công khai. [Ghi chú kiểm chứng Catalog](CATALOG_NOTES.md)
+
 ## 1. Convention chung (khách / user)
 
 | Mục | Quy ước |
@@ -146,6 +161,41 @@ Mọi endpoint nằm sau `/api/v1`. **Role:** `Public` = không cần token · `
 Chưa làm (module sau): catalog, cart (kể cả `POST /cart/merge`), orders (`POST /orders`, `POST /orders/track`), payments, reviews, complaints, returns, cập nhật hồ sơ / địa chỉ / tài khoản ngân hàng.
 
 ---
+
+### 5.6 Catalog — khách / user
+
+Catalog hỗ trợ đăng nhập tùy chọn: không gửi Authorization thì là guest; nếu gửi phải là Bearer token hợp lệ, nếu sai/hết hạn/thu hồi trả `401 UNAUTHORIZED`. Khi nhận diện user, mọi `BookCard` có thêm `isFavorited`; guest không có field này. Swagger khai báo cả lựa chọn anonymous và Bearer.
+
+Mọi endpoint dưới đây là GET, không nhận body. Response thành công HTTP 200; lỗi chung 422 `VALIDATION_ERROR`, 401 (token sai), 429 và 500. Endpoint có path trả thêm 404 `NOT_FOUND` nếu đối tượng không tồn tại hoặc sách không công khai. Shape chi tiết xem Swagger và `FE_BE_CONTRACT.md`.
+
+| Endpoint | Query | Response trong `data` |
+|---|---|---|
+| `/home` | — | `{ categories: CategoryNode[], bestSellers: BookCard[], newArrivals: BookCard[] }`, tối đa 8 sách mỗi nhóm |
+| `/books` | Bộ lọc sách bên dưới | `BookCard[]` + `meta` |
+| `/books/facets` | Bộ lọc sách; page/limit/sort không tác động kết quả | `{ categories, authors, publishers, availability, priceRange }` |
+| `/books/best-sellers` | Bộ lọc sách; ghi đè sort = `sold_desc` | `BookCard[]` + `meta` |
+| `/books/new-arrivals` | Bộ lọc sách; ghi đè sort = `created_desc` | `BookCard[]` + `meta` |
+| `/books/{slug}` | — | `BookDetail`, gồm tối đa 5 sách liên quan; tăng `viewCount` nguyên tử |
+| `/books/{slug}/related` | `limit` mặc định 5, từ 1–20 | `BookCard[]` |
+| `/books/{slug}/reviews` | `rating` 1–5, `hasImage`, `verifiedOnly`, `sort=created_desc\|created_asc`, `page`, `limit` | `ReviewView[]` + `meta`, chỉ `approved` |
+| `/categories` | — | `CategoryNode[]`, cây danh mục |
+| `/categories/{slug}` | — | `CategoryNode` và con trực tiếp |
+| `/categories/{slug}/books` | Bộ lọc sách; categoryId lấy từ path | `BookCard[]` + `meta`, gồm sách ở danh mục con |
+| `/authors` | `q`, `sort=name_asc\|name_desc\|created_desc`, `page`, `limit` | `AuthorDetail[]` + `meta` |
+| `/authors/{id}` | Path UUID | `AuthorDetail` |
+| `/authors/{id}/books` | Bộ lọc sách; authorId lấy từ path | `BookCard[]` + `meta` |
+| `/publishers` | Như `/authors` | `PublisherBrief[]` + `meta` |
+| `/search/suggestions` | `q` bắt buộc ≥ 2 ký tự sau trim, ≤ 100; `limit` mặc định 8, từ 1–20 cho mỗi nhóm | `{ books: [{id,slug,title}], authors: AuthorBrief[], publishers: PublisherBrief[] }` |
+
+**Bộ lọc sách:** `q` (tùy chọn, sau trim 2–100 ký tự), `categoryId`, `authorId`, `publisherId` (UUID), `minPrice`, `maxPrice` (VND nguyên ≥ 0, không vượt số nguyên an toàn JavaScript; min ≤ max), `minRating` (1–5), `inStock` (true/false), `page` mặc định 1, `limit` mặc định 20 (1–100). `sort` chỉ nhận `created_desc` (mặc định), `price_asc`, `price_desc`, `sold_desc`, `rating_desc`, `title_asc`; các tên cũ `newest`, `bestselling`, `rating` trả 422.
+
+- Giá lọc/sort là `salePrice ?? price`. Danh mục cha bao gồm con. `inStock=false` chỉ lấy sách hết hàng. Mọi sort có ID làm tiêu chí phụ để ổn định thứ tự.
+- Chỉ sách `active` và chưa xóa mềm xuất hiện ở mọi API sách. Sách hết hàng vẫn công khai. Tìm tên sách/tác giả/NXB không phân biệt dấu và hoa thường; ký tự LIKE `%`, `_`, `\` được escape.
+- Facet: mỗi phần tử danh mục/tác giả/NXB có `{id,name,slug,count}`. Bỏ filter của chính nhóm đang tính; danh mục cha đếm cả sách con, không đếm trùng. Chỉ trả nhóm có sách phù hợp. `availability` luôn có `in_stock`, `out_of_stock`; `priceRange` bỏ cả min/max giá và trả `{min:null,max:null}` khi rỗng. Không cộng các count danh mục/tác giả để suy ra tổng sách vì quan hệ nhiều-nhiều.
+- Related: ưu tiên cùng danh mục, tiếp theo cùng tác giả; sau đó bán chạy và ID. Loại chính sách đang xem; không có ứng viên trả `[]`.
+- `verifiedOnly=true` chỉ review đã mua; `false` chỉ review chưa mua; bỏ query để lấy cả hai. `hasImage` có cách dùng tương tự. Không hỗ trợ sort helpful.
+- `/home` chưa có hero/banner. Bán chạy theo `soldCount` toàn thời gian, không phải xu hướng 30 ngày. Mới về dựa trên `createdAt`, không phải năm xuất bản.
+- Catalog chưa triển khai CRUD admin, quản lý kho, đọc thử, `/search` tổng hợp, book requests, ghi/duyệt review. Không thay đổi schema.
 
 ## 6. Schemas dùng chung
 
