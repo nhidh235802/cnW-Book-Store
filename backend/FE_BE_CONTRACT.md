@@ -220,19 +220,24 @@ interface BookListQuery {
 ## 6. Giỏ hàng, mã giảm giá, đặt hàng
 
 ```ts
-/** Giỏ hàng (member lưu DB; guest lưu localStorage dạng {bookId, quantity}[]) */
+/** Member lưu DB; Guest dùng localStorage hoặc Redis qua X-Cart-Token (API.md 5.7). */
 interface CartItemView {
   id: Uuid;
   book: Pick<BookCard, 'id' | 'slug' | 'title' | 'coverUrl' | 'price' | 'salePrice' | 'stock'>;
-  quantity: number;              // >= 1, <= book.stock
+  quantity: number;              // >= 1; có thể vượt stock nếu tồn giảm sau khi thêm
   selected: boolean;             // tick chọn để thanh toán
-  warning?: 'price_changed' | 'out_of_stock' | 'insufficient_stock';
+  warning?: 'price_changed' | 'out_of_stock' | 'insufficient_stock' | 'unavailable';
 }
 interface CartView {
+  cartToken?: string;            // chỉ khi cấp giỏ Guest lần đầu
   items: CartItemView[];
   selectedSubtotal: Vnd;         // tổng tiền các dòng selected
 }
 interface UpsertCartItemRequest { bookId: Uuid; quantity: number; selected?: boolean }
+interface UpdateCartItemRequest { quantity?: number; selected?: boolean } // ít nhất 1 field
+interface MergeCartView extends CartView {
+  adjustments: { bookId: Uuid; requested: number; accepted: number }[];
+}
 
 /** Áp mã (M02) */
 interface ApplyCouponRequest { code: string; paymentMethod: PaymentMethod }
