@@ -12,6 +12,7 @@ import {
 } from 'typeorm';
 import { Cart } from './cart.entity';
 import { Book } from './book.entity';
+import { numberTransformer } from './transformers';
 
 @Entity('cart_items')
 @Unique(['cartId', 'bookId'])
@@ -37,6 +38,9 @@ export class CartItem {
 
   @Column({ type: 'int' })
   quantity: number;
+
+  @Column({ name: 'observed_price', type: 'bigint', nullable: true, transformer: numberTransformer })
+  observedPrice: number | null;
 
   /** Chọn để thanh toán. */
   @Column({ type: 'boolean', default: true })

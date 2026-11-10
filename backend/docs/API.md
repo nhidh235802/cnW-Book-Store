@@ -92,7 +92,7 @@ docker exec bookstore-redis redis-cli zrange bull:mail:failed 0 -1   # email g�
 | Đơn guest | Hỗ trợ cả hai cách (4.1) |
 | Route không tồn tại | 404 `NOT_FOUND` đúng định dạng lỗi |
 
-### 4.1 Đơn guest: hỗ trợ cả hai hướng (chưa làm, thuộc module cart/orders)
+### 4.1 Giỏ và đơn Guest (Cart đã triển khai ở mục 5.7, Orders theo kế hoạch)
 
 | | Hướng A — theo `dbV2.md` (G05, G09) | Hướng B — theo convention |
 |---|---|---|
@@ -158,7 +158,7 @@ Mọi endpoint nằm sau `/api/v1`. **Role:** `Public` = không cần token · `
 | Admin / Uploads | Admin | POST | `/admin/uploads/test/{bucket}` | Upload thử vào một bucket | Path: `bucket='books'\|'avatars'\|'reviews'\|'support-evidence'` | `multipart/form-data`: `file*` (jpeg/png/webp) | `201` `{"data":{"bucket":"books","value":"https://<project>.supabase.co/storage/v1/object/public/books/test/a1b2c3d4.webp"}}` | `401`<br>`403`<br>`413 PAYLOAD_TOO_LARGE` > 10MB<br>`422 VALIDATION_ERROR` (`bucket` không tồn tại; `file` thiếu / sai loại / vượt giới hạn bucket) | Bucket public trả URL; `support-evidence` (private) trả đường dẫn tương đối (vd `test/a1b2c3d4.webp`). Giới hạn: books/reviews 5MB, avatars 2MB, support-evidence 10MB. File nằm trong `test/` — xóa tay sau khi thử |
 | Admin / Uploads | Admin | GET | `/admin/uploads/test/signed-url` | Sinh Signed URL xem ảnh private | Query: `path*` (đường dẫn trong `support-evidence`) | — | `200` `{"data":{"url":"https://<project>.supabase.co/storage/v1/object/sign/support-evidence/test/a1b2c3d4.webp?token=…"}}` | `401`<br>`403`<br>`422 VALIDATION_ERROR` (`path` thiếu hoặc không tồn tại) | URL hết hạn sau 30 phút |
 
-Chưa làm (module sau): catalog, cart (kể cả `POST /cart/merge`), orders (`POST /orders`, `POST /orders/track`), payments, reviews, complaints, returns, cập nhật hồ sơ / địa chỉ / tài khoản ngân hàng.
+Module sau: orders (`POST /orders`, `POST /orders/track`), payments, ghi/duyệt reviews, complaints, returns, cập nhật hồ sơ / địa chỉ / tài khoản ngân hàng.
 
 ---
 
@@ -196,6 +196,30 @@ Mọi endpoint dưới đây là GET, không nhận body. Response thành công 
 - `verifiedOnly=true` chỉ review đã mua; `false` chỉ review chưa mua; bỏ query để lấy cả hai. `hasImage` có cách dùng tương tự. Không hỗ trợ sort helpful.
 - `/home` chưa có hero/banner. Bán chạy theo `soldCount` toàn thời gian, không phải xu hướng 30 ngày. Mới về dựa trên `createdAt`, không phải năm xuất bản.
 - Catalog chưa triển khai CRUD admin, quản lý kho, đọc thử, `/search` tổng hợp, book requests, ghi/duyệt review. Không thay đổi schema.
+
+### 5.7 Cart — 7 API (10/11/2026)
+
+Base `/api/v1`. CRUD chấp nhận Guest hoặc Bearer JWT. Member luôn dùng giỏ DB của chính mình. Guest dùng Redis gửi `X-Cart-Token`; lần thêm đầu không gửi header và nhận `data.cartToken`. Token hết hạn sau 7 ngày tính từ lần ghi gần nhất. GET không có token trả giỏ rỗng. FE cũng có thể duy trì giỏ local và chỉ gọi merge sau khi đăng nhập.
+
+| Method | Route | Input | Thành công |
+|---|---|---|---|
+| GET | `/cart` | — | 200 CartView |
+| POST | `/cart/items` | `{bookId, quantity, selected?}`, quantity nguyên dương, mặc định selected=true cho dòng mới | 201 CartView, cộng thêm số lượng |
+| PATCH | `/cart/items/{itemId}` | `{quantity?, selected?}`, ít nhất một trường; quantity là số lượng cuối | 200 CartView |
+| DELETE | `/cart/items/{itemId}` | UUID dòng giỏ từ items[].id | 200 CartView |
+| DELETE | `/cart` | — | 200 CartView rỗng |
+| POST | `/cart/merge` | Bearer, `Idempotency-Key` (UUID). Giỏ local gửi `{items:[{bookId,quantity,selected?}]}` (1–500 dòng); giỏ Redis gửi X-Cart-Token và body {} | 200 CartView + adjustments |
+| POST | `/cart/promo` | Bearer, `{code,paymentMethod}`, phương thức cod/banking | 200 `{code, discountAmount, newTotal}` |
+
+Các kết quả đều nằm trong `data`. CartView gồm `items` và `selectedSubtotal` bằng tổng số lượng × giá hiện tại (salePrice ?? price) của các dòng được chọn, kể cả dòng có cảnh báo. FE hiển thị cảnh báo trước checkout. Khi giá thay đổi kể từ lúc thêm hoặc xác nhận số lượng/chọn lại, trả `price_changed`. Hết hàng, thiếu tồn và sách bị ẩn/xóa mềm lần lượt trả `out_of_stock`, `insufficient_stock`, `unavailable`; ưu tiên cảnh báo khả dụng trước giá. Dòng cũ chưa lưu mốc giá bắt đầu theo dõi khi cập nhật.
+
+Merge bảo toàn trạng thái chọn của dòng Member đã có, cộng sách Guest tối đa theo tồn. `adjustments[]` trả `{bookId, requested, accepted}` (số lượng từ nguồn Guest) cho dòng chỉ nhận một phần hoặc bỏ qua. Giữ nguyên key và payload khi retry. Sau thành công mới bỏ dữ liệu Guest trên FE. Token đã gộp không được dùng cho giỏ khác.
+
+Promo tính trên các dòng đã chọn, kiểm tra khả dụng, thời hạn, mức chi tối thiểu, phương thức, giới hạn lượt toàn hệ thống và mỗi thành viên. Phần trăm làm tròn xuống VND, áp trần và giới hạn bằng tạm tính. `newTotal = selectedSubtotal - discountAmount + shipping_fee`. FE bỏ mã bằng cách xóa mã đang chọn. Orders sẽ kiểm tra lại và ghi lượt sử dụng lúc đặt đơn.
+
+Lỗi: 401 JWT thiếu/sai cho route yêu cầu đăng nhập (JWT sai cũng trả 401 trên CRUD); 404 sách hoặc dòng giỏ không thuộc giỏ hiện tại; 409 vượt tồn, dòng đã chọn không khả dụng khi tính promo hoặc dùng lại key cho dữ liệu khác; 410 GONE với token Guest hết hạn/đã gộp; 422 VALIDATION_ERROR cho input sai, nguồn merge không hợp lệ hoặc coupon không đủ điều kiện.
+
+Triển khai DB cần migration `20261110000001_cart_merge.sql` trước khi chạy Cart (giá tham chiếu và biên nhận merge). Cart không giữ tồn. Hạ tầng hiện có: PostgreSQL và Redis.
 
 ## 6. Schemas dùng chung
 
