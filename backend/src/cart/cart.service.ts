@@ -65,6 +65,7 @@ export class CartService {
     ]);
   }
   private async guest(em: EntityManager, digest: string): Promise<Line[]> {
+    await this.reconcileGuestCheckout(em, digest);
     if (
       (
         await em.query('select 1 from cart_merges where guest_hash=$1', [
@@ -345,8 +346,34 @@ export class CartService {
       throw validationError('items', 'Chọn ít nhất một sách');
     if (selected.some((l) => l.warning && l.warning !== 'price_changed'))
       throw new ConflictException('Kiểm tra lại các dòng đã chọn');
-    const c = await this.db.manager.findOneBy(Coupon, {
-      code: dto.code.trim().toUpperCase(),
+    const { coupon, discountAmount } = await this.discount(
+      this.db.manager,
+      user,
+      dto,
+      cart.selectedSubtotal,
+      false,
+    );
+    return {
+      code: coupon.code,
+      discountAmount,
+      newTotal:
+        cart.selectedSubtotal -
+        discountAmount +
+        (await this.settings.shippingFee()),
+    };
+  }
+  async discount(
+    em: EntityManager,
+    user: string,
+    dto: PromoDto,
+    subtotal: number,
+    lock: boolean,
+  ) {
+    const c = await em.findOne(Coupon, {
+      where: {
+        code: dto.code.trim().toUpperCase(),
+      },
+      ...(lock ? { lock: { mode: 'pessimistic_write' as const } } : {}),
     });
     const now = new Date();
     if (
@@ -355,14 +382,14 @@ export class CartService {
       now < c.startsAt ||
       now >= c.endsAt ||
       (c.paymentMethod && c.paymentMethod !== dto.paymentMethod) ||
-      cart.selectedSubtotal < c.minOrderAmount ||
+      subtotal < c.minOrderAmount ||
       (c.usageLimit !== null && c.usedCount >= c.usageLimit)
     )
       throw validationError(
         'code',
         'Mã không hợp lệ hoặc không đủ điều kiện áp dụng',
       );
-    const used = await this.db.manager.countBy(CouponUsage, {
+    const used = await em.countBy(CouponUsage, {
       userId: user,
       couponId: c.id,
       releasedAt: IsNull(),
@@ -370,21 +397,67 @@ export class CartService {
     if (used >= c.perUserLimit)
       throw validationError('code', 'Đã hết lượt dùng cho tài khoản');
     const discountAmount = Math.min(
-      cart.selectedSubtotal,
+      subtotal,
       c.discountType === 'percent'
         ? Math.min(
-            Math.floor((cart.selectedSubtotal * c.discountValue) / 100),
+            Math.floor((subtotal * c.discountValue) / 100),
             c.maxDiscount ?? Infinity,
           )
         : c.discountValue,
     );
+    return { coupon: c, discountAmount };
+  }
+  async checkoutLines(em: EntityManager, user?: string, token?: string) {
+    if (user) {
+      await this.lock(em, 'cart:user:' + user);
+      const { lines } = await this.member(em, user, false);
+      return { lines: lines.filter((l) => l.selected) };
+    }
+    const digest = this.digest(token!);
+    await this.lock(em, 'cart:guest:' + digest);
+    const all = await this.guest(em, digest);
     return {
-      code: c.code,
-      discountAmount,
-      newTotal:
-        cart.selectedSubtotal -
-        discountAmount +
-        (await this.settings.shippingFee()),
+      lines: all.filter((l) => l.selected),
+      guest: {
+        digest,
+        snapshot: JSON.stringify(all),
+        remaining: JSON.stringify(all.filter((l) => !l.selected)),
+      },
     };
+  }
+  async stageGuestCheckout(
+    orderId: string,
+    g: {
+      digest: string;
+      snapshot: string;
+      remaining: string;
+    },
+  ) {
+    await this.redis.set(
+      RedisKeys.guestCheckout(g.digest),
+      JSON.stringify({ orderId, snapshot: g.snapshot, remaining: g.remaining }),
+      'EX',
+      ttl,
+    );
+  }
+  // Dưới cùng khóa giỏ: sau crash, tra đơn để phân biệt commit và rollback.
+  private async reconcileGuestCheckout(em: EntityManager, digest: string) {
+    const marker = RedisKeys.guestCheckout(digest),
+      json = await this.redis.get(marker);
+    if (!json) return;
+    const { orderId, snapshot, remaining } = JSON.parse(json);
+    const key = RedisKeys.guestCart(digest);
+    if (
+      (await em.query('select 1 from orders where id=$1', [orderId])).length &&
+      (await this.redis.get(key)) === snapshot
+    )
+      await this.redis.set(key, remaining, 'KEEPTTL');
+    await this.redis.del(marker);
+  }
+  async finishGuestCheckout(digest: string) {
+    await this.db.transaction(async (em) => {
+      await this.lock(em, 'cart:guest:' + digest);
+      await this.reconcileGuestCheckout(em, digest);
+    });
   }
 }

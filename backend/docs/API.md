@@ -92,7 +92,7 @@ docker exec bookstore-redis redis-cli zrange bull:mail:failed 0 -1   # email g�
 | Đơn guest | Hỗ trợ cả hai cách (4.1) |
 | Route không tồn tại | 404 `NOT_FOUND` đúng định dạng lỗi |
 
-### 4.1 Giỏ và đơn Guest (Cart đã triển khai ở mục 5.7, Orders theo kế hoạch)
+### 4.1 Giỏ và đơn Guest (Cart mục 5.7, Checkout & Order mục 5.8)
 
 | | Hướng A — theo `dbV2.md` (G05, G09) | Hướng B — theo convention |
 |---|---|---|
@@ -158,7 +158,7 @@ Mọi endpoint nằm sau `/api/v1`. **Role:** `Public` = không cần token · `
 | Admin / Uploads | Admin | POST | `/admin/uploads/test/{bucket}` | Upload thử vào một bucket | Path: `bucket='books'\|'avatars'\|'reviews'\|'support-evidence'` | `multipart/form-data`: `file*` (jpeg/png/webp) | `201` `{"data":{"bucket":"books","value":"https://<project>.supabase.co/storage/v1/object/public/books/test/a1b2c3d4.webp"}}` | `401`<br>`403`<br>`413 PAYLOAD_TOO_LARGE` > 10MB<br>`422 VALIDATION_ERROR` (`bucket` không tồn tại; `file` thiếu / sai loại / vượt giới hạn bucket) | Bucket public trả URL; `support-evidence` (private) trả đường dẫn tương đối (vd `test/a1b2c3d4.webp`). Giới hạn: books/reviews 5MB, avatars 2MB, support-evidence 10MB. File nằm trong `test/` — xóa tay sau khi thử |
 | Admin / Uploads | Admin | GET | `/admin/uploads/test/signed-url` | Sinh Signed URL xem ảnh private | Query: `path*` (đường dẫn trong `support-evidence`) | — | `200` `{"data":{"url":"https://<project>.supabase.co/storage/v1/object/sign/support-evidence/test/a1b2c3d4.webp?token=…"}}` | `401`<br>`403`<br>`422 VALIDATION_ERROR` (`path` thiếu hoặc không tồn tại) | URL hết hạn sau 30 phút |
 
-Module sau: orders (`POST /orders`, `POST /orders/track`), payments, ghi/duyệt reviews, complaints, returns, cập nhật hồ sơ / địa chỉ / tài khoản ngân hàng.
+Module sau: webhook SePay, worker hủy đơn quá hạn, quản trị trạng thái đơn, ghi/duyệt reviews, complaints, returns, cập nhật hồ sơ / địa chỉ / tài khoản ngân hàng.
 
 ---
 
@@ -220,6 +220,40 @@ Promo tính trên các dòng đã chọn, kiểm tra khả dụng, thời hạn,
 Lỗi: 401 JWT thiếu/sai cho route yêu cầu đăng nhập (JWT sai cũng trả 401 trên CRUD); 404 sách hoặc dòng giỏ không thuộc giỏ hiện tại; 409 vượt tồn, dòng đã chọn không khả dụng khi tính promo hoặc dùng lại key cho dữ liệu khác; 410 GONE với token Guest hết hạn/đã gộp; 422 VALIDATION_ERROR cho input sai, nguồn merge không hợp lệ hoặc coupon không đủ điều kiện.
 
 Triển khai DB cần migration `20261110000001_cart_merge.sql` trước khi chạy Cart (giá tham chiếu và biên nhận merge). Cart không giữ tồn. Hạ tầng hiện có: PostgreSQL và Redis.
+
+### 5.8 Checkout & Order — 5 route cho 8 mục PDF (10/11/2026)
+
+| Method và route (sau /api/v1) | Request | Response trong data |
+|---|---|---|
+| GET /payment-methods/available | Guest hoặc Bearer | Mảng {code,name}. Guest: banking; Member: cod, banking |
+| POST /checkout/quote | payment.method, nguồn giỏ, couponCode tùy chọn cho Member | 200 items, subtotal, discountAmount, shippingFee, totalAmount, currency=VND |
+| POST /orders | Các trường quote + expectedTotal, idempotencyKey (UUID v4), thông tin nhận hàng, note tùy chọn | 201 orderId, orderNumber, status, thông tin nhận hàng, snapshot items, các khoản tiền, method, paymentStatus, transferRef, qrCodeUrl, expiresAt, qrExpired. Guest nhận thêm trackingToken |
+| GET /orders/confirmation/{orderNumber} | Guest gửi query token=trackingToken (hạn 24 giờ), Member gửi Bearer của chủ đơn | 200 chi tiết như lúc đặt, cập nhật trạng thái và hạn QR |
+| POST /orders/track | {orderNumber,email} cho đơn Guest | 200 orderNumber, status, timeline[{status,at}]. Sai thông tin trả chung 404. Tối đa 10 lần/phút/IP |
+
+**Nguồn giỏ.** Guest local gửi items[{bookId,quantity}]. Guest Redis gửi header X-Cart-Token, chỉ lấy các dòng đã chọn. Guest phải dùng đúng một nguồn. Member dùng dòng đã chọn trong giỏ DB, API bỏ qua X-Cart-Token. Giá được tính lại ở cả quote và tạo đơn. Phí giao hàng lấy từ shipping_fee.
+
+**Ví dụ body đặt đơn** (thay UUID, phí và expectedTotal bằng dữ liệu thực; FE lấy expectedTotal từ quote):
+
+```json
+{"payment":{"method":"banking"},"items":[{"bookId":"c0bc3f51-e6eb-4e13-acce-fd62be75a2ca","quantity":1}],"contact":{"email":"guest@example.com","phone":"0912345678"},"shippingAddress":{"recipientName":"An","addressLine":"Hà Nội"},"expectedTotal":130000,"idempotencyKey":"1cd0972a-66b0-4a70-af60-d35b1f33fa75"}
+```
+
+```json
+{"payment":{"method":"banking"},"contact":{"email":"guest@example.com","phone":"0912345678"},"shippingAddress":{"recipientName":"An","addressLine":"Hà Nội"},"expectedTotal":130000,"idempotencyKey":"c38a31f0-d771-47d7-a250-a75fbc0bd5f0"}
+```
+
+Ví dụ thứ hai cần header X-Cart-Token. Ví dụ Member (Bearer):
+
+```json
+{"payment":{"method":"cod"},"addressId":"c0bc3f51-e6eb-4e13-acce-fd62be75a2ca","couponCode":"GIAM10","expectedTotal":120000,"idempotencyKey":"580a1e8e-c82a-4cc6-a5ee-6198de0f753b"}
+```
+
+**Retry.** Giữ nguyên key và payload khi thử lại cùng lần đặt. Backend trả lại đơn, kể cả sau khi giỏ đã dọn. Cùng key với payload khác, tổng tiền khác quote hoặc thiếu tồn trả 409. Input không hợp lệ trả 422. Địa chỉ không thuộc user, đơn không tồn tại hoặc không đủ thông tin xem confirmation trả 404.
+
+**Thanh toán ở giai đoạn hiện tại.** COD vào pending_confirmation. Banking vào pending_payment, dùng mã đơn làm nội dung chuyển khoản. Backend cần SEPAY_BANK và SEPAY_ACCOUNT để tạo URL QR (thiếu cấu hình trả 503 và rollback). Hạn QR = thời điểm tạo payment + banking_qr_ttl_minutes, mặc định 10 phút. Khi đọc lại confirmation từ mốc hết hạn, payment đang chờ có qrExpired=true và qrCodeUrl=null. FE dừng đếm ngược theo expiresAt. Webhook xác nhận tiền và worker hủy đơn/hoàn kho thuộc giai đoạn sau: hết thời gian hiện chưa tự đổi trạng thái hoặc trả lại tồn/coupon.
+
+**Sau commit.** Backend đưa email xác nhận vào hàng đợi. Nếu thao tác đưa vào hàng đợi lỗi, đơn vẫn thành công và backend ghi cảnh báo. FE chỉ xóa giỏ local khi đã nhận đơn. Với Redis, backend đánh dấu các dòng đã mua trước commit và đối chiếu sự tồn tại của đơn dưới khóa giỏ khi dọn; lần đọc/ghi giỏ tiếp theo có thể hoàn tất dọn sau gián đoạn.
 
 ## 6. Schemas dùng chung
 

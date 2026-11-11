@@ -268,18 +268,19 @@ interface Coupon {
 /** Đặt hàng member (M03) */
 interface CreateOrderRequest {
   addressId: Uuid;
-  paymentMethod: PaymentMethod;
+  payment: { method: PaymentMethod };
+  expectedTotal: Vnd;            // lấy từ quote; kiểm tra lại khi đặt
   couponCode?: string;
   note?: string;
   idempotencyKey: string;        // <= 64 ký tự, FE tự sinh (uuid) mỗi lần bấm đặt
 }
 /** Đặt hàng guest (G09): chỉ banking, không coupon */
 interface CreateGuestOrderRequest {
-  items: { bookId: Uuid; quantity: number }[];
-  recipientName: string;
-  recipientPhone: string;
-  guestEmail: string;
-  shipAddressLine: string;
+  items?: { bookId: Uuid; quantity: number }[]; // hoặc header X-Cart-Token
+  payment: { method: 'banking' };
+  expectedTotal: Vnd;
+  contact: { email: string; phone: string };
+  shippingAddress: { recipientName: string; addressLine: string };
   note?: string;
   idempotencyKey: string;
 }
