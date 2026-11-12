@@ -16,4 +16,5 @@ export const RedisKeys = {
   loginFail: (email: string) => `login:fail:${email}`,
   loginLock: (email: string) => `login:lock:${email}`,
   settings: () => 'cache:settings',
+  report: (name: string, paramsHash: string) => `cache:report:${name}:${paramsHash}`,
 } as const;

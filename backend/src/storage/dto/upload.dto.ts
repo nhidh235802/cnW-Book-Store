@@ -23,3 +23,11 @@ export class SignedUrlDto {
   @ApiProperty({ description: 'URL tạm thời, hết hạn sau 30 phút' })
   url: string;
 }
+
+export class UploadImageResultDto {
+  @ApiProperty({
+    example: 'https://xxxx.supabase.co/storage/v1/object/public/books/covers/202611/a1b2c3d4.webp',
+    description: 'URL công khai (đã chuyển sang webp). Gửi lại trong coverUrl/imageUrls khi tạo/sửa sách',
+  })
+  url: string;
+}
