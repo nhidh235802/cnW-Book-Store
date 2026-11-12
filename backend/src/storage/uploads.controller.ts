@@ -15,7 +15,12 @@ import { Roles } from '../common/decorators/roles.decorator';
 import { validationError } from '../common/errors';
 import { ApiAuth, ApiData, ApiErrors, E } from '../common/swagger/api-docs';
 import { UserRole } from '../entities';
-import { SignedUrlDto, UploadAvatarResultDto, UploadTestResultDto } from './dto/upload.dto';
+import {
+  SignedUrlDto,
+  UploadAvatarResultDto,
+  UploadImageResultDto,
+  UploadTestResultDto,
+} from './dto/upload.dto';
 import { isBucketName, StorageService } from './storage.service';
 
 const fileBody = {
@@ -69,6 +74,24 @@ export class UploadsController {
 @Controller('admin/uploads')
 export class AdminUploadsController {
   constructor(private readonly storage: StorageService) {}
+
+  @Post('images')
+  @ApiOperation({
+    summary: 'Upload ảnh sách (bìa / gallery)',
+    description:
+      'Field `file` (multipart): jpeg/png/webp, ≤ 5MB (giới hạn bucket `books`). Ảnh được thu nhỏ tối đa 1600px và chuyển sang webp. Trả URL trực tiếp (không có imageId — DB lưu URL trong `books.cover_url`/gallery); gửi lại URL này trong `coverUrl`/`imageUrls` khi tạo/sửa sách.',
+  })
+  @ApiData(UploadImageResultDto, { status: 201, description: 'Đã upload, trả URL công khai' })
+  @ApiErrors(E.unauthorized(), E.forbidden(), E.validation({}), E.tooLarge())
+  @ApiConsumes('multipart/form-data')
+  @ApiBody(fileBody)
+  @UseInterceptors(interceptor())
+  async uploadImage(@UploadedFile() file: Express.Multer.File) {
+    if (!file) throw validationError('file', 'Thiếu file');
+    const yyyymm = new Date().toISOString().slice(0, 7).replace('-', '');
+    const url = await this.storage.uploadImage('books', `covers/${yyyymm}/${this.storage.nanoid()}.webp`, file);
+    return { url };
+  }
 
   @Post('test/:bucket')
   @ApiOperation({

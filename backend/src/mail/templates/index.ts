@@ -46,6 +46,27 @@ const renderers: { [K in MailType]: (d: MailPayloads[K]) => Rendered } = {
       `<p><b>${escapeHtml(d.subject)}</b></p><p>${escapeHtml(d.reply)}</p>`,
     ),
   }),
+  'review-rejected': (d) => ({
+    subject: 'Đánh giá của bạn không được duyệt',
+    html: layout(
+      'Đánh giá không được duyệt',
+      `<p>Đánh giá của bạn cho sách <b>${escapeHtml(d.bookTitle)}</b> không được duyệt.</p>
+       <p>Lý do: ${escapeHtml(d.reason)}</p>`,
+    ),
+  }),
+  'return-decision': (d) => ({
+    subject: `Yêu cầu trả hàng đơn ${d.orderCode}: ${d.approved ? 'được duyệt' : 'bị từ chối'}`,
+    html: layout(
+      `Đơn hàng ${d.orderCode}`,
+      d.approved
+        ? `<p>Yêu cầu trả hàng của bạn đã được <b>duyệt</b>.</p>
+           ${d.refundAmount != null ? `<p>Số tiền hoàn: <b>${d.refundAmount.toLocaleString('vi-VN')}đ</b> (không gồm phí vận chuyển).</p>` : ''}
+           <p>Vui lòng vào mục "Hàng đã giao" để điền thông tin tài khoản ngân hàng nhận hoàn tiền.</p>
+           ${d.note ? `<p>Ghi chú: ${escapeHtml(d.note)}</p>` : ''}`
+        : `<p>Yêu cầu trả hàng của bạn đã bị <b>từ chối</b>.</p>
+           ${d.note ? `<p>Lý do: ${escapeHtml(d.note)}</p>` : ''}`,
+    ),
+  }),
   test: (d) => ({
     subject: 'Email thử Book Store',
     html: layout('Email thử', `<p>${escapeHtml(d.message)}</p>`),
