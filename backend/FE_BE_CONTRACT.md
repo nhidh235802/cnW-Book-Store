@@ -2,7 +2,7 @@
 
 Mô tả **dữ liệu JSON** mà API trả về / nhận vào, viết bằng TypeScript để FE hình dung kiểu hiển thị. Nguồn: [dbV2.md](docs/dbV2.md), [supabase/migrations/](supabase/migrations/), entity ở [src/entities/](src/entities/).
 
-> Đây là hợp đồng dữ liệu (shape), chưa phải danh sách endpoint. Base URL `/api/v1` (admin: `/api/v1/admin`). Xem [docs/API.md](docs/API.md). Các shape "màn hình" (mục 4–9) là gợi ý để BE làm DTO; entity thô (mục 3) không trả nguyên ra FE.
+> Đây là hợp đồng dữ liệu (shape), chưa phải danh sách endpoint. Base URL `/api/v1` (admin: `/api/v1/admin`). Xem [docs/API.md](docs/API.md). Các shape "màn hình" (mục 4–10) là gợi ý để BE làm DTO; entity thô (bảng ở mục 11) không trả nguyên ra FE. Shape chỉ liệt kê field UI cần; cột DB nội bộ (`reviewedBy`, `createdBy`, `cart_merges`…) cố ý không trả; riêng endpoint admin có thêm `reviewedAt`, `refundTransferNote`, `userAgent`, `actorId` (xem mục 7, 10). Shape admin ở mục 7 và 10 mô tả đúng response thật của `src/admin/` (chưa nêu ở đây: GET `/admin/reviews|complaints` có `.../stats`, khiếu nại và review admin trả `user`/`book`/`order` lồng nhau). Tên field nhận tiền hoàn giữ theo cột DB (`bankAccountNumber`, `bankAccountName`) nên khác `BankAccount.accountNumber`/`accountName`; FE tự map khi autofill.
 
 ## 1. Quy ước chung
 
@@ -154,7 +154,7 @@ interface AdminUserQuery {       // GET /admin/users
   page?: number; limit?: number; // limit <= 100
 }                                // -> PagedResponse<AdminUserRow>
 interface UpdateUserStatusRequest { status: 'active' | 'locked'; reason?: string } // PATCH /admin/users/:id/status
-interface UpdateUserRoleRequest { role: UserRole }                                // PATCH /admin/users/:id/role
+// Đổi role (PATCH /admin/users/:id/role) chỉ là API nội bộ của BE để tạo tài khoản admin; FE không dùng, không có shape.
 ```
 
 ## 5. Sách, danh mục, tác giả, NXB
@@ -226,7 +226,7 @@ interface CartItemView {
   book: Pick<BookCard, 'id' | 'slug' | 'title' | 'coverUrl' | 'price' | 'salePrice' | 'stock'>;
   quantity: number;              // >= 1; có thể vượt stock nếu tồn giảm sau khi thêm
   selected: boolean;             // tick chọn để thanh toán
-  warning?: 'price_changed' | 'out_of_stock' | 'insufficient_stock' | 'unavailable';
+  warning?: 'price_changed' | 'out_of_stock' | 'insufficient_stock' | 'unavailable'; // price_changed: giá hiện tại ≠ cart_items.observed_price
 }
 interface CartView {
   cartToken?: string;            // chỉ khi cấp giỏ Guest lần đầu
@@ -235,7 +235,10 @@ interface CartView {
 }
 interface UpsertCartItemRequest { bookId: Uuid; quantity: number; selected?: boolean }
 interface UpdateCartItemRequest { quantity?: number; selected?: boolean } // ít nhất 1 field
-interface MergeCartView extends CartView {
+/** POST /cart/merge (member): header `Idempotency-Key` (UUID, bắt buộc) + CHỌN MỘT nguồn: header `X-Cart-Token` hoặc body { items } (1–500 dòng, localStorage).
+ *  410 nếu giỏ guest hết hạn (7 ngày) hoặc đã gộp; 409 nếu cùng Idempotency-Key nhưng khác nguồn. */
+interface MergeCartRequest { items?: { bookId: Uuid; quantity: number; selected?: boolean }[] }
+interface MergeCartView extends CartView { // gộp giỏ guest idempotent theo request_key (bảng cart_merges): gửi lại trả đúng adjustments cũ
   adjustments: { bookId: Uuid; requested: number; accepted: number }[];
 }
 
@@ -272,8 +275,23 @@ interface CreateOrderRequest {
   expectedTotal: Vnd;            // lấy từ quote; kiểm tra lại khi đặt
   couponCode?: string;
   note?: string;
-  idempotencyKey: string;        // <= 64 ký tự, FE tự sinh (uuid) mỗi lần bấm đặt
+  idempotencyKey: string;        // UUID v4, FE tự sinh mỗi lần bấm đặt (gửi lại cùng key + cùng nội dung → trả đơn cũ; khác nội dung → 409)
 }
+// Member: chỉ đặt các dòng selected trong giỏ (không gửi items); sau khi đặt, dòng selected bị xóa khỏi giỏ.
+// POST /checkout/quote (cùng body, không cần addressId/idempotencyKey/expectedTotal/contact) -> { items, subtotal, shippingFee, discountAmount, totalAmount, currency: 'VND' }
+// GET /payment-methods/available -> { code: PaymentMethod; name: string }[] (guest chỉ có banking)
+/** Response POST /orders (201) và GET /orders/confirmation/:orderNumber — KHÔNG phải OrderDetail */
+interface PlaceOrderResponse {
+  orderId: Uuid; orderNumber: string;           // orderNumber = orders.code
+  status: OrderStatus; method: PaymentMethod; paymentStatus: PaymentStatus;
+  recipientName: string; recipientPhone: string; shippingAddress: string;
+  items: { bookId: Uuid; title: string; coverUrl: string | null; quantity: number; unitPrice: Vnd; lineTotal: Vnd }[];
+  subtotal: Vnd; discountAmount: Vnd; shippingFee: Vnd; totalAmount: Vnd;
+  transferRef: string | null; qrCodeUrl: string | null; expiresAt: IsoDateTime | null;
+  qrExpired: boolean;                           // true → qrCodeUrl = null
+  trackingToken?: string;                       // chỉ guest, hạn 24 giờ; dùng ?token= ở trang xác nhận
+}
+// Guest tra cứu: POST /orders/track { orderNumber, email } -> { orderNumber, status, timeline: { status, at }[] } (sai thông tin → 404 chung)
 /** Đặt hàng guest (G09): chỉ banking, không coupon */
 interface CreateGuestOrderRequest {
   items?: { bookId: Uuid; quantity: number }[]; // hoặc header X-Cart-Token
@@ -301,7 +319,7 @@ interface OrderSummary {
   thumbnails: string[];          // vài ảnh bìa đầu
   createdAt: IsoDateTime;
   needsRepayment: boolean;       // banking failed còn hạn => badge "cần thanh toán lại"
-  canRequestReturn: boolean;     // delivered && trong return_window_days && chưa có yêu cầu
+  canRequestReturn: boolean;     // delivered && trong return_window_days && chưa có yêu cầu && đơn của member (guest luôn false)
   needsRefundForm: boolean;      // returnRequest.status === 'approved'
 }
 
@@ -366,19 +384,45 @@ interface OrderDetail {
 }
 
 /** Admin lọc đơn */
-interface AdminOrderQuery {
+interface AdminOrderQuery {      // GET /admin/orders
   status?: OrderStatus; paymentMethod?: PaymentMethod;
-  code?: string; keyword?: string;   // tên/email/SĐT khách
-  from?: IsoDate; to?: IsoDate;
+  q?: string;                    // mã đơn, tên/SĐT người nhận, email khách (hoặc guest_email)
+  from?: IsoDate; to?: IsoDate;  // theo ngày tạo, giờ VN, tối đa 365 ngày
+  sort?: string;                 // created_desc (mặc định) | created_asc | total_asc | total_desc
   page?: number; limit?: number;
 }
-interface AdminOrderRow extends OrderSummary {
-  customerName: string;          // user.fullName hoặc recipientName
-  customerEmail: string | null;  // user.email hoặc guestEmail
-  isGuest: boolean;
+/** Hàng danh sách admin — KHÔNG phải OrderSummary (không có thumbnails / needsRepayment / canRequestReturn / needsRefundForm) */
+interface AdminOrderRow {
+  id: Uuid; code: string; status: OrderStatus;
+  paymentMethod: PaymentMethod; paymentStatus: PaymentStatus;
+  customer: { userId: Uuid | null; fullName: string | null; email: string }; // userId null = đơn guest; email = user.email hoặc guestEmail
+  recipientName: string;
+  itemCount: number;             // tổng số lượng cuốn, không phải số dòng
+  totalAmount: Vnd; createdAt: IsoDateTime;
 }
-interface ChangeOrderStatusRequest { toStatus: OrderStatus; note?: string }
-type OrderStatusCounts = Record<OrderStatus, number>; // bảng đếm theo trạng thái
+/** GET /admin/orders/:id = AdminOrderRow + các field dưới (payment/returnRequest là object rút gọn) */
+interface AdminOrderDetail extends AdminOrderRow {
+  items: Omit<OrderItemView, 'id'>[];
+  recipientPhone: string; shipAddressLine: string; note: string | null;
+  subtotal: Vnd; discountAmount: Vnd; shippingFee: Vnd; couponCode: string | null;
+  payment: { method: PaymentMethod; amount: Vnd; status: PaymentStatus; transferRef: string | null; qrCodeUrl: string | null;
+             expiresAt: IsoDateTime | null; paidAt: IsoDateTime | null; gatewayTransactionId: string | null } | null;
+  returnRequest: { id: Uuid; status: ReturnStatus; refundAmount: Vnd | null; createdAt: IsoDateTime } | null;
+  paidAt: IsoDateTime | null; confirmedAt: IsoDateTime | null; shippedAt: IsoDateTime | null; refusedAt: IsoDateTime | null;
+  deliveredAt: IsoDateTime | null; completedAt: IsoDateTime | null; cancelledAt: IsoDateTime | null; returnedAt: IsoDateTime | null;
+}
+// GET /admin/orders/:id/history -> (OrderStatusEvent & { actorId: Uuid | null; actorName: string | null })[]
+// GET /admin/users/:id/orders (lịch sử đơn của khách, không có `customer`) và GET /admin/users/:id/stats -> { orderCount, completedCount, totalSpent (chỉ đơn completed), lastOrderAt }
+/** Admin chỉ được chuyển các bước dưới đây (DB trigger chặn bước sai thứ tự).
+ *  'confirmed' chỉ cho đơn COD (banking tự confirmed qua webhook); 'completed' bị chặn nếu còn yêu cầu trả hàng requested/approved.
+ *  cancelled, returned do hệ thống / duyệt trả hàng, không đổi trực tiếp ở đây.
+ *  PATCH /admin/orders/:id/status -> AdminOrderDetail. Đơn guest `delivered` tự sang `completed` trong cùng transaction. */
+interface ChangeOrderStatusRequest {
+  status: 'confirmed' | 'shipping' | 'delivery_refused' | 'delivered' | 'completed';
+  note?: string;                 // <= 500, ghi vào lịch sử và email cho khách
+}
+/** GET /admin/orders/status-counts: đủ 9 trạng thái, kể cả 0 */
+interface OrderStatusCounts { counts: Record<OrderStatus, number>; total: number }
 ```
 
 ## 8. Trả hàng, hoàn tiền, lịch sử giao dịch
@@ -451,7 +495,7 @@ interface MyReviewView extends ReviewView {
   rejectReason: string | null;
 }
 /** Admin duyệt */
-interface ModerateReviewRequest { decision: 'approved' | 'rejected'; rejectReason?: string }
+interface ModerateReviewRequest { status: 'approved' | 'rejected'; rejectReason?: string } // PATCH /admin/reviews/:id/status; rejectReason bắt buộc (<= 500) khi rejected; bulk: POST /admin/reviews/bulk-action { action: 'approve'|'reject', ids, rejectReason? }
 
 interface ToggleFavoriteResponse { isFavorited: boolean; favoriteCount: number }
 
@@ -475,25 +519,55 @@ interface ComplaintView {
   resolvedAt: IsoDateTime | null;
   createdAt: IsoDateTime;
 }
-interface ResolveComplaintRequest { status: ComplaintStatus; resolutionNote?: string }
+interface ResolveComplaintRequest { status: Exclude<ComplaintStatus, 'new'>; resolutionNote?: string } // new → in_progress → resolved/rejected
 ```
 
 ## 10. Admin: kho, báo cáo, nhật ký
 
 ```ts
+/** POST /admin/books, PUT /admin/books/:id (PUT thay toàn bộ: field bỏ trống = null; authorIds/categoryIds/imageUrls bỏ trống = giữ nguyên). Ảnh upload qua POST /admin/uploads/images. */
 interface AdminBookUpsertRequest {
-  title: string; slug: string; description?: string;
+  title: string;                                // <= 255
+  slug?: string;                                // bỏ trống → BE tự sinh từ title; trùng → 409
+  description?: string | null;
   price: Vnd; salePrice?: Vnd | null;           // salePrice <= price
-  coverUrl?: string; imageUrls?: string[];
+  coverUrl?: string | null; imageUrls?: string[]; // imageUrls thay toàn bộ gallery (<= 10)
   publisherId?: Uuid | null;
-  authorIds: Uuid[]; categoryIds: Uuid[];
-  pageCount?: number; publishYear?: number; language?: string;
-  status: BookStatus;
+  authorIds?: Uuid[]; categoryIds?: Uuid[];     // <= 10 mỗi loại; thứ tự authorIds = thứ tự hiển thị
+  pageCount?: number | null; publishYear?: number | null; language?: string;
+  status?: BookStatus;                          // mặc định active
+  initialStock?: number;                        // CHỈ khi tạo (ghi 1 dòng stock_movements adjustment); sửa tồn dùng AdjustStockRequest
 }
-interface AdminBookRow extends BookCard {
-  status: BookStatus;
-  lowStock: boolean;             // stock <= low_stock_threshold (mặc định 5)
+// DELETE /admin/books/:id = xóa mềm; POST /admin/books/bulk-action { action: 'activate'|'hide'|'discontinue'|'delete', ids (<= 100) } -> { succeeded, failed: { id, reason }[] }
+/** CRUD danh mục / tác giả / NXB (A01); slug bỏ trống → tự sinh từ name; xóa bị chặn (409) khi còn sách (danh mục: còn cả danh mục con) */
+interface AdminCategoryUpsertRequest { name: string; slug?: string; parentId?: Uuid | null; sortOrder?: number } // name <= 100, slug <= 120, tối đa 2 cấp
+interface AdminAuthorUpsertRequest { name: string; slug?: string; bio?: string | null; avatarUrl?: string | null }  // name <= 150, slug <= 160
+interface AdminPublisherUpsertRequest { name: string; slug?: string }                                            // name <= 150, slug <= 160
+/** Tạo/sửa mã giảm giá (A02): code tự chuyển CHỮ HOA (3–30), endsAt > startsAt, percent <= 100, maxDiscount chỉ dùng khi percent.
+ *  Coupon đã có lượt dùng thì không đổi được code/discountType/discountValue và không xóa được. usedCount do BE quản lý. */
+type AdminCouponUpsertRequest = Omit<Coupon, 'id' | 'usedCount'>;
+// Response coupon admin = Coupon + { state: 'active' | 'scheduled' | 'expired' | 'disabled' } (dẫn xuất); PATCH /admin/coupons/:id/status { isActive }
+
+/** Thẻ sách ở trang quản trị — KHÔNG extends BookCard (không có inStock/lowStock/favoriteCount/authors dạng AuthorBrief) */
+interface AdminBookRow {
+  id: Uuid; title: string; slug: string;
+  price: Vnd; salePrice: Vnd | null; coverUrl: string | null;
+  status: BookStatus; stock: number; soldCount: number;
+  ratingAvg: number; ratingCount: number;
+  publisher: { id: Uuid; name: string; slug: string } | null;
+  authors: { id: Uuid; name: string; slug: string }[];
+  categories: { id: Uuid; name: string; slug: string }[];
+  createdAt: IsoDateTime; updatedAt: IsoDateTime;
 }
+/** GET /admin/books/:id = AdminBookRow + */
+interface AdminBookDetail extends AdminBookRow {
+  description: string | null; pageCount: number | null; publishYear: number | null; language: string;
+  favoriteCount: number; viewCount: number; imageUrls: string[];
+}
+/** Kho: GET /admin/inventory (lọc stockState: in | low | out). Lưu ý: "low" = 0 < stock <= low_stock_threshold, còn "out" = 0 tách riêng
+ *  (khác GET /admin/dashboard/low-stock, trả cả stock = 0 của sách active). */
+interface InventoryRow { bookId: Uuid; title: string; slug: string; coverUrl: string | null; status: BookStatus; stock: number; soldCount: number; updatedAt: IsoDateTime }
+interface InventoryStats { totalBooks: number; lowStock: number; outOfStock: number; lowStockThreshold: number }
 
 interface StockImportRequest {
   supplierName?: string; note?: string;
@@ -502,42 +576,79 @@ interface StockImportRequest {
 interface StockImportView {
   id: Uuid; supplierName: string | null; note: string | null;
   totalCost: Vnd; createdAt: IsoDateTime;
-  items: { bookId: Uuid; title: string; quantity: number; unitCost: Vnd }[];
+  itemCount: number; createdByName: string | null; // danh sách và chi tiết đều có
+  items: { bookId: Uuid; title: string; quantity: number; unitCost: Vnd }[]; // chỉ ở chi tiết (GET /admin/inventory/imports/:id)
 }
-interface AdjustStockRequest { bookId: Uuid; quantity: number; note?: string } // quantity != 0, âm = giảm
-interface StockMovementView {
-  id: string; bookId: Uuid; type: StockMovementType;
+/** POST /admin/inventory/:bookId/adjustments (bookId nằm trên URL) -> { bookId, stock }. Luôn ghi stock_movements `adjustment`. */
+interface AdjustStockRequest {
+  type: 'increase' | 'decrease' | 'set'; // set = đặt tồn mới (báo lỗi nếu bằng tồn hiện tại)
+  quantity: number;              // increase/decrease >= 1; set >= 0; decrease không được vượt tồn
+  note?: string;                 // <= 500
+}
+interface StockMovementView {    // GET /admin/inventory/:bookId/movements (bookId nằm trên URL nên không lặp lại)
+  id: string; type: StockMovementType;
   quantity: number;              // dương = tăng, âm = giảm
   stockAfter: number;
   refType: 'order' | 'import' | 'return' | 'manual' | null;
-  refId: Uuid | null; note: string | null; createdAt: IsoDateTime;
+  refId: Uuid | null; note: string | null; createdByName: string | null; createdAt: IsoDateTime;
 }
 
-interface AuditLogView {
-  id: string; adminName: string | null; action: string;
+/** Trả hàng phía admin (A07): GET /admin/return-requests[/:id]; PATCH /admin/return-requests/:id/decision */
+interface ReturnDecisionRequest { decision: 'approve' | 'reject'; adminNote?: string } // adminNote bắt buộc (<= 1000) khi reject; approve: đơn → returned, cộng kho, refundAmount = subtotal − discount
+interface AdminReturnRow {
+  id: Uuid; status: ReturnStatus; reason: string; refundAmount: Vnd | null; sealConfirmed: boolean;
+  createdAt: IsoDateTime; reviewedAt: IsoDateTime | null;
+  order: { id: Uuid; code: string; totalAmount: Vnd; subtotal: Vnd; discountAmount: Vnd };
+  user: { id: Uuid; fullName: string; email: string };
+}
+interface AdminReturnDetail extends AdminReturnRow {
+  imageUrls: string[] | null; adminNote: string | null;
+  bankName: string | null; bankAccountNumber: string | null; bankAccountName: string | null;
+  refundTransferredAt: IsoDateTime | null; refundTransferNote: string | null;
+  items: Omit<OrderItemView, 'id'>[];
+}
+
+interface AuditLogView {         // GET /admin/audit-logs (chỉ admin)
+  id: string; adminId: Uuid | null; adminName: string | null; adminEmail: string | null; action: string; // action dạng 'coupon.create', 'user.lock'…
+  userAgent: string | null;
   entityType: string; entityId: Uuid | null;
   oldValues: Record<string, unknown> | null;
   newValues: Record<string, unknown> | null;
   ip: string | null; createdAt: IsoDateTime;
 }
 
-interface SystemSettings {       // đọc ở checkout / admin
+interface SystemSettings {       // GET /admin/settings/store (snake_case, đúng key system_settings)
   return_window_days: number;       // 7
   shipping_fee: Vnd;                // 30000
   low_stock_threshold: number;      // 5
   banking_qr_ttl_minutes: number;   // 10
   refused_restock_days: number;     // 7
 }
+/** PUT /admin/settings/store — body dùng camelCase (khác GET), field nào gửi thì cập nhật field đó; trả lại SystemSettings */
+interface UpdateSystemSettingsRequest {
+  returnWindowDays?: number;        // 1–60
+  shippingFee?: Vnd;                // 0–1.000.000
+  lowStockThreshold?: number;       // 0–1000
+  bankingQrTtlMinutes?: number;     // 1–120
+  refusedRestockDays?: number;      // 1–60
+}
 
-interface RevenueReport {        // A08, chỉ tính đơn completed
-  from: IsoDate; to: IsoDate; groupBy: 'day' | 'month';
-  points: { date: IsoDate; revenue: Vnd; orderCount: number }[];
-  ordersByStatus: OrderStatusCounts;
-  topBooks: { bookId: Uuid; title: string; soldCount: number; revenue: Vnd }[];
-  newCustomers: number;
-  bankingExpiredRate: number;    // 0–1
+/** Báo cáo A08 (GET /admin/reports/*): query chung { from?, to?: IsoDate (giờ VN, mặc định 30 ngày gần nhất), groupBy?: 'day'|'week'|'month' }.
+ *  Chia nhiều endpoint, không có một object RevenueReport duy nhất. Doanh thu chỉ tính đơn completed theo completed_at. Cache Redis 180 giây. */
+interface ReportSummary {        // /summary
+  totalRevenue: Vnd; completedOrders: number;
+  totalOrders: number;           // đơn tạo trong khoảng (mọi trạng thái)
+  averageOrderValue: Vnd; newCustomers: number;
+  bankingExpiredRate: number | null; // PHẦN TRĂM 0–100 (1 số lẻ), null nếu không có đơn banking
   pendingRefundAmount: Vnd;      // yêu cầu approved chờ khách điền STK
 }
+type RevenuePoint = { period: IsoDate; revenue: Vnd; orderCount: number }; // /revenue -> RevenuePoint[]
+// /orders-over-time -> { period: IsoDate; orderCount: number }[]; /orders-by-status -> { counts: Record<OrderStatus, number> } (đơn tạo trong khoảng)
+type BestSeller = { bookId: Uuid; title: string; slug: string | null; coverUrl: string | null; quantitySold: number; revenue: Vnd }; // /best-sellers?limit=10 (<= 50)
+type CouponReportRow = { code: string; description: string | null; discountType: DiscountType; usedCount: number; totalDiscount: Vnd }; // /coupons (bỏ lượt đã hoàn)
+// /export?report=revenue|orders-by-status|best-sellers -> tệp CSV, không có shape JSON.
+// Tồn thấp: GET /admin/dashboard/low-stock; khoản banking đã trả nhưng không nhận hàng ("khoản giữ lại" ở dbV2 A08) CHƯA có trong báo cáo.
+// Dashboard: GET /admin/dashboard/{summary,sales-chart,recent-orders,low-stock,top-selling}; tìm nhanh: GET /admin/search; danh mục chọn nhanh: GET /admin/lookups.
 ```
 
 ## 11. Bảng tra nhanh: entity ↔ shape
@@ -552,6 +663,7 @@ interface RevenueReport {        // A08, chỉ tính đơn completed
 | `Favorite` | favorites | `isFavorited`, `favoriteCount` |
 | `StockImport`, `StockImportItem`, `StockMovement` | kho | `StockImportView`, `StockMovementView` |
 | `Cart`, `CartItem` | carts, cart_items | `CartView` |
+| `CartMerge` | cart_merges | Chỉ BE dùng; FE thấy qua `MergeCartView.adjustments` |
 | `Coupon`, `CouponUsage` | coupons, coupon_usages | `Coupon`, `ApplyCouponResponse` |
 | `Order`, `OrderItem`, `OrderStatusHistory` | orders… | `OrderSummary`, `OrderDetail` |
 | `Payment`, `PaymentWebhookEvent` | payments, payment_webhook_events | `PaymentView` (webhook chỉ BE dùng) |
