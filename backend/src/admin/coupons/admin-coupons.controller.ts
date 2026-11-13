@@ -154,7 +154,7 @@ export class AdminCouponsController {
   @idParam()
   @ApiOperation({
     summary: 'Xóa coupon',
-    description: 'Chỉ xóa khi `usedCount = 0`, ngược lại 409. Ghi `audit_logs` (`coupon.delete`).',
+    description: 'Chỉ xóa khi coupon chưa từng được dùng (`usedCount = 0` và không có đơn / `coupon_usages` nào tham chiếu, kể cả lượt đã hoàn do đơn banking tự hủy), ngược lại 409; muốn ngừng dùng thì tắt qua `PATCH :id/status`. Ghi `audit_logs` (`coupon.delete`).',
   })
   @ApiData(null, { description: 'Đã xóa' })
   @ApiErrors(

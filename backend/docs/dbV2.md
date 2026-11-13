@@ -29,7 +29,7 @@ Hệ thống có 3 vai trò. Các mục đã loại khỏi phạm vi: 2FA, nhậ
 | G06 | Đăng ký | Email chưa tồn tại | Họ tên, email, mật khẩu, nhập lại mật khẩu | Tài khoản `unverified` + OTP gửi email | Mật khẩu ≥ 8 ký tự gồm chữ và số, băm argon2/bcrypt. Email đưa vào hàng đợi BullMQ | P1 |
 | G07 | Xác thực email bằng OTP | Tài khoản chưa xác thực | Email, OTP 6 số | Tài khoản kích hoạt, tự đăng nhập | OTP lưu ở Redis, hết hạn sau 10 phút; sai tối đa 5 lần thì hủy mã; gửi lại cách nhau 60 giây, tối đa 5 lần/giờ; chỉ lưu OTP dạng băm | P1 |
 | G08 | Đăng nhập | Tài khoản đã xác thực, không bị khóa | Email, mật khẩu | Access token JWT + refresh token (cookie HttpOnly, lưu ở Redis) | Sai 5 lần liên tiếp khóa tạm 15 phút (bộ đếm nằm ở Redis, không lưu trong CSDL); tài khoản chưa xác thực thì chuyển sang bước nhập OTP | P1 |
-| G09 | Đặt hàng không cần tài khoản | Giỏ tạm không rỗng, tồn đủ | Danh sách sách, họ tên, SĐT, email, địa chỉ giao (nhập tay), idempotency key | Đơn + QR banking; email thông báo trạng thái | **Chỉ trả trước banking (QR Sepay), không COD, không coupon.** SĐT và email bắt buộc để nhận thông báo cập nhật trạng thái qua email (S01); không có trang tra cứu. Cùng cơ chế QR 10 phút, thanh toán lại khi `failed`, tự hủy khi hết hạn như Member. Không có review, khiếu nại, trả hàng, hoàn tiền. Đơn `delivered` rồi `completed` ngay. Đơn lưu `user_id = null` và `guest_email` | P2 |
+| G09 | Đặt hàng không cần tài khoản | Giỏ tạm không rỗng, tồn đủ | Danh sách sách, họ tên, SĐT, email, địa chỉ giao (nhập tay), idempotency key | Đơn + QR banking; email thông báo trạng thái | **Chỉ trả trước banking (QR Sepay), không COD, không coupon.** SĐT và email bắt buộc để nhận thông báo cập nhật trạng thái qua email (S01); không có tài khoản hay trang quản lý đơn, chỉ có xem lại xác nhận bằng `trackingToken` (hạn 24 giờ) và tra cứu trạng thái bằng mã đơn + email (`POST /orders/track`, xem API.md). Cùng cơ chế QR 10 phút, thanh toán lại khi `failed`, tự hủy khi hết hạn như Member. Không có review, khiếu nại, trả hàng, hoàn tiền. Đơn `delivered` rồi `completed` ngay. Đơn lưu `user_id = null` và `guest_email` | P2 |
 
 ### 2.2 Thành viên (Member)
 
@@ -63,7 +63,7 @@ Hệ thống có 3 vai trò. Các mục đã loại khỏi phạm vi: 2FA, nhậ
 | A06 | Xử lý khiếu nại | ID khiếu nại, trạng thái, phản hồi | Khiếu nại cập nhật, phản hồi gửi khách | Trạng thái Mới → Đang xử lý → Đã giải quyết/Từ chối; phản hồi lưu ở `complaints.resolution_note`, gửi email qua hàng đợi (S01). Một khiếu nại chỉ có một phản hồi của admin | P1 |
 | A07 | Duyệt trả hàng và hoàn tiền | ID yêu cầu, quyết định | Hoàn kho, đơn `returned` | Admin duyệt → đơn `delivered` → `returned`, cộng kho, tính `refund_amount`, yêu cầu `approved`. Khách điền thông tin ngân hàng (M19) thì hoàn tiền xong: `refund_transferred_at`, `payments.status = 'refunded'`, yêu cầu `completed`. Hệ thống mô phỏng nên admin không phải chuyển khoản thật | P2 |
 | A08 | Phân tích báo cáo | Khoảng ngày, kiểu nhóm | Doanh thu (chỉ tính đơn `completed`; đơn trả hàng chưa từng `completed` nên không cần trừ, khoản hoàn chờ khách điền STK hiện thành dòng riêng), số đơn theo trạng thái, top bán chạy, tồn kho, khách mới, tỷ lệ đơn banking hết hạn, mã giảm giá hiệu quả; xuất CSV | Truy vấn tổng hợp, cache vài phút bằng Redis | P1 |
-| A09 | Quản lý người dùng (tối thiểu) | Từ khóa | Danh sách, khóa/mở khóa | Khóa tài khoản thì xóa phiên trong Redis; có thể bỏ nếu cần rút gọn | P2 |
+| A09 | Quản lý người dùng (tối thiểu) | Từ khóa | Danh sách, khóa/mở khóa | Khóa tài khoản thì xóa phiên trong Redis; có thể bỏ nếu cần rút gọn. Đổi `role` (tạo tài khoản admin) chỉ là API nội bộ của BE, không có giao diện FE | P2 |
 
 ### 2.4 Chức năng hệ thống tự động
 
@@ -136,7 +136,7 @@ Database chặn mọi bước chuyển sai thứ tự bằng trigger `trg_orders
 | Trừ tồn khi đặt | `UPDATE books SET stock = stock - q WHERE id = … AND stock >= q`, kiểm tra số dòng bị ảnh hưởng. Khóa sách theo thứ tự id tăng dần để tránh deadlock. Cộng lại và ghi `stock_movements` khi: hủy tự động (banking hết hạn, `cancel_release`), đơn không nhận hàng tự về kho (`refused_return`), hoặc trả hàng được duyệt (`return`) |
 | Chống race condition | Ngoài trigger ở mục 4.9, mọi đổi trạng thái dùng `UPDATE … WHERE status = <trạng thái cũ>`; chỉ một bên thắng. Job auto-cancel banking: nếu 0 rows affected (webhook đã confirmed trước) thì bỏ qua. Duyệt trả hàng dùng `SELECT … FOR UPDATE`; job S08 dùng điều kiện trạng thái |
 | Chống trùng đơn | Member: `(user_id, idempotency_key)` duy nhất; Guest (`user_id` null): `idempotency_key` duy nhất (unique index một phần) |
-| Đơn guest | `user_id = null`, bắt buộc `guest_email` và `recipient_phone`; chỉ `banking`, không `coupon_id` (CHECK `ck_orders_guest`). Thông báo trạng thái gửi qua email, không có trang tra cứu. Sau `delivered` chuyển `completed` ngay (hai bước liên tiếp trong cùng transaction); không trả hàng (FK `return_requests(order_id, user_id)` không khớp được đơn có `user_id` null), review, khiếu nại |
+| Đơn guest | `user_id = null`, bắt buộc `guest_email` và `recipient_phone`; chỉ `banking`, không `coupon_id` (CHECK `ck_orders_guest`). Thông báo trạng thái gửi qua email; không có trang đơn của tài khoản, chỉ tra cứu được bằng `orders.code` + `guest_email` (`POST /orders/track`) hoặc `trackingToken` lúc đặt. Sau `delivered` chuyển `completed` ngay (hai bước liên tiếp trong cùng transaction); không trả hàng (FK `return_requests(order_id, user_id)` không khớp được đơn có `user_id` null), review, khiếu nại |
 | Không nhận hàng | Admin chuyển `shipping` → `delivery_refused`; job S08 sau `refused_restock_days` (7) chuyển `returned` có điều kiện `WHERE status='delivery_refused'`, cộng kho. COD: `payments` → `failed`; banking đã trả: không hoàn tiền |
 | Thanh toán lại | `payments` banking `failed` → `pending` được phép khi chưa quá `expires_at`; `expires_at` không gia hạn. Quá hạn mà vẫn `failed`/`pending` thì job hủy xử lý như chưa trả |
 | `sold_count` | Tăng khi admin chuyển sang `delivered` (không tăng với đơn `delivery_refused`). Không giảm khi trả hàng. Cập nhật bằng service layer, không trigger |
@@ -163,13 +163,13 @@ Database chặn mọi bước chuyển sai thứ tự bằng trigger `trg_orders
 
 ## 4. Thiết kế CSDL (PostgreSQL / Supabase)
 
-28 bảng, chia 5 nhóm: người dùng; danh mục sách và kho; giỏ hàng và đơn hàng; nội dung và khiếu nại; hệ thống.
+29 bảng, chia 5 nhóm: người dùng; danh mục sách và kho; giỏ hàng và đơn hàng; nội dung và khiếu nại; hệ thống.
 
 ### 4.1 Quy ước chung
 
 - Khóa chính: `uuid` mặc định `gen_random_uuid()`; bảng log/sự kiện dùng `bigint generated always as identity`.
 - Tiền VND lưu `bigint` (không số lẻ); mọi cột tiền có ràng buộc ≥ 0 trừ khi ghi khác.
-- Thời gian dùng `timestamptz` (UTC). Mọi bảng có `created_at`; bảng có thể sửa có thêm `updated_at` (tự cập nhật bằng trigger). Hai cột này không lặp lại ở từng bảng bên dưới.
+- Thời gian dùng `timestamptz` (UTC). Hầu hết bảng có `created_at` (trừ bảng liên kết `book_authors`, `book_categories` và `cart_merges`); bảng có thể sửa có thêm `updated_at` (tự cập nhật bằng trigger). Hai cột này không lặp lại ở từng bảng bên dưới.
 - Xóa mềm bằng `deleted_at` ở `users`, `books`. Cột email dùng `citext`.
 - Extension: `citext`, `pg_trgm`, `unaccent`. Hàm `f_unaccent()` bọc `unaccent` thành IMMUTABLE để dùng trong index.
 - Ký hiệu: PK khóa chính, FK khóa ngoại, UQ duy nhất, NN không null, CK ràng buộc kiểm tra.
@@ -301,7 +301,8 @@ OTP không có bảng trong CSDL: lưu ở Redis, khóa dạng `otp:{mục đíc
 | Bảng | Cột | Ràng buộc / ghi chú |
 |---|---|---|
 | carts | id, user_id | PK id; UQ user_id; FK users |
-| cart_items | id, cart_id, book_id, quantity int, selected boolean (mặc định true) | PK id; UQ (cart_id, book_id); CK quantity > 0; **index cart_id** |
+| cart_items | id, cart_id, book_id, quantity int, selected boolean (mặc định true), observed_price bigint | PK id; UQ (cart_id, book_id); CK quantity > 0; **index cart_id**; `observed_price` (CK ≥ 0, nullable) là giá khách đã thấy lúc thêm/cập nhật dòng, dùng để cảnh báo "giá đã thay đổi" (M01); thêm ở migration `20261110000001` |
+| cart_merges | user_id, request_key uuid, fingerprint text, guest_hash text, adjustments jsonb | PK (user_id, request_key); FK user_id → users (cascade); UQ guest_hash; NN fingerprint, adjustments. Ghi cùng transaction với việc gộp giỏ guest vào giỏ member (G05) để gộp idempotent: gửi lại cùng `request_key` trả lại `adjustments` cũ; token guest đã dùng không phát lại được dù xóa Redis lỗi sau commit. Không có `created_at`; chỉ BE dùng, RLS bật |
 
 **coupons**
 
@@ -312,13 +313,13 @@ OTP không có bảng trong CSDL: lưu ở Redis, khóa dạng `otp:{mục đíc
 | description | text | |
 | discount_type | discount_type | NN |
 | discount_value | bigint | NN, CK > 0; nếu `percent` thì ≤ 100 |
-| max_discount | bigint | Trần giảm khi giảm theo phần trăm |
+| max_discount | bigint | CK ≥ 0; trần giảm khi giảm theo phần trăm |
 | min_order_amount | bigint | NN, mặc định 0 |
 | payment_method | payment_method | Null = áp dụng mọi phương thức |
 | starts_at | timestamptz | NN |
 | ends_at | timestamptz | NN, CK > starts_at |
-| usage_limit | int | Null = không giới hạn |
-| per_user_limit | int | NN, mặc định 1 |
+| usage_limit | int | CK > 0; null = không giới hạn |
+| per_user_limit | int | NN, mặc định 1, CK > 0 |
 | used_count | int | NN, mặc định 0, CK ≤ usage_limit |
 | is_active | boolean | NN, mặc định true |
 | created_by | uuid | FK users (admin) |
@@ -331,7 +332,7 @@ OTP không có bảng trong CSDL: lưu ở Redis, khóa dạng `otp:{mục đíc
 | code | varchar(20) | UQ, NN; tự sinh dạng `DH{YYMMDD}{6 số}` |
 | user_id | uuid | FK users; **null = đơn guest** |
 | guest_email | citext | Email nhận thông báo của guest (NN khi `user_id` null) |
-| status | order_status | NN; index (status, created_at) |
+| status | order_status | NN; index (status, created_at); trạng thái đầu do trigger `trg_orders_init_status` chọn theo `payment_method` (banking → `pending_payment`, COD → `pending_confirmation`; truyền giá trị khác thì lỗi) |
 | payment_method | payment_method | NN |
 | idempotency_key | varchar(64) | NN; UQ theo cặp `(user_id, idempotency_key)` |
 | recipient_name | varchar(100) | NN (chụp lại từ địa chỉ đã chọn) |
@@ -353,7 +354,7 @@ OTP không có bảng trong CSDL: lưu ở Redis, khóa dạng `otp:{mục đíc
 | cancelled_at | timestamptz | Chỉ dùng khi banking hết hạn |
 | returned_at | timestamptz | Lúc đơn thành `returned` (trả hàng được duyệt hoặc không nhận hàng quá hạn) |
 
-CHECK `ck_orders_guest`: `user_id` null thì bắt buộc `payment_method = 'banking'`, có `guest_email`, không có `coupon_id`. CHECK `ck_orders_coupon`: `coupon_id` và `coupon_code` cùng null hoặc cùng có; `discount_amount > 0` thì phải có coupon. UQ một phần `idempotency_key` WHERE `user_id` IS NULL. Index một phần `orders(refused_at)` WHERE `delivery_refused` (job S08) và `orders(delivered_at)` WHERE `delivered` (job S09). Trigger `trg_orders_guard_status` (mục 4.9).
+CHECK `ck_orders_method_status`: COD không bao giờ ở `pending_payment`/`cancelled`; banking không bao giờ ở `pending_confirmation`. CHECK `ck_orders_guest`: `user_id` null thì bắt buộc `payment_method = 'banking'`, có `guest_email` không rỗng, không có `coupon_id` (`recipient_phone` vốn đã NN). Các UQ tham chiếu `(id, payment_method, total_amount)`, `(id, code)`, `(id, user_id)` phục vụ FK ghép từ `payments`, `coupon_usages`, `complaints`, `return_requests`. CHECK `ck_orders_coupon`: `coupon_id` và `coupon_code` cùng null hoặc cùng có; `discount_amount > 0` thì phải có coupon. UQ một phần `idempotency_key` WHERE `user_id` IS NULL. Index một phần `orders(refused_at)` WHERE `delivery_refused` (job S08) và `orders(delivered_at)` WHERE `delivered` (job S09). Trigger `trg_orders_guard_status` (mục 4.9).
 
 **order_items**
 
@@ -407,7 +408,7 @@ CHECK `ck_orders_guest`: `user_id` null thì bắt buộc `payment_method = 'ban
 | webhook_received_at | timestamptz | Banking: thời điểm nhận webhook Sepay xác nhận |
 | gateway_transaction_id | varchar(100) | Banking: ID giao dịch từ Sepay (đối soát); UQ |
 
-Index một phần `payments(expires_at)` WHERE banking và `status in ('pending', 'failed')`. Banking `failed` → `pending` (thanh toán lại) không bị schema chặn; backend chỉ cho khi chưa quá `expires_at`.
+FK ghép `(order_id, method, amount)` → `orders(id, payment_method, total_amount)` và `(order_id, transfer_ref)` → `orders(id, code)`: `payments` luôn khớp phương thức, số tiền và mã đơn gốc. CHECK `ck_payments_method_details`: banking bắt buộc có `transfer_ref`, `qr_code_url`, `expires_at > created_at`; COD thì các cột QR/webhook/gateway phải null và không được `expired`. CHECK `ck_payments_paid_details`: `success`/`refunded` phải có `paid_at` (banking thêm `webhook_received_at` và `gateway_transaction_id`). Index một phần `payments(expires_at)` WHERE banking và `status in ('pending', 'failed')`. Banking `failed` → `pending` (thanh toán lại) không bị schema chặn; backend chỉ cho khi chưa quá `expires_at`.
 
 **return_requests**
 
@@ -415,12 +416,12 @@ Index một phần `payments(expires_at)` WHERE banking và `status in ('pending
 |---|---|---|
 | id | uuid | PK |
 | order_id | uuid | FK orders, NN |
-| user_id | uuid | FK users, NN |
+| user_id | uuid | FK users, NN; FK ghép `(order_id, user_id)` → `orders(id, user_id)` (chỉ chủ đơn mới tạo yêu cầu) |
 | reason | text | NN |
 | image_urls | text[] | Ảnh minh chứng |
 | seal_confirmed | boolean | NN, CK = true; khách cam kết chưa bóc seal |
 | status | return_status | NN, mặc định `requested` |
-| refund_amount | bigint | CK ≥ 0; tính khi admin duyệt |
+| refund_amount | bigint | CK ≥ 0; tính khi admin duyệt; bắt buộc NN khi `approved`/`completed` |
 | admin_note | text | |
 | reviewed_by | uuid | FK users (admin) |
 | reviewed_at | timestamptz | |
@@ -510,6 +511,7 @@ Giá trị khởi tạo của `system_settings`:
 | users – addresses | 1–n | Một địa chỉ mặc định mỗi người |
 | users – user_bank_accounts, orders, reviews, complaints | 1–n | Đơn guest có `user_id` null |
 | users – carts | 1–1 | |
+| users – cart_merges | 1–n | Nhật ký gộp giỏ guest, chống phát lại |
 | books – authors / categories | n–n | Qua book_authors, book_categories |
 | books – publishers | n–1 | |
 | orders – order_items – books | 1–n–1 | order_items giữ bản chụp tên, giá |
@@ -534,9 +536,10 @@ Giá trị khởi tạo của `system_settings`:
   - `orders(refused_at)` một phần, `orders(delivered_at)` một phần (job S08, S09)
   - `payments(expires_at)` một phần cho banking `pending`/`failed`
   - `payment_webhook_events(order_id)`
-- **Chống trùng:** `orders(user_id, idempotency_key)` và `orders(idempotency_key)` cho đơn guest (`uq_orders_guest_idempotency`), `users.email` (chỉ tài khoản chưa xóa), `coupon_usages.order_id`, `reviews(user_id, book_id)`, một địa chỉ mặc định mỗi người, mỗi đơn một yêu cầu trả hàng (`return_requests.order_id` UQ), `payments.transfer_ref` (UQ), `payment_webhook_events.gateway_transaction_id` (UQ), chứng từ kho (`uq_stock_movements_ref`: không cộng/trừ kho hai lần cho cùng đơn).
+- **Chống trùng:** `orders(user_id, idempotency_key)` và `orders(idempotency_key)` cho đơn guest (`uq_orders_guest_idempotency`), `users.email` (chỉ tài khoản chưa xóa), `coupon_usages.order_id`, `reviews(user_id, book_id)`, một địa chỉ mặc định mỗi người, mỗi đơn một yêu cầu trả hàng (`return_requests.order_id` UQ), `payments.transfer_ref` (UQ), `payment_webhook_events.gateway_transaction_id` (UQ), `cart_merges.guest_hash` (UQ), chứng từ kho (`uq_stock_movements_ref`: không cộng/trừ kho hai lần cho cùng đơn).
 - **Ràng buộc V2 mới:** `orders.discount_amount <= orders.subtotal`; `ck_orders_coupon` (coupon_id/coupon_code đi cùng nhau, có giảm giá thì có coupon); `stock_movements` kiểm tra dấu số lượng theo loại; `complaints` và `coupon_usages` chỉ gắn với đơn của chính chủ (FK ghép `(order_id, user_id)`).
 - **Trigger chuyển trạng thái đơn:** `trg_orders_guard_status` chỉ cho các bước ở bảng 3.1 (`completed`, `returned`, `cancelled` là trạng thái cuối; không sang `completed` khi còn yêu cầu trả hàng `requested`/`approved`). `trg_return_requests_guard_insert` khóa dòng đơn (`FOR SHARE`) và chỉ cho tạo yêu cầu khi đơn `delivered`, nên không thể đồng thời `completed`.
+- **Trigger khởi tạo đơn:** `trg_orders_init_status` (BEFORE INSERT) gán trạng thái đầu theo phương thức thanh toán và từ chối giá trị không khớp.
 - **Trigger phiếu trả hàng:** chỉ khởi tạo `requested`; `trg_return_requests_guard_update` chặn nhảy bước/mở lại trạng thái cuối và đổi chủ đơn/chứng từ (mục 4.5).
 - **Trigger:**
   - `set_updated_at` trên mọi bảng có cột `updated_at`.
@@ -591,7 +594,7 @@ Giá trị khởi tạo của `system_settings`:
 | Trả hàng toàn bộ đơn (không tách sách), mỗi đơn một yêu cầu; khách không điền STK thì cửa hàng không chịu thiệt | Bỏ `return_request_items`; `refund_amount = subtotal - discount_amount` |
 | Trả hàng: admin duyệt trước, khách điền STK sau, hoàn mô phỏng (không hoàn phí ship) | Cột bank trong `return_requests` nullable; thêm `seal_confirmed`; bỏ hoàn ví |
 | Vận chuyển chỉ mô phỏng; thêm `delivery_refused` cho khách cố ý không nhận hàng, sau 7 ngày tự `returned` và hàng về kho | Enum `order_status`, `refused_restock_days`, `stock_movement_type = refused_return` |
-| Guest đặt hàng: chỉ banking, không coupon, bắt buộc SĐT + email, không tra cứu, không hoàn tiền | `orders.user_id` nullable, `guest_email`, CHECK `ck_orders_guest` |
+| Guest đặt hàng: chỉ banking, không coupon, bắt buộc SĐT + email, chỉ tra cứu bằng mã đơn + email hoặc `trackingToken`, không hoàn tiền | `orders.user_id` nullable, `guest_email`, CHECK `ck_orders_guest` |
 | Giao dịch `failed` được thanh toán lại trong 10 phút | `payments` `failed` → `pending`, không gia hạn `expires_at` |
 | Không hủy đơn kể cả guest, kể cả trả trước hay sau; popup xác nhận lúc đặt | M03 |
 | Doanh thu chỉ tính đơn `completed` | A08 |
@@ -604,7 +607,7 @@ Giá trị khởi tạo của `system_settings`:
 
 ## 7. Migration
 
-Schema nằm trong [supabase/migrations/](../supabase/migrations/). Do dự án chưa chạy migration lên Supabase, toàn bộ thiết kế V2 đã được chuẩn hóa và cập nhật trực tiếp vào 7 file migration gốc để khi khởi chạy lần đầu database sẽ được tạo sạch sẽ 100%:
+Schema nằm trong [supabase/migrations/](../supabase/migrations/): 7 file migration gốc chứa toàn bộ thiết kế V2, cộng 1 file bổ sung (`20261110000001_cart_merge`) cho gộp giỏ guest. Khi khởi chạy lần đầu database được tạo từ cả 8 file:
 
 | File | Nội dung V2 |
 |---|---|
@@ -615,6 +618,7 @@ Schema nằm trong [supabase/migrations/](../supabase/migrations/). Do dự án 
 | `20261018100005_reviews_complaints` | `reviews` (kèm trigger rating), `complaints` (FK ghép chủ đơn) |
 | `20261018100006_system_triggers_rls` | `audit_logs`, `system_settings`, trigger `updated_at`, bật RLS |
 | `20261018100007_seed_system_settings` | Cấu hình hệ thống ban đầu (`return_window_days`, `shipping_fee`, `low_stock_threshold`, `banking_qr_ttl_minutes`, `refused_restock_days`) |
+| `20261110000001_cart_merge` | Thêm `cart_items.observed_price`; bảng `cart_merges` (idempotent gộp giỏ guest vào giỏ member), bật RLS |
 
 Chạy lần đầu (trong thư mục `backend/`):
 
@@ -622,7 +626,7 @@ Chạy lần đầu (trong thư mục `backend/`):
 npx supabase init                      # tạo supabase/config.toml, giữ nguyên thư mục migrations
 npx supabase login
 npx supabase link --project-ref <project-ref>
-npx supabase db push                   # áp dụng toàn bộ 7 file migration V2 lên Supabase
+npx supabase db push                   # áp dụng toàn bộ 8 file migration lên Supabase
 ```
 
 > **Quy tắc:** Sau khi đã `db push` lên môi trường dùng chung/production, bất kỳ thay đổi schema nào trong tương lai mới bắt buộc phải tạo file migration mới (`008...`) dùng `ALTER TABLE`.

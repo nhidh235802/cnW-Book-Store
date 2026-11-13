@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { QueryFailedError, Repository } from 'typeorm';
 import { toPage } from '../../common/dto/page.dto';
 import { parseSort } from '../../common/dto/sort';
 import { validationError } from '../../common/errors';
@@ -141,8 +141,25 @@ export class AdminCouponsService {
   async remove(id: string) {
     const c = await this.coupons.findOneBy({ id });
     if (!c) throw new NotFoundException('Không tìm thấy coupon');
-    if (c.usedCount > 0) throw new ConflictException('Coupon đã có lượt dùng, không xóa được');
-    await this.coupons.delete(id);
+    const inUse = 'Coupon đã có lượt dùng, không xóa được (hãy tắt coupon thay vì xóa)';
+    if (c.usedCount > 0) throw new ConflictException(inUse);
+    // used_count giảm về 0 khi đơn banking tự hủy, nhưng orders.coupon_id và coupon_usages vẫn
+    // tham chiếu coupon (FK không cascade) — kiểm tra thẳng hai bảng này.
+    const [{ n }] = (await this.coupons.manager.query(
+      `select (select count(*) from orders where coupon_id = $1)
+            + (select count(*) from coupon_usages where coupon_id = $1) as n`,
+      [id],
+    )) as [{ n: string }];
+    if (Number(n) > 0) throw new ConflictException(inUse);
+    try {
+      await this.coupons.delete(id);
+    } catch (e) {
+      // Có đơn dùng coupon ngay giữa lúc kiểm tra và xóa: FK violation (23503) → 409 thay vì 500.
+      if (e instanceof QueryFailedError && (e.driverError as { code?: string })?.code === '23503') {
+        throw new ConflictException(inUse);
+      }
+      throw e;
+    }
   }
 
   private toRow(c: Coupon) {
