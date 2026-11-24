@@ -1,0 +1,71 @@
+import { useLoaderData } from 'react-router'
+import { paths } from '@/app/paths'
+import { ListPanel } from '@/components/list/list-panel'
+import { byDesc, byText, useListView, type ListViewConfig } from '@/components/list/use-list-view'
+import { StatusBadge } from '@/components/ui/badge'
+import { ButtonLink } from '@/components/ui/button'
+import { CellTitle, type Column } from '@/components/ui/data-table'
+import { PageHeader } from '@/components/ui/page-header'
+import { formatCurrency, formatDate } from '@/lib/format'
+import { ACTIVE_STATUS } from '@/lib/status'
+import type { customersListLoader } from '../loaders'
+import type { CustomerRow } from '../types'
+
+const LIST_CONFIG: ListViewConfig<CustomerRow> = {
+  searchText: (customer) => `${customer.name} ${customer.email} ${customer.phone ?? ''} ${customer.id}`,
+  tabs: [
+    { value: 'all', label: 'All customers' },
+    { value: 'active', label: 'Active', predicate: (customer) => customer.status === 'active' },
+    { value: 'inactive', label: 'Inactive', predicate: (customer) => customer.status === 'inactive' },
+  ],
+  sorts: [
+    { value: 'registered', label: 'Recently registered', compare: byDesc((customer) => customer.registeredAt) },
+    { value: 'name', label: 'Name A–Z', compare: byText((customer) => customer.name) },
+    { value: 'spent', label: 'Top spenders', compare: byDesc((customer) => customer.totalSpent) },
+    { value: 'orders', label: 'Most orders', compare: byDesc((customer) => customer.orderCount) },
+  ],
+}
+
+const COLUMNS: Column<CustomerRow>[] = [
+  {
+    key: 'customer',
+    header: 'Customer',
+    render: (customer) => <CellTitle title={customer.name} subtitle={customer.email} />,
+  },
+  { key: 'phone', header: 'Phone', render: (customer) => customer.phone ?? '—' },
+  { key: 'registered', header: 'Registered', render: (customer) => formatDate(customer.registeredAt) },
+  { key: 'orders', header: 'Orders', render: (customer) => customer.orderCount },
+  { key: 'spent', header: 'Total spent', align: 'right', render: (customer) => formatCurrency(customer.totalSpent) },
+  {
+    key: 'status',
+    header: 'Status',
+    render: (customer) => <StatusBadge status={customer.status} config={ACTIVE_STATUS} />,
+  },
+  {
+    key: 'actions',
+    header: 'Actions',
+    render: (customer) => (
+      <ButtonLink to={paths.customer(customer.id)} variant="subtle" size="sm">
+        View details
+      </ButtonLink>
+    ),
+  },
+]
+
+export function CustomersListPage() {
+  const { customers } = useLoaderData<typeof customersListLoader>()
+  const view = useListView(customers, LIST_CONFIG)
+
+  return (
+    <>
+      <PageHeader title="Customers" />
+      <ListPanel
+        view={view}
+        columns={COLUMNS}
+        getRowKey={(customer) => customer.id}
+        noun="customers"
+        searchPlaceholder="Search customers"
+      />
+    </>
+  )
+}
