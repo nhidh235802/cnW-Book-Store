@@ -34,7 +34,7 @@ export function CategoryCard({ category, index, bookCount }: CategoryCardProps) 
         <span className="text-caption font-semibold text-muted">
           {String(index + 1).padStart(2, "0")}
         </span>
-        <Image src={icons[category.icon]} alt="" />
+        <Image src={icons[category.slug as CategoryIcon] ?? fictionIcon} alt="" />
       </div>
       <h3 className="mt-4 font-serif text-title font-semibold text-black">{category.name}</h3>
       <p className="mt-0.5 text-meta leading-5.25 text-muted">{category.description}</p>

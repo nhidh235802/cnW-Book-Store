@@ -17,7 +17,7 @@ export default async function AuthorsPage() {
       />
       <div className="container-page grid gap-4 py-12 md:grid-cols-2 lg:grid-cols-3">
         {authors.map((author) => (
-          <AuthorCard key={author.id} author={author} bookCount={author.bookCount} />
+          <AuthorCard key={author.id} author={author} />
         ))}
       </div>
     </>

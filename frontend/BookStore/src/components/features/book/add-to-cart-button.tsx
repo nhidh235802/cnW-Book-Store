@@ -9,7 +9,7 @@ import { useCart } from "@/lib/hooks/use-cart";
 import type { Book } from "@/types/book";
 
 interface AddToCartButtonProps {
-  book: Pick<Book, "id" | "slug" | "title" | "authorName" | "price" | "cover" | "coverImage">;
+  book: Pick<Book, "id" | "title" | "stockStatus">;
   label?: string;
   quantity?: number;
   size?: "xs" | "sm" | "md" | "lg";
@@ -26,34 +26,36 @@ export function AddToCartButton({
   className,
 }: AddToCartButtonProps) {
   const { addItem } = useCart();
-  const [added, setAdded] = useState(false);
+  const [state, setState] = useState<"idle" | "adding" | "added" | "failed">("idle");
+  const soldOut = book.stockStatus === "out_of_stock";
 
-  function handleClick() {
-    addItem(
-      {
-        bookId: book.id,
-        slug: book.slug,
-        title: book.title,
-        authorName: book.authorName,
-        price: book.price,
-        cover: book.cover,
-        coverImage: book.coverImage,
-      },
-      quantity,
-    );
-    setAdded(true);
-    setTimeout(() => setAdded(false), 1500);
+  async function handleClick() {
+    setState("adding");
+    const ok = await addItem(book.id, quantity);
+    setState(ok ? "added" : "failed");
+    setTimeout(() => setState("idle"), 1500);
   }
 
+  const text = soldOut
+    ? "Sold out"
+    : { idle: label, adding: "Adding…", added: "Added", failed: "Try again" }[state];
+
   return (
-    <Button size={size} onClick={handleClick} className={className}>
+    <Button
+      size={size}
+      onClick={handleClick}
+      disabled={soldOut || state === "adding"}
+      aria-label={`${label}: ${book.title}`}
+      className={className}
+    >
       {showIcon &&
-        (added ? (
+        !soldOut &&
+        (state === "added" ? (
           <Icon name="check" size={size === "xs" ? 12 : 16} />
         ) : (
           <Image src={cartAddIcon} alt="" />
         ))}
-      {added ? "Added" : label}
+      {text}
     </Button>
   );
 }

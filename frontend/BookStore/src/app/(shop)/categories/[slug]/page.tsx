@@ -2,11 +2,16 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/common/section-header";
 import { BookGrid } from "@/components/features/book/book-card";
-import { getBooks, getCategories, getCategoryBySlug } from "@/lib/api/catalog";
+import {
+  getCategories,
+  getCategoryBooks,
+  getCategoryBySlug,
+  staticParamsOrPlaceholder,
+} from "@/lib/api/catalog";
 
 export async function generateStaticParams() {
   const categories = await getCategories();
-  return categories.map((category) => ({ slug: category.slug }));
+  return staticParamsOrPlaceholder("slug", categories.map((category) => category.slug));
 }
 
 export async function generateMetadata({ params }: PageProps<"/categories/[slug]">): Promise<Metadata> {
@@ -18,7 +23,7 @@ export default async function CategoryPage({ params }: PageProps<"/categories/[s
   const category = await getCategoryBySlug((await params).slug);
   if (!category) notFound();
 
-  const { items } = await getBooks({ category: category.slug, page: 1 });
+  const { items } = await getCategoryBooks(category.slug);
 
   return (
     <>

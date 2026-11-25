@@ -10,23 +10,26 @@ interface CartItemRowProps {
   item: CartItem;
   onQuantityChange: (quantity: number) => void;
   onRemove: () => void;
+  disabled?: boolean;
 }
 
 export function QuantityStepper({
   value,
   onChange,
   min = 1,
+  disabled = false,
 }: {
   value: number;
   onChange: (value: number) => void;
   min?: number;
+  disabled?: boolean;
 }) {
   return (
     <div className="inline-flex h-9 items-center rounded-[3px] border border-line bg-surface">
       <button
         type="button"
         aria-label="Decrease quantity"
-        disabled={value <= min}
+        disabled={disabled || value <= min}
         onClick={() => onChange(value - 1)}
         className="flex h-full w-8 items-center justify-center text-muted hover:text-foreground disabled:opacity-40"
       >
@@ -36,8 +39,9 @@ export function QuantityStepper({
       <button
         type="button"
         aria-label="Increase quantity"
+        disabled={disabled}
         onClick={() => onChange(value + 1)}
-        className="flex h-full w-8 items-center justify-center text-muted hover:text-foreground"
+        className="flex h-full w-8 items-center justify-center text-muted hover:text-foreground disabled:opacity-40"
       >
         <Icon name="plus" size={12} />
       </button>
@@ -45,28 +49,32 @@ export function QuantityStepper({
   );
 }
 
-export function CartItemRow({ item, onQuantityChange, onRemove }: CartItemRowProps) {
+export function CartItemRow({ item, onQuantityChange, onRemove, disabled }: CartItemRowProps) {
   return (
     <li className="flex gap-4 py-5">
       <Link href={`/books/${item.slug}`} className="w-20 shrink-0">
-        <BookCover title={item.title} authorName={item.authorName} cover={item.cover} />
+        <BookCover title={item.title} authorName={item.authorName} cover={item.cover} image={item.coverUrl} />
       </Link>
       <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <Link href={`/books/${item.slug}`} className="font-serif text-lg leading-tight hover:underline">
             {item.title}
           </Link>
-          <p className="mt-0.5 text-xs text-muted">{item.authorName}</p>
+          <p className="mt-0.5 text-xs text-muted">
+            {item.authorName}
+            {item.format && ` · ${item.format}`}
+          </p>
           <p className="mt-2 text-sm">{formatPrice(item.price)}</p>
         </div>
         <div className="flex items-center gap-4">
-          <QuantityStepper value={item.quantity} onChange={onQuantityChange} />
+          <QuantityStepper value={item.quantity} onChange={onQuantityChange} disabled={disabled} />
           <span className="w-16 text-right text-sm font-semibold">
-            {formatPrice(item.price * item.quantity)}
+            {formatPrice(item.lineSubtotal)}
           </span>
           <button
             type="button"
             onClick={onRemove}
+            disabled={disabled}
             aria-label={`Remove ${item.title}`}
             className="text-muted hover:text-foreground"
           >

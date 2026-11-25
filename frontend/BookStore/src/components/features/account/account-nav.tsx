@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Icon, type IconName } from "@/components/common/icon";
-import { signOut } from "@/lib/auth/session";
+import { logout } from "@/lib/api/auth";
 import { cn } from "@/lib/utils/cn";
 
 const items: { href: string; label: string; icon: IconName }[] = [
@@ -42,8 +42,8 @@ export function AccountNav() {
   const pathname = usePathname();
   const router = useRouter();
 
-  function handleSignOut() {
-    signOut();
+  async function handleSignOut() {
+    await logout();
     router.push("/");
     router.refresh();
   }

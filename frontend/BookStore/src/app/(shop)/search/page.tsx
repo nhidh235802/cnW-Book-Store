@@ -6,7 +6,8 @@ import { BookGrid } from "@/components/features/book/book-card";
 import { CategoryCard } from "@/components/features/category/category-card";
 import { SearchTabs, type SearchTab } from "@/components/features/search/search-tabs";
 import { SearchBox } from "@/components/layout/search-box";
-import { getBooksByAuthor, search } from "@/lib/api/catalog";
+import Link from "next/link";
+import { search } from "@/lib/api/catalog";
 
 export const metadata: Metadata = { title: "Search" };
 
@@ -22,11 +23,10 @@ async function Results({ searchParams }: { searchParams: PageProps<"/search">["s
   }
 
   const results = await search(q);
-  const authorCounts = await Promise.all(
-    results.authors.map(async (author) => (await getBooksByAuthor(author.id)).length),
-  );
+  // The API calls category matches "collections".
+  const categories = results.collections.map((c) => ({ id: c.slug, slug: c.slug, name: c.name, description: "", bookCount: c.count }));
   const show = (section: SearchTab) => tab === "all" || tab === section;
-  const empty = results.books.length + results.authors.length + results.categories.length === 0;
+  const empty = results.books.length + results.authors.length + categories.length === 0;
 
   return (
     <>
@@ -37,13 +37,30 @@ async function Results({ searchParams }: { searchParams: PageProps<"/search">["s
         q={q}
         active={tab}
         counts={{
-          books: results.books.length,
-          authors: results.authors.length,
-          categories: results.categories.length,
+          books: results.counts.books,
+          authors: results.counts.authors,
+          categories: results.counts.collections,
         }}
       />
       <div className="mt-10 space-y-14">
-        {empty && <p className="py-10 text-center text-sm text-muted">Nothing matched your search.</p>}
+        {empty && (
+          <div className="py-10 text-center text-sm text-muted">
+            <p>Nothing matched your search.</p>
+            {results.suggestions.length > 0 && (
+              <p className="mt-3">
+                Try:{" "}
+                {results.suggestions.map((suggestion, i) => (
+                  <span key={suggestion}>
+                    {i > 0 && ", "}
+                    <Link href={`/search?q=${encodeURIComponent(suggestion)}`} className="text-foreground underline underline-offset-4">
+                      {suggestion}
+                    </Link>
+                  </span>
+                ))}
+              </p>
+            )}
+          </div>
+        )}
         {show("books") && results.books.length > 0 && (
           <section>
             <SectionHeader eyebrow="Titles" title="Books" />
@@ -54,18 +71,18 @@ async function Results({ searchParams }: { searchParams: PageProps<"/search">["s
           <section>
             <SectionHeader eyebrow="Voices" title="Authors" />
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {results.authors.map((author, i) => (
-                <AuthorCard key={author.id} author={author} bookCount={authorCounts[i]} />
+              {results.authors.map((author) => (
+                <AuthorCard key={author.id} author={author} />
               ))}
             </div>
           </section>
         )}
-        {show("categories") && results.categories.length > 0 && (
+        {show("categories") && categories.length > 0 && (
           <section>
             <SectionHeader eyebrow="Shelves" title="Categories" />
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {results.categories.map((category, i) => (
-                <CategoryCard key={category.id} category={category} index={i} />
+              {categories.map((category, i) => (
+                <CategoryCard key={category.id} category={category} index={i} bookCount={category.bookCount} />
               ))}
             </div>
           </section>

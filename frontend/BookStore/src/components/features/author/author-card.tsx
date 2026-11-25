@@ -17,7 +17,7 @@ export function AuthorAvatar({ name, className = "size-16 text-lg" }: { name: st
   );
 }
 
-export function AuthorCard({ author, bookCount }: { author: Author; bookCount: number }) {
+export function AuthorCard({ author, bookCount = author.bookCount }: { author: Author; bookCount?: number }) {
   return (
     <Link
       href={`/authors/${author.id}`}
@@ -26,10 +26,8 @@ export function AuthorCard({ author, bookCount }: { author: Author; bookCount: n
       <AuthorAvatar name={author.name} />
       <div className="min-w-0">
         <h3 className="font-serif text-lg leading-tight">{author.name}</h3>
-        <p className="mt-0.5 text-[11px] text-muted">
-          {author.nationality} · b. {author.born}
-        </p>
-        <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-muted">{author.bio}</p>
+        {author.meta && <p className="mt-0.5 text-[11px] text-muted">{author.meta}</p>}
+        {author.bio && <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-muted">{author.bio}</p>}
         <p className="mt-2 text-[10px] font-semibold tracking-wide uppercase">
           {bookCount} {bookCount === 1 ? "title" : "titles"} in store
         </p>

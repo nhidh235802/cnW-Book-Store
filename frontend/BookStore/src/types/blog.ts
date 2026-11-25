@@ -1,14 +1,19 @@
-import type { StaticImageData } from "next/image";
-
 export interface BlogPost {
   id: string;
+  slug: string;
   title: string;
   excerpt: string;
-  content: string[];
+  topic: string;
   author: string;
   date: string;
   readMinutes: number;
-  /** Background gradient for the illustration placeholder. */
+  /** Background gradient for the illustration placeholder when there is no cover. */
   tone: string;
-  image?: StaticImageData;
+  imageUrl?: string;
+}
+
+export interface BlogPostDetail extends BlogPost {
+  /** Article body as HTML, authored in the admin site. */
+  contentHtml: string;
+  tags: string[];
 }

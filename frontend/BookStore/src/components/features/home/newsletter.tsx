@@ -4,23 +4,33 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import watermark from "@/assets/images/newsletter-watermark.svg";
+import { subscribeNewsletter } from "@/lib/api/checkout";
+import { errorMessage } from "@/lib/api/client";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function Newsletter() {
   const [subscribed, setSubscribed] = useState(false);
   const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const email = new FormData(event.currentTarget).get("email")?.toString().trim() ?? "";
     if (!EMAIL_PATTERN.test(email)) {
       setError("Please enter a valid email address.");
       return;
     }
-    // TODO: send the address to the newsletter endpoint.
     setError("");
-    setSubscribed(true);
+    setSubmitting(true);
+    try {
+      await subscribeNewsletter(email);
+      setSubscribed(true);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -74,7 +84,8 @@ export function Newsletter() {
               </div>
               <button
                 type="submit"
-                className="h-10 bg-accent-soft px-7 text-ui font-semibold text-accent-ink transition-colors hover:bg-tan"
+                disabled={submitting}
+                className="h-10 bg-accent-soft px-7 text-ui font-semibold text-accent-ink transition-colors hover:bg-tan disabled:opacity-60"
               >
                 Subscribe
               </button>

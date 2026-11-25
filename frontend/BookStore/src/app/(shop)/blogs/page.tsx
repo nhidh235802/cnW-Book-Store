@@ -3,12 +3,14 @@ import Link from "next/link";
 import { Icon } from "@/components/common/icon";
 import { PageHeader } from "@/components/common/section-header";
 import { BlogCard, BlogIllustration, BlogMeta } from "@/components/features/blog/blog-card";
-import { getBlogPosts } from "@/lib/api/catalog";
+import { getBlogPosts, getFeaturedPost } from "@/lib/api/catalog";
 
 export const metadata: Metadata = { title: "The Literary Journal" };
 
 export default async function BlogsPage() {
-  const [featured, ...rest] = await getBlogPosts();
+  const [featuredPost, posts] = await Promise.all([getFeaturedPost(), getBlogPosts(13)]);
+  const featured = featuredPost ?? posts[0];
+  const rest = posts.filter((post) => post.id !== featured?.id).slice(0, 12);
 
   return (
     <>
@@ -20,7 +22,7 @@ export default async function BlogsPage() {
       <div className="container-page space-y-12 py-12">
         {featured && (
           <Link
-            href={`/blogs/${featured.id}`}
+            href={`/blogs/${featured.slug}`}
             className="group grid overflow-hidden rounded-sm bg-surface shadow-[0_1px_2px_rgba(40,28,10,0.06)] md:grid-cols-2"
           >
             <BlogIllustration post={featured} className="aspect-16/10 md:aspect-auto md:min-h-80" />
