@@ -20,8 +20,9 @@ export interface Author {
   id: string;
   name: string;
   bio: string;
-  nationality: string;
-  born: string;
+  avatarUrl?: string | null;
+  nationality?: string;
+  born?: string;
 }
 
 /** Colours used to render a typographic cover until real artwork is available. */
@@ -48,16 +49,16 @@ export interface Book {
   isBestseller?: boolean;
   isNewArrival?: boolean;
   description: string;
-  format: BookFormat;
-  pages: number;
-  publisher: string;
-  publishedYear: number;
-  language: string;
-  isbn: string;
+  format?: BookFormat;
+  pages?: number;
+  publisher?: string;
+  publishedYear?: number;
+  language?: string;
+  isbn?: string;
   stock: number;
   cover: CoverStyle;
-  /** Cover photograph; falls back to the typographic `cover` when absent. */
-  coverImage?: StaticImageData;
+  /** Cover photograph (local asset or remote URL); falls back to the typographic `cover`. */
+  coverImage?: StaticImageData | string;
 }
 
 export interface Review {

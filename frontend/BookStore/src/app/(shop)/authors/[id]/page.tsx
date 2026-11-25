@@ -6,13 +6,13 @@ import { BookGrid } from "@/components/features/book/book-card";
 import { getAuthorById, getAuthors, getBooksByAuthor } from "@/lib/api/catalog";
 
 export async function generateStaticParams() {
-  const authors = await getAuthors();
-  return authors.map((author) => ({ id: author.id }));
+  const authors = await getAuthors().catch(() => []);
+  return authors.length ? authors.map((author) => ({ id: author.id })) : [{ id: "__placeholder__" }];
 }
 
 export async function generateMetadata({ params }: PageProps<"/authors/[id]">): Promise<Metadata> {
   const author = await getAuthorById((await params).id);
-  return author ? { title: author.name, description: author.bio } : {};
+  return author ? { title: author.name, description: author.bio || undefined } : {};
 }
 
 export default async function AuthorPage({ params }: PageProps<"/authors/[id]">) {
@@ -27,9 +27,11 @@ export default async function AuthorPage({ params }: PageProps<"/authors/[id]">)
         <div className="container-page flex flex-col gap-6 py-14 sm:flex-row sm:items-center">
           <AuthorAvatar name={author.name} className="size-24 text-3xl" />
           <div>
-            <p className="eyebrow mb-2">
-              {author.nationality} · b. {author.born}
-            </p>
+            {(author.nationality || author.born) && (
+              <p className="eyebrow mb-2">
+                {[author.nationality, author.born && `b. ${author.born}`].filter(Boolean).join(" · ")}
+              </p>
+            )}
             <h1 className="font-serif text-4xl sm:text-5xl">{author.name}</h1>
             <p className="mt-4 max-w-2xl text-sm leading-relaxed text-muted">{author.bio}</p>
           </div>

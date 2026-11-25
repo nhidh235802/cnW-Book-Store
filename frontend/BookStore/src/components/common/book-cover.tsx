@@ -7,7 +7,7 @@ interface BookCoverProps {
   authorName: string;
   cover: CoverStyle;
   /** Cover photograph; when present it replaces the typographic cover. */
-  image?: StaticImageData;
+  image?: StaticImageData | string;
   /** Layout hint for next/image when a photograph is shown. */
   sizes?: string;
   className?: string;
@@ -25,7 +25,14 @@ export function BookCover({
   if (image) {
     return (
       <div className={cn("relative aspect-2/3 w-full overflow-hidden bg-cream", className)}>
-        <Image src={image} alt={`${title} by ${authorName}`} fill sizes={sizes} className="object-cover" />
+        <Image
+          src={image}
+          alt={`${title} by ${authorName}`}
+          fill
+          sizes={sizes}
+          unoptimized={typeof image === "string"}
+          className="object-cover"
+        />
       </div>
     );
   }

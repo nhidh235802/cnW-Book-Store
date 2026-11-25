@@ -32,6 +32,7 @@ export function BookCard({ book, variant = "compact" }: BookCardProps) {
               src={book.coverImage}
               alt={`${book.title} by ${book.authorName}`}
               fill
+              unoptimized={typeof book.coverImage === "string"}
               sizes="(min-width: 1024px) 240px, (min-width: 640px) 33vw, 50vw"
               className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
             />

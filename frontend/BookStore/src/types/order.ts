@@ -8,7 +8,7 @@ export interface CartItem {
   authorName: string;
   price: number;
   cover: CoverStyle;
-  coverImage?: StaticImageData;
+  coverImage?: StaticImageData | string;
   quantity: number;
 }
 
@@ -45,7 +45,7 @@ export interface OrderItem {
   price: number;
   quantity: number;
   cover: CoverStyle;
-  coverImage?: StaticImageData;
+  coverImage?: StaticImageData | string;
 }
 
 export interface Order {

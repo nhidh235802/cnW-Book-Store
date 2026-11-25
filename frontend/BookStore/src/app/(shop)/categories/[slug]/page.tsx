@@ -5,13 +5,15 @@ import { BookGrid } from "@/components/features/book/book-card";
 import { getBooks, getCategories, getCategoryBySlug } from "@/lib/api/catalog";
 
 export async function generateStaticParams() {
-  const categories = await getCategories();
-  return categories.map((category) => ({ slug: category.slug }));
+  const categories = await getCategories().catch(() => []);
+  return categories.length
+    ? categories.map((category) => ({ slug: category.slug }))
+    : [{ slug: "__placeholder__" }];
 }
 
 export async function generateMetadata({ params }: PageProps<"/categories/[slug]">): Promise<Metadata> {
   const category = await getCategoryBySlug((await params).slug);
-  return category ? { title: category.name, description: category.description } : {};
+  return category ? { title: category.name, description: category.description || undefined } : {};
 }
 
 export default async function CategoryPage({ params }: PageProps<"/categories/[slug]">) {

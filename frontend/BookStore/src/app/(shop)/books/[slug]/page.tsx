@@ -17,8 +17,9 @@ import {
 import { formatPrice } from "@/lib/utils/format-price";
 
 export async function generateStaticParams() {
-  const books = await getAllBooks();
-  return books.map((book) => ({ slug: book.slug }));
+  // Cache Components requires at least one param; other slugs render on demand.
+  const books = await getAllBooks().catch(() => []);
+  return books.length ? books.map((book) => ({ slug: book.slug })) : [{ slug: "__placeholder__" }];
 }
 
 export async function generateMetadata({ params }: PageProps<"/books/[slug]">): Promise<Metadata> {
@@ -33,7 +34,7 @@ export default async function BookDetailPage({ params }: PageProps<"/books/[slug
   const [category, related, reviews] = await Promise.all([
     getCategoryBySlug(book.categorySlug),
     getRelatedBooks(book),
-    getReviewsByBook(book.id),
+    getReviewsByBook(book.slug),
   ]);
 
   const details = [
@@ -43,7 +44,7 @@ export default async function BookDetailPage({ params }: PageProps<"/books/[slug
     ["Published", book.publishedYear],
     ["Language", book.language],
     ["ISBN", book.isbn],
-  ];
+  ].filter(([, value]) => value !== undefined && value !== "");
 
   return (
     <>
@@ -64,7 +65,13 @@ export default async function BookDetailPage({ params }: PageProps<"/books/[slug
 
         <div className="grid gap-12 md:grid-cols-[minmax(0,420px)_1fr]">
           <div className="flex items-center justify-center bg-[#f1ede4] px-[18%] py-[12%]">
-            <BookCover title={book.title} authorName={book.authorName} cover={book.cover} />
+            <BookCover
+              title={book.title}
+              authorName={book.authorName}
+              cover={book.cover}
+              image={book.coverImage}
+              sizes="(min-width: 768px) 420px, 100vw"
+            />
           </div>
 
           <div>
@@ -72,9 +79,13 @@ export default async function BookDetailPage({ params }: PageProps<"/books/[slug
             <h1 className="font-serif text-4xl leading-tight sm:text-5xl">{book.title}</h1>
             <p className="mt-3 text-sm text-muted">
               by{" "}
-              <Link href={`/authors/${book.authorId}`} className="text-foreground underline-offset-4 hover:underline">
-                {book.authorName}
-              </Link>
+              {book.authorId ? (
+                <Link href={`/authors/${book.authorId}`} className="text-foreground underline-offset-4 hover:underline">
+                  {book.authorName}
+                </Link>
+              ) : (
+                <span className="text-foreground">{book.authorName}</span>
+              )}
             </p>
             <div className="mt-4 flex items-center gap-2 text-xs text-muted">
               <Stars value={book.rating} />
