@@ -51,14 +51,22 @@ export class StorageService {
       throw validationError('file', 'Chỉ chấp nhận ảnh jpeg, png hoặc webp');
     }
     if (file.size > BUCKETS[bucket].maxBytes) {
-      throw validationError('file', `Ảnh vượt quá ${BUCKETS[bucket].maxBytes / 1024 / 1024}MB`);
+      throw validationError(
+        'file',
+        `Ảnh vượt quá ${BUCKETS[bucket].maxBytes / 1024 / 1024}MB`,
+      );
     }
 
     let body: Buffer;
     try {
       body = await sharp(file.buffer)
         .rotate()
-        .resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true })
+        .resize({
+          width: 1600,
+          height: 1600,
+          fit: 'inside',
+          withoutEnlargement: true,
+        })
         .webp({ quality: 82 })
         .toBuffer();
     } catch {
@@ -77,12 +85,57 @@ export class StorageService {
     return this.client.storage.from(bucket).getPublicUrl(path).data.publicUrl;
   }
 
+  /** Only accept files uploaded into this member's namespace, never arbitrary URLs. */
+  async assertOwnedImages(
+    bucket: 'avatars' | 'reviews' | 'support-evidence',
+    userId: string,
+    values: string[],
+    field = 'imageUrls',
+  ) {
+    const prefix = `${userId}/`;
+    const publicPrefix = this.publicUrl(bucket, prefix);
+    for (const value of values) {
+      const path = BUCKETS[bucket].public
+        ? value.startsWith(publicPrefix)
+          ? prefix + value.slice(publicPrefix.length)
+          : ''
+        : value;
+      if (
+        !path.startsWith(prefix) ||
+        !/^[a-zA-Z0-9-]+\.webp$/.test(path.slice(prefix.length))
+      ) {
+        throw validationError(
+          field,
+          'Ảnh phải được upload bằng tài khoản hiện tại vào đúng loại ảnh',
+        );
+      }
+      const filename = path.slice(prefix.length);
+      const { data, error } = await this.client.storage
+        .from(bucket)
+        .list(userId, { search: filename, limit: 100 });
+      if (error) throw new Error('Không kiểm tra được ảnh trên Storage');
+      if (!data?.some((item) => item.name === filename))
+        throw validationError(field, 'Ảnh upload không tồn tại');
+    }
+  }
+
+  /** Called only after authorizing access to the owning complaint/return request. */
+  async evidenceUrls(paths: string[] | null) {
+    return Promise.all(
+      (paths ?? []).map((path) => this.signedUrl('support-evidence', path)),
+    );
+  }
+
   /** Cho bucket private: sinh Signed URL ngắn hạn (mặc định 30 phút). */
   async signedUrl(bucket: BucketName, path: string, expiresInSeconds = 1800) {
     const { data, error } = await this.client.storage
       .from(bucket)
       .createSignedUrl(path, expiresInSeconds);
-    if (error) throw validationError('path', 'Không tạo được signed URL: đường dẫn không tồn tại');
+    if (error)
+      throw validationError(
+        'path',
+        'Không tạo được signed URL: đường dẫn không tồn tại',
+      );
     return data.signedUrl;
   }
 

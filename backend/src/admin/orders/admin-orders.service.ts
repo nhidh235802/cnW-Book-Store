@@ -280,7 +280,7 @@ export class AdminOrdersService {
   ) {
     const tsColumn = TIMESTAMP_COLUMNS[to];
     const rows = (await em.query(
-      `update orders set status = $1${tsColumn ? `, ${tsColumn} = now()` : ''} where id = $2 and status = $3 returning id`,
+      `with moved as (update orders set status = $1${tsColumn ? `, ${tsColumn} = now()` : ''} where id = $2 and status = $3 returning id) select id from moved`,
       [to, o.id, from],
     )) as unknown[];
     if (!Array.isArray(rows) || rows.length === 0) {
