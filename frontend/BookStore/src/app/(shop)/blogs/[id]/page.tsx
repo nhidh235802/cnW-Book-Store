@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -16,7 +17,8 @@ export async function generateMetadata({ params }: PageProps<"/blogs/[id]">): Pr
   return post ? { title: post.title, description: post.excerpt } : {};
 }
 
-export default async function BlogPostPage({ params }: PageProps<"/blogs/[id]">) {
+// Reads URL params, so it streams in behind <Suspense> (keeps navigation instant).
+async function BlogPostPageContent({ params }: { params: PageProps<"/blogs/[id]">["params"] }) {
   const post = await getBlogPostById((await params).id);
   if (!post) notFound();
 
@@ -37,5 +39,13 @@ export default async function BlogPostPage({ params }: PageProps<"/blogs/[id]">)
         ))}
       </div>
     </article>
+  );
+}
+
+export default function BlogPostPage({ params }: PageProps<"/blogs/[id]">) {
+  return (
+    <Suspense fallback={<p className="container-page py-12 text-sm text-muted">Loading…</p>}>
+      <BlogPostPageContent params={params} />
+    </Suspense>
   );
 }

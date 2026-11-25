@@ -1,4 +1,9 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000/api/v1";
+/** Full backend API URL from .env, e.g. NEXT_PUBLIC_API_URL=http://localhost:5000/api/v1 */
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, "");
+
+if (!API_BASE_URL) {
+  throw new Error("Missing NEXT_PUBLIC_API_URL in frontend/bookstore/.env");
+}
 
 export class ApiError extends Error {
   constructor(
