@@ -10,17 +10,22 @@ import { formatPrice } from "@/lib/utils/format-price";
 export const metadata: Metadata = { title: "My account" };
 
 export default async function AccountPage() {
-  const [user, orders, addresses] = await Promise.all([getCurrentUser(), getOrders(), getAddresses()]);
+  const [user, { orders, total: orderCount }, addresses] = await Promise.all([
+    getCurrentUser(),
+    getOrders(),
+    getAddresses(),
+  ]);
+  const defaultAddress = addresses.find((address) => address.isDefault);
   const totalSpent = orders.reduce((sum, order) => sum + order.total, 0);
   const booksOwned = orders.flatMap((order) => order.items).reduce((sum, item) => sum + item.quantity, 0);
 
   return (
     <AccountSection
-      title={`Welcome back, ${user.fullName.split(" ").at(-1)}`}
+      title={`Welcome back, ${user.displayName}`}
       description={`Member since ${formatDate(user.memberSince)}`}
     >
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard label="Orders" value={orders.length} icon="package" />
+        <StatCard label="Orders" value={orderCount} icon="package" />
         <StatCard label="Books collected" value={booksOwned} icon="book-open" />
         <StatCard label="Total spent" value={formatPrice(totalSpent)} icon="credit-card" />
       </div>
@@ -49,15 +54,15 @@ export default async function AccountPage() {
         </div>
         <div className="rounded-sm border border-line bg-surface p-5">
           <p className="eyebrow">Default address</p>
-          {addresses
-            .filter((address) => address.isDefault)
-            .map((address) => (
-              <p key={address.id} className="mt-3 text-sm leading-relaxed text-muted">
-                {address.line1}
-                <br />
-                {address.city}, {address.country}
-              </p>
-            ))}
+          {defaultAddress ? (
+            <p className="mt-3 text-sm leading-relaxed text-muted">
+              {defaultAddress.line1}
+              <br />
+              {defaultAddress.city}, {defaultAddress.country}
+            </p>
+          ) : (
+            <p className="mt-3 text-sm text-muted">No default address yet.</p>
+          )}
           <Link href="/account/addresses" className="mt-4 inline-block text-xs underline underline-offset-4">
             Manage addresses
           </Link>

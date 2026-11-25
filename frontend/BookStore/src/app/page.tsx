@@ -18,7 +18,7 @@ export default async function HomePage() {
     getCategories(),
     getBestSellers(5),
     getNewArrivals(4),
-    getBlogPosts(),
+    getBlogPosts(3),
   ]);
 
   return (
@@ -33,8 +33,8 @@ export default async function HomePage() {
             action={{ href: "/categories", label: "View complete catalogue index", icon: arrowUpRight }}
           />
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-8">
-            {categories.map((category, index) => (
-              <CategoryCard key={category.id} category={category} index={index} />
+            {categories.slice(0, 6).map((category, index) => (
+              <CategoryCard key={category.id} category={category} index={index} bookCount={category.bookCount} />
             ))}
           </div>
         </div>
@@ -80,7 +80,7 @@ export default async function HomePage() {
             action={{ href: "/blogs", label: "Read all archival dispatches" }}
           />
           <div className="grid gap-6 md:grid-cols-3 lg:gap-8">
-            {posts.slice(0, 3).map((post) => (
+            {posts.map((post) => (
               <BlogCard key={post.id} post={post} />
             ))}
           </div>

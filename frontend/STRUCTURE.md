@@ -5,7 +5,7 @@ Thư mục `frontend` gồm **hai ứng dụng độc lập**:
 | App | Thư mục | Mục đích | Công nghệ |
 |---|---|---|---|
 | Trang khách hàng | `bookstore/` | Website bán sách cho người dùng | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, React Compiler |
-| Trang quản trị | `AdminSiteBookStore/` | Dashboard quản trị (sách, đơn hàng, …) | Vite 8, React 19, TypeScript, React Compiler |
+| Trang quản trị | `AdminSiteBookStore/` | Dashboard quản trị (sách, đơn hàng, …) | Vite 8, React 19, TypeScript, React Router 7, Tailwind CSS 4, React Compiler |
 
 ## Cây thư mục
 
@@ -28,22 +28,22 @@ frontend/
 │   ├── package.json
 │   ├── tsconfig.json
 │   └── README.md
-└── AdminSiteBookStore/             # Vite – trang quản trị
-    ├── public/                     # favicon.svg, icons.svg
+└── AdminSiteBookStore/             # Vite – trang quản trị (chi tiết: AdminSiteBookStore/README.md)
+    ├── public/covers/              # Ảnh bìa mẫu
     ├── src/
-    │   ├── assets/                 # hero.png, react.svg, vite.svg
-    │   ├── main.tsx                # Entry point, mount React vào #root
-    │   ├── App.tsx                 # Component gốc
-    │   ├── App.css
-    │   └── index.css               # Style toàn cục
-    ├── index.html                  # HTML entry của Vite
-    ├── vite.config.ts              # Plugin React + React Compiler (babel)
-    ├── eslint.config.js
-    ├── tsconfig.json               # Project references
-    ├── tsconfig.app.json           # TS cho code trong src
-    ├── tsconfig.node.json          # TS cho file cấu hình (vite.config.ts)
-    ├── package.json
-    └── README.md
+    │   ├── app/                    # router.tsx (bảng route), paths.ts, trang lỗi
+    │   ├── layouts/admin-layout/   # Sidebar + Topbar + Breadcrumbs
+    │   ├── components/             # ui/ (Button, Dialog, DataTable...), list/ (khung trang danh sách), charts/
+    │   ├── hooks/                  # useAction, useFormState, useEditorDialog
+    │   ├── lib/                    # format, StatusConfig, mock-collection
+    │   ├── mocks/                  # Dữ liệu mẫu (thay bằng API khi có backend)
+    │   ├── features/               # dashboard, books, categories, authors, orders, customers,
+    │   │                           # inventory, reviews, promotions, reports, settings
+    │   ├── main.tsx
+    │   └── index.css               # Tailwind + design tokens
+    ├── vite.config.ts              # React Compiler, Tailwind, alias @ → src
+    ├── .prettierrc.json
+    └── README.md                   # Kiến trúc, quy ước, cách thêm trang
 ```
 
 ## Scripts
@@ -58,10 +58,10 @@ frontend/
 - `npm run build` – `tsc -b && vite build`
 - `npm run preview` – xem bản build
 - `npm run lint` – ESLint
+- `npm run format` – Prettier
 
 ## Ghi chú
 
-- Cả hai app mới ở trạng thái khởi tạo (template mặc định); chưa có components, services, hooks, routes riêng.
+- `AdminSiteBookStore` đã có đủ các màn hình theo Figma (phần Admin) và đang dùng dữ liệu mock. Xem `AdminSiteBookStore/README.md`.
 - Gợi ý mở rộng cho `bookstore/src`: `components/`, `lib/` (gọi API backend), `types/`, `hooks/`; trong `app/` thêm các route như `books/`, `cart/`, `login/`.
-- Gợi ý cho `AdminSiteBookStore/src`: `pages/`, `components/`, `services/`, `routes/`.
 

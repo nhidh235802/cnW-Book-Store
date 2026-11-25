@@ -27,9 +27,10 @@ export function BookCard({ book, variant = "compact" }: BookCardProps) {
             isFeature ? "aspect-3/4" : "aspect-2/3",
           )}
         >
-          {book.coverImage ? (
+          {book.coverUrl ? (
             <Image
-              src={book.coverImage}
+              src={book.coverUrl}
+              unoptimized
               alt={`${book.title} by ${book.authorName}`}
               fill
               sizes="(min-width: 1024px) 240px, (min-width: 640px) 33vw, 50vw"

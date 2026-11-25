@@ -35,6 +35,7 @@ export function OrderCard({ order }: { order: Order }) {
             title={item.title}
             authorName={item.authorName}
             cover={item.cover}
+            image={item.coverUrl}
             className="w-12 ring-2 ring-surface"
           />
         ))}

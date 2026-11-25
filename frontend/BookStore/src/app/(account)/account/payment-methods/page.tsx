@@ -20,6 +20,7 @@ export default async function PaymentMethodsPage() {
         </Button>
       }
     >
+      {methods.length === 0 && <p className="text-sm text-muted">No saved cards yet.</p>}
       <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
         {methods.map((method) => (
           <PaymentCard key={method.id} method={method} />
