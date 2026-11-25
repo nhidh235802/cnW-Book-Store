@@ -1,5 +1,7 @@
 # API — Book Store
 
+**15/11/2026 — Bổ sung 30 API Member:** hồ sơ/địa chỉ, đơn hàng, yêu thích, review, khiếu nại, trả hàng/hoàn tiền, ngân hàng/giao dịch và upload ảnh. Xem [mục 5.18](#518-member--30-api-mới-15112026) và [ghi chú bàn giao](MEMBER_NOTES.md). Chưa triển khai webhook SePay và các worker.
+
 **09/11/2026 - Xong Catalog cho khách và người dùng đăng nhập**
 
 Session này bổ sung 16 endpoint `GET` dưới `/api/v1`. [Mục 5.6](#56-catalog--khách--user) mô tả query và response cho từng route.
@@ -377,6 +379,59 @@ Không làm `/admin/settings/account` (draft #65–67): hồ sơ admin dùng `GE
 ### Email mới thêm cho các luồng trên
 
 `review-rejected` `{bookTitle, reason}`, `return-decision` `{orderCode, approved, refundAmount?, note?}` — xem `mail/templates/index.ts`.
+
+### 5.18 Member — 30 API mới (15/11/2026)
+
+Tất cả cần Bearer access token. Dữ liệu được giới hạn theo người đang đăng nhập; không nhận `userId` từ client. ID không thuộc người dùng trả chung 404. Route dưới đây nằm sau `/api/v1`. Swagger có DTO request/response và lỗi; [ghi chú triển khai và kiểm thử](MEMBER_NOTES.md).
+
+| Nhóm | Method | Endpoint | Request / ghi chú |
+|---|---|---|---|
+| Hồ sơ | PATCH | `/users/me` | `fullName?`, `phone?`, `birthDate?` (YYYY-MM-DD), `avatarUrl?`; ba trường cuối cho phép null để xóa. Không sửa email/role/status |
+| Địa chỉ | GET | `/users/me/addresses` | Mảng địa chỉ, mặc định trước |
+| Địa chỉ | POST | `/users/me/addresses` | `recipientName`, `phone`, `addressLine`; `label?`, `isDefault?` |
+| Địa chỉ | PATCH | `/users/me/addresses/{id}` | Các trường như POST, chỉ gửi trường cần sửa |
+| Địa chỉ | DELETE | `/users/me/addresses/{id}` | Xóa; tự chọn mặc định thay thế nếu cần |
+| Địa chỉ | PATCH | `/users/me/addresses/{id}/default` | Không body |
+| Đơn hàng | GET | `/users/me/orders` | Phân trang; `status?`, `paymentMethod?`, `sort?` |
+| Đơn hàng | GET | `/users/me/orders/{orderNumber}` | Chi tiết đơn của tôi, snapshot items, payment, timeline, cờ thao tác |
+| Đơn hàng | POST | `/users/me/orders/{orderNumber}/complete` | 200; không body; `delivered → completed`. Retry đơn completed không ghi thêm lịch sử/mail |
+| Yêu thích | GET | `/users/me/favorites` | Phân trang sách active, chưa xóa; thông tin nằm trong `book` |
+| Yêu thích | PUT | `/users/me/favorites/{bookId}` | 200 `{bookId,isFavorited,favoriteCount}`; thêm lặp không tăng count |
+| Yêu thích | DELETE | `/users/me/favorites/{bookId}` | 200 như trên; bỏ lặp vẫn thành công |
+| Review | POST | `/books/{bookId}/reviews` | `rating` 1–5; `title?`, `content?`, `imageUrls?`. Path dùng UUID sách; GET review công khai đã có vẫn dùng slug |
+| Review | GET | `/users/me/reviews` | Phân trang, `status?`, `sort?`; gồm pending/approved/rejected |
+| Review | GET | `/users/me/reviews/{id}` | Chi tiết của tôi, gồm `rejectReason` |
+| Khiếu nại | POST | `/users/me/complaints` | `type`, `subject`, `content`; `orderId?`, `imageUrls?` |
+| Khiếu nại | GET | `/users/me/complaints` | Phân trang, `status?`, `type?`, `sort?` |
+| Khiếu nại | GET | `/users/me/complaints/{id}` | Nội dung, ảnh, phản hồi `resolutionNote` và trạng thái |
+| Trả hàng | POST | `/users/me/return-requests` | `orderId`, `reason`, `imageUrls` (1–5 ảnh), `sealConfirmed=true` |
+| Trả hàng | GET | `/users/me/return-requests` | Phân trang, `status?`, `sort?` |
+| Trả hàng | GET | `/users/me/return-requests/{id}` | Chi tiết yêu cầu, ảnh và snapshot thông tin hoàn tiền |
+| Hoàn tiền | POST | `/users/me/return-requests/{id}/refund` | 200; `bankName`, `bankAccountNumber`, `bankAccountName`; `saveAsDefault?` |
+| Ngân hàng | GET | `/users/me/bank-accounts` | Mảng tài khoản, mặc định trước |
+| Ngân hàng | POST | `/users/me/bank-accounts` | `bankName`, `accountNumber`, `accountName`; `isDefault?` |
+| Ngân hàng | PATCH | `/users/me/bank-accounts/{id}` | Sửa một phần các trường như POST |
+| Ngân hàng | DELETE | `/users/me/bank-accounts/{id}` | Không thay đổi snapshot hoàn tiền cũ |
+| Ngân hàng | PATCH | `/users/me/bank-accounts/{id}/default` | Không body |
+| Giao dịch | GET | `/users/me/transactions` | Phân trang; `kind?=payment|refund`, `sort?`; hợp nhất payments và yêu cầu hoàn approved/completed |
+| Upload | POST | `/uploads/reviews` | Multipart `file`: jpeg/png/webp ≤ 5MB. Trả `{url}` công khai |
+| Upload | POST | `/uploads/support-evidence` | Multipart `file`: jpeg/png/webp ≤ 10MB. Trả `{url}` là **đường dẫn private**, gửi nguyên giá trị trong `imageUrls` |
+
+**Quy ước chung.** POST tạo tài nguyên trả 201; hai thao tác complete/refund trả 200. GET/PATCH/PUT/DELETE trả 200. Danh sách có phân trang dùng `page`, `limit` và `sort=created_desc|created_asc` (mặc định mới nhất trước). Riêng sổ địa chỉ/ngân hàng trả mảng không phân trang. Input sai trả 422; trạng thái không phù hợp, vượt 10 địa chỉ, review/ngân hàng trùng trả 409.
+
+**Hồ sơ và địa chỉ.** Tái sử dụng `GET /auth/me`, `POST /auth/change-password`, `POST /uploads/avatar`. Avatar phải là ảnh do chính người dùng upload. SĐT 8–15 chữ số, có thể bắt đầu bằng `+` (tổng độ dài tối đa 15); ngày sinh không được ở tương lai. Khi còn địa chỉ phải có đúng một mặc định. Địa chỉ đầu tiên tự mặc định. Không đặt `isDefault=false` cho địa chỉ mặc định hiện tại; chọn địa chỉ khác làm mặc định. Xóa mặc định chọn địa chỉ tạo gần nhất còn lại. Ngân hàng áp dụng cùng quy tắc mặc định; không cho lưu trùng tên ngân hàng (không phân biệt hoa thường) + số tài khoản trong cùng user. Số tài khoản là chuỗi chữ/số, giữ số 0 đầu.
+
+**Đơn hàng.** Dùng `orderNumber` như Checkout. Chi tiết có timeline `{status,at}`, `returnRequest` rút gọn và `returnDeadline`, `canRequestReturn`, `canComplete`, `needsRefundForm`. Không có hủy thủ công. Hoàn tất sớm chỉ khi delivered và không còn yêu cầu requested/approved; yêu cầu rejected không chặn hoàn tất. Banking vẫn chỉ phản ánh trạng thái DB, chưa có webhook tự xác nhận.
+
+**Review.** Không bắt buộc mua hàng. Mỗi user/sách tối đa một review, kể cả review bị từ chối. Nhãn Đã mua hàng chụp lúc viết từ đơn delivered/completed chứa sách. Review mới pending, Admin duyệt mới công khai. Chưa có sửa/xóa review hoặc GET review toàn shop trong đợt này.
+
+**Ảnh.** Tối đa 5 ảnh/review hoặc phiếu. Review/khiếu nại có thể không kèm ảnh; trả hàng cần ít nhất 1 ảnh. Chỉ nhận ảnh tồn tại trong đúng bucket và thư mục của người dùng. DB lưu đường dẫn private cho minh chứng; GET chi tiết Member và Admin trả signed URL hạn 30 phút. Tải lại chi tiết để làm mới URL; không gửi signed URL trở lại khi tạo phiếu.
+
+**Trả hàng / hoàn tiền.** Chỉ đơn Member delivered, chưa có yêu cầu, trước mốc `deliveredAt + return_window_days`; đúng mốc hết hạn không được tạo. Mỗi đơn một yêu cầu, rejected không gửi lại. Admin approve hoàn kho và tính tiền hoàn như trước. Form refund chỉ nhận khi approved và payment success, đơn returned; ghi snapshot ngân hàng + refund_transferred_at, đổi yêu cầu completed và payment refunded trong cùng transaction. Đây là **hoàn tiền mô phỏng**, không chuyển tiền qua SePay. Không hoàn phí ship, không cộng kho thêm lần nữa. `saveAsDefault=true` lưu/cập nhật tài khoản ngân hàng và chọn mặc định. Gửi lại cùng ba trường ngân hàng sau khi hoàn tất trả kết quả cũ; đổi thông tin trả 409, không thực hiện lại tùy chọn lưu ngân hàng.
+
+**Lịch sử giao dịch.** `kind=payment` lấy payments (kể cả pending/failed/expired/refunded); `kind=refund` lấy return_requests approved/completed, amount là refund_amount. Bản ghi payment giữ nguyên số tiền thanh toán ban đầu, bản ghi refund là số tiền hoàn không gồm ship; không cộng hai loại này làm doanh thu. `at` là paidAt/createdAt với payment, refundTransferredAt/reviewedAt/createdAt với refund. Không cần bảng giao dịch riêng.
+
+**Triển khai.** Không thêm thư viện, biến môi trường hoặc migration. Dùng schema và bốn bucket Storage hiện có. Đã sửa cách đọc kết quả UPDATE RETURNING ở Admin Returns/Orders để hoàn kho đúng và chặn ghi lịch sử khi cập nhật không tác động dòng nào. Webhook SePay, thanh toán lại và các worker S07/S08/S09 vẫn chưa triển khai.
 
 ## 6. Schemas dùng chung
 

@@ -14,6 +14,7 @@ import {
   StockMovementType,
 } from '../../entities';
 import { MailService } from '../../mail/mail.service';
+import { StorageService } from '../../storage/storage.service';
 import { escapeLike } from '../admin.util';
 import { AdminReturnQueryDto, ReturnDecisionDto } from './admin-returns.dto';
 
@@ -26,6 +27,7 @@ export class AdminReturnsService {
     @InjectRepository(ReturnRequest) private readonly returns: Repository<ReturnRequest>,
     private readonly db: DataSource,
     private readonly mail: MailService,
+    private readonly storage: StorageService,
   ) {}
 
   private baseQuery() {
@@ -51,7 +53,7 @@ export class AdminReturnsService {
     const items = await this.db.getRepository(OrderItem).find({ where: { orderId: r.orderId } });
     return {
       ...this.toRow(r),
-      imageUrls: r.imageUrls,
+      imageUrls: await this.storage.evidenceUrls(r.imageUrls),
       adminNote: r.adminNote,
       bankName: r.bankName,
       bankAccountNumber: r.bankAccountNumber,
@@ -110,7 +112,7 @@ export class AdminReturnsService {
         }
 
         const moved = (await em.query(
-          "update orders set status = 'returned', returned_at = now() where id = $1 and status = 'delivered' returning id",
+          "with moved as (update orders set status = 'returned', returned_at = now() where id = $1 and status = 'delivered' returning id) select id from moved",
           [orderId],
         )) as unknown[];
         if (!Array.isArray(moved) || moved.length === 0) {
@@ -123,7 +125,7 @@ export class AdminReturnsService {
 
         const items = await em.getRepository(OrderItem).find({ where: { orderId } });
         for (const item of items) {
-          const stockRows = (await em.query('update books set stock = stock + $1 where id = $2 returning stock', [
+          const stockRows = (await em.query('with updated as (update books set stock = stock + $1 where id = $2 returning stock) select stock from updated', [
             item.quantity,
             item.bookId,
           ])) as { stock: number }[];

@@ -6,6 +6,8 @@ Mô tả **dữ liệu JSON** mà API trả về / nhận vào, viết bằng Ty
 
 ## 1. Quy ước chung
 
+**Cập nhật Member 15/11/2026:** 30 route đã triển khai được liệt kê tại [API.md mục 5.18](docs/API.md#518-member--30-api-mới-15112026). Request/response chính xác xem Swagger và `src/member/member.dto.ts`, `src/member/member.views.ts`; các shape màn hình bên dưới vẫn là gợi ý khi có khác biệt. Đơn Member dùng `orderId`/`orderNumber` như Checkout, chi tiết có `timeline`, `canComplete`, `canRequestReturn`, `needsRefundForm`. Danh sách và chi tiết review của chính mình không lặp object `author` (lấy từ `/auth/me`). Danh sách yêu thích trả `{bookId,createdAt,book}`. POST review truyền bookId trên path, không gửi lại trong body. Ảnh minh chứng gửi vào là đường dẫn private từ API upload; ảnh trả về từ GET chi tiết là signed URL 30 phút, không dùng làm input tạo phiếu.
+
 | Loại | Kiểu JSON | Ví dụ | Hiển thị |
 |---|---|---|---|
 | ID (uuid) | `string` | `"3f2b…"` | Không hiển thị, chỉ dùng làm key / link |
@@ -431,7 +433,7 @@ interface OrderStatusCounts { counts: Record<OrderStatus, number>; total: number
 interface CreateReturnRequest {
   orderId: Uuid;
   reason: string;
-  imageUrls?: string[];
+  imageUrls: string[];           // 1–5 đường dẫn private từ POST /uploads/support-evidence
   sealConfirmed: true;           // bắt buộc tick "chưa bóc seal"
 }
 interface ReturnRequestView {
