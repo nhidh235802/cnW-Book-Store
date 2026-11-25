@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { SERVER_API_URL } from "@/lib/api/client";
+import { serverApiUrl } from "@/lib/api/client";
 import type { Envelope } from "@/lib/api/client";
 import type { TokenPairDto } from "@/lib/api/dto";
 import {
@@ -23,7 +23,7 @@ function redirectToLogin(request: NextRequest) {
 
 async function refresh(refreshToken: string) {
   try {
-    const response = await fetch(`${SERVER_API_URL}/auth/refresh`, {
+    const response = await fetch(`${serverApiUrl()}/auth/refresh`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ refreshToken }),

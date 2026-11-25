@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { SectionHeader } from "@/components/common/section-header";
@@ -20,7 +21,8 @@ export async function generateMetadata({ params }: PageProps<"/authors/[id]">): 
   return author ? { title: author.name, description: author.bio.slice(0, 160) } : {};
 }
 
-export default async function AuthorPage({ params }: PageProps<"/authors/[id]">) {
+// Reads URL params, so it streams in behind <Suspense> (keeps navigation instant).
+async function AuthorPageContent({ params }: { params: PageProps<"/authors/[id]">["params"] }) {
   const author = await getAuthorById((await params).id);
   if (!author) notFound();
 
@@ -50,5 +52,13 @@ export default async function AuthorPage({ params }: PageProps<"/authors/[id]">)
         )}
       </section>
     </>
+  );
+}
+
+export default function AuthorPage({ params }: PageProps<"/authors/[id]">) {
+  return (
+    <Suspense fallback={<p className="container-page py-12 text-sm text-muted">Loading…</p>}>
+      <AuthorPageContent params={params} />
+    </Suspense>
   );
 }

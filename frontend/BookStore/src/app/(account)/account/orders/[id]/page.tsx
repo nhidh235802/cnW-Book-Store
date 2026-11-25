@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -13,7 +14,8 @@ import { formatPrice } from "@/lib/utils/format-price";
 
 export const metadata: Metadata = { title: "Order" };
 
-export default async function OrderDetailPage({ params }: PageProps<"/account/orders/[id]">) {
+// Reads URL params, so it streams in behind <Suspense> (keeps navigation instant).
+async function OrderDetailPageContent({ params }: { params: PageProps<"/account/orders/[id]">["params"] }) {
   const order = await getOrderById((await params).id);
   if (!order) notFound();
 
@@ -79,5 +81,13 @@ export default async function OrderDetailPage({ params }: PageProps<"/account/or
         </div>
       </div>
     </section>
+  );
+}
+
+export default function OrderDetailPage({ params }: PageProps<"/account/orders/[id]">) {
+  return (
+    <Suspense fallback={<p className="container-page py-12 text-sm text-muted">Loading…</p>}>
+      <OrderDetailPageContent params={params} />
+    </Suspense>
   );
 }

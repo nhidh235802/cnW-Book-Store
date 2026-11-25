@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -34,7 +35,8 @@ const STOCK_LABELS = {
   out_of_stock: "Out of stock",
 };
 
-export default async function BookDetailPage({ params }: PageProps<"/books/[slug]">) {
+// Reads URL params, so it streams in behind <Suspense> (keeps navigation instant).
+async function BookDetailPageContent({ params }: { params: PageProps<"/books/[slug]">["params"] }) {
   const book = await getBookBySlug((await params).slug);
   if (!book) notFound();
 
@@ -151,5 +153,13 @@ export default async function BookDetailPage({ params }: PageProps<"/books/[slug
         </section>
       )}
     </>
+  );
+}
+
+export default function BookDetailPage({ params }: PageProps<"/books/[slug]">) {
+  return (
+    <Suspense fallback={<p className="container-page py-12 text-sm text-muted">Loading…</p>}>
+      <BookDetailPageContent params={params} />
+    </Suspense>
   );
 }

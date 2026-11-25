@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/common/section-header";
@@ -19,7 +20,8 @@ export async function generateMetadata({ params }: PageProps<"/categories/[slug]
   return category ? { title: category.name, description: category.description } : {};
 }
 
-export default async function CategoryPage({ params }: PageProps<"/categories/[slug]">) {
+// Reads URL params, so it streams in behind <Suspense> (keeps navigation instant).
+async function CategoryPageContent({ params }: { params: PageProps<"/categories/[slug]">["params"] }) {
   const category = await getCategoryBySlug((await params).slug);
   if (!category) notFound();
 
@@ -36,5 +38,13 @@ export default async function CategoryPage({ params }: PageProps<"/categories/[s
         )}
       </div>
     </>
+  );
+}
+
+export default function CategoryPage({ params }: PageProps<"/categories/[slug]">) {
+  return (
+    <Suspense fallback={<p className="container-page py-12 text-sm text-muted">Loading…</p>}>
+      <CategoryPageContent params={params} />
+    </Suspense>
   );
 }

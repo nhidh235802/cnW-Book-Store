@@ -2,13 +2,13 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { AUTH_COOKIE } from "@/lib/auth/session";
-import { ApiError, SERVER_API_URL, sendRequest, type Envelope, type RequestOptions } from "./client";
+import { ApiError, serverApiUrl, sendRequest, type Envelope, type RequestOptions } from "./client";
 
 /**
  * Anonymous request (catalogue, blog). Reads no request data, so it can run inside `"use cache"`.
  */
 export function publicRequest<T>(path: string, options?: RequestOptions): Promise<Envelope<T>> {
-  return sendRequest<T>(SERVER_API_URL, path, options);
+  return sendRequest<T>(serverApiUrl(), path, options);
 }
 
 /**
@@ -21,7 +21,7 @@ export async function userRequest<T>(path: string, options: RequestOptions = {})
   if (!token) redirect("/login");
   try {
     return await sendRequest<T>(
-      SERVER_API_URL,
+      serverApiUrl(),
       path,
       { ...options, headers: { Authorization: `Bearer ${token}`, ...options.headers } },
       { cache: "no-store" },

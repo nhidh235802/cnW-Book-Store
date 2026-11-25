@@ -2,8 +2,15 @@
 // Every successful response is `{ data, meta? }`; every error is `{ error: { code, message, details } }`.
 import type { PageMeta } from "./dto";
 
-/** Absolute API base used on the server. The browser goes through the same-origin rewrite in next.config.ts. */
-export const SERVER_API_URL = process.env.API_URL ?? "http://localhost:8080/api/v1";
+/**
+ * Absolute API base used on the server, read only from .env (API_URL=http://localhost:5000/api/v1).
+ * The browser goes through the same-origin rewrite in next.config.ts.
+ */
+export function serverApiUrl() {
+  const url = process.env.API_URL?.trim().replace(/\/+$/, "");
+  if (!url) throw new Error("Missing API_URL in frontend/BookStore/.env (see .env.example)");
+  return url;
+}
 export const BROWSER_API_URL = "/api/v1";
 
 export interface ApiErrorDetail {

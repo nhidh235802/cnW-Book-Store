@@ -1,0 +1,147 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUrl,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+} from 'class-validator';
+import { PageQueryDto } from '../../common/dto/page.dto';
+
+const SLUG_RULE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+export class TaxonomyQueryDto extends PageQueryDto {
+  @ApiPropertyOptional({ description: 'Tìm theo tên (không phân biệt dấu)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  q?: string;
+
+  @ApiPropertyOptional({ example: 'name_asc', description: 'Tên: name, created' })
+  @IsOptional()
+  @Matches(/^[a-z_]+_(asc|desc)$/, { message: 'sort phải dạng <tên>_<asc|desc>' })
+  sort?: string;
+}
+
+export class SaveCategoryDto {
+  @ApiProperty({ maxLength: 100 })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(100)
+  name: string;
+
+  @ApiPropertyOptional({ description: 'Bỏ trống → tự sinh từ name' })
+  @IsOptional()
+  @Matches(SLUG_RULE, { message: 'slug chỉ gồm chữ thường, số và dấu gạch ngang' })
+  @MaxLength(120)
+  slug?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Danh mục cha (tối đa 2 cấp — cha phải là danh mục gốc)',
+  })
+  @IsOptional()
+  @IsUUID()
+  parentId?: string | null;
+
+  @ApiPropertyOptional({ default: 0 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(10000)
+  sortOrder?: number;
+}
+
+export class SaveAuthorDto {
+  @ApiProperty({ maxLength: 150 })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(150)
+  name: string;
+
+  @ApiPropertyOptional({ description: 'Bỏ trống → tự sinh từ name' })
+  @IsOptional()
+  @Matches(SLUG_RULE, { message: 'slug chỉ gồm chữ thường, số và dấu gạch ngang' })
+  @MaxLength(160)
+  slug?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  bio?: string | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUrl({ require_tld: false })
+  avatarUrl?: string | null;
+}
+
+export class SavePublisherDto {
+  @ApiProperty({ maxLength: 150 })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(150)
+  name: string;
+
+  @ApiPropertyOptional({ description: 'Bỏ trống → tự sinh từ name' })
+  @IsOptional()
+  @Matches(SLUG_RULE, { message: 'slug chỉ gồm chữ thường, số và dấu gạch ngang' })
+  @MaxLength(160)
+  slug?: string;
+}
+
+// ---------- Response DTOs ----------
+
+export class AdminCategoryRowDto {
+  @ApiProperty({ format: 'uuid' }) id: string;
+  @ApiProperty() name: string;
+  @ApiProperty() slug: string;
+  @ApiProperty({ format: 'uuid', nullable: true }) parentId: string | null;
+  @ApiProperty({ nullable: true, description: 'Tên danh mục cha' }) parentName: string | null;
+  @ApiProperty() sortOrder: number;
+  @ApiProperty({ description: 'Số sách gắn trực tiếp với danh mục' }) bookCount: number;
+  @ApiProperty() createdAt: Date;
+  @ApiProperty() updatedAt: Date;
+}
+
+export class AdminAuthorRowDto {
+  @ApiProperty({ format: 'uuid' }) id: string;
+  @ApiProperty() name: string;
+  @ApiProperty() slug: string;
+  @ApiProperty({ nullable: true }) bio: string | null;
+  @ApiProperty({ nullable: true }) avatarUrl: string | null;
+  @ApiProperty() bookCount: number;
+  @ApiProperty() createdAt: Date;
+  @ApiProperty() updatedAt: Date;
+}
+
+export class AdminPublisherRowDto {
+  @ApiProperty({ format: 'uuid' }) id: string;
+  @ApiProperty() name: string;
+  @ApiProperty() slug: string;
+  @ApiProperty() bookCount: number;
+  @ApiProperty() createdAt: Date;
+  @ApiProperty() updatedAt: Date;
+}
+
+class LookupItemDto {
+  @ApiProperty({ format: 'uuid' }) id: string;
+  @ApiProperty() name: string;
+}
+
+class CategoryLookupItemDto extends LookupItemDto {
+  @ApiProperty({ format: 'uuid', nullable: true }) parentId: string | null;
+}
+
+export class AdminLookupsDto {
+  @ApiProperty({ type: [CategoryLookupItemDto] }) categories: CategoryLookupItemDto[];
+  @ApiProperty({ type: [LookupItemDto] }) authors: LookupItemDto[];
+  @ApiProperty({ type: [LookupItemDto] }) publishers: LookupItemDto[];
+  @ApiProperty({ type: [String], example: ['active', 'hidden', 'discontinued'] })
+  bookStatuses: string[];
+}
