@@ -3,16 +3,16 @@
 import { useState } from "react";
 import { QuantityStepper } from "@/components/features/cart/cart-item-row";
 import { WishlistButton } from "@/components/features/wishlist/wishlist-button";
-import type { Book } from "@/types/book";
+import type { BookDetail } from "@/types/book";
 import { AddToCartButton } from "./add-to-cart-button";
 
-export function PurchasePanel({ book }: { book: Book }) {
+export function PurchasePanel({ book }: { book: BookDetail }) {
   const [quantity, setQuantity] = useState(1);
-  const inStock = book.stock > 0;
+  const inStock = book.stockStatus !== "out_of_stock" && book.stock > 0;
 
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <QuantityStepper value={quantity} onChange={(q) => setQuantity(Math.min(q, book.stock))} />
+      <QuantityStepper value={quantity} onChange={(q) => setQuantity(Math.max(1, Math.min(q, book.stock)))} />
       <AddToCartButton
         book={book}
         quantity={quantity}

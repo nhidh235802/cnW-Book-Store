@@ -20,6 +20,7 @@ export default async function AddressesPage() {
         </Button>
       }
     >
+      {addresses.length === 0 && <p className="text-sm text-muted">No saved addresses yet. Add one at checkout.</p>}
       <div className="grid gap-4 md:grid-cols-2">
         {addresses.map((address) => (
           <AddressCard key={address.id} address={address} />

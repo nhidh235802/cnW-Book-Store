@@ -6,6 +6,7 @@ import { toPage } from '../../common/dto/page.dto';
 import { parseSort } from '../../common/dto/sort';
 import { Complaint, ComplaintStatus } from '../../entities';
 import { MailService } from '../../mail/mail.service';
+import { StorageService } from '../../storage/storage.service';
 import { escapeLike } from '../admin.util';
 import { AdminComplaintQueryDto, UpdateComplaintStatusDto } from './admin-complaints.dto';
 
@@ -25,6 +26,7 @@ export class AdminComplaintsService {
   constructor(
     @InjectRepository(Complaint) private readonly complaints: Repository<Complaint>,
     private readonly mail: MailService,
+    private readonly storage: StorageService,
   ) {}
 
   async stats() {
@@ -84,7 +86,7 @@ export class AdminComplaintsService {
     return {
       ...this.toRow(c),
       content: c.content,
-      imageUrls: c.imageUrls,
+      imageUrls: await this.storage.evidenceUrls(c.imageUrls),
       resolutionNote: c.resolutionNote,
       resolvedAt: c.resolvedAt,
       order: c.order ? { id: c.order.id, code: c.order.code, status: c.order.status } : null,

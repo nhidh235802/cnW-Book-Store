@@ -41,8 +41,8 @@ async function Catalogue({ searchParams }: { searchParams: SearchParams }) {
       <aside>
         <p className="eyebrow mb-4">Shelves</p>
         <ul className="flex flex-wrap gap-2 lg:flex-col lg:gap-1">
-          {[{ slug: undefined, name: "All books" }, ...categories].map((item) => (
-            <li key={item.name}>
+          {[{ id: "all", slug: undefined, name: "All books" }, ...categories].map((item) => (
+            <li key={item.id}>
               <Link
                 href={filterLink(item.slug)}
                 className={cn(

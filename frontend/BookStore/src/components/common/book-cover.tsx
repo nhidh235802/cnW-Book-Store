@@ -1,4 +1,4 @@
-import Image, { type StaticImageData } from "next/image";
+import Image from "next/image";
 import type { CoverStyle } from "@/types/book";
 import { cn } from "@/lib/utils/cn";
 
@@ -6,8 +6,8 @@ interface BookCoverProps {
   title: string;
   authorName: string;
   cover: CoverStyle;
-  /** Cover photograph; when present it replaces the typographic cover. */
-  image?: StaticImageData | string;
+  /** Cover photograph URL from the API; when present it replaces the typographic cover. */
+  image?: string;
   /** Layout hint for next/image when a photograph is shown. */
   sizes?: string;
   className?: string;
@@ -25,7 +25,8 @@ export function BookCover({
   if (image) {
     return (
       <div className={cn("relative aspect-2/3 w-full overflow-hidden bg-cream", className)}>
-        <Image src={image} alt={`${title} by ${authorName}`} fill sizes={sizes} className="object-cover" />
+        {/* Covers are served by the backend/CDN, whose host is not known at build time. */}
+        <Image src={image} alt={`${title} by ${authorName}`} fill sizes={sizes} unoptimized className="object-cover" />
       </div>
     );
   }

@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/common/section-header";
 import { CategoryCard } from "@/components/features/category/category-card";
-import { getCategories, getCategoryBookCounts } from "@/lib/api/catalog";
+import { getCategories } from "@/lib/api/catalog";
 
 export const metadata: Metadata = { title: "Categories" };
 
 export default async function CategoriesPage() {
-  const [categories, counts] = await Promise.all([getCategories(), getCategoryBookCounts()]);
+  const categories = await getCategories();
 
   return (
     <>
@@ -21,7 +21,7 @@ export default async function CategoriesPage() {
             key={category.id}
             category={category}
             index={index}
-            bookCount={counts[category.slug] ?? 0}
+            bookCount={category.bookCount}
           />
         ))}
       </div>
