@@ -14,6 +14,7 @@ const nextConfig: NextConfig = {
         hostname: "**.supabase.co",
       },
     ],
+  },
   // The browser calls the API same-origin through /api/v1, so no CORS setup is needed.
   async rewrites() {
     return [{ source: "/api/v1/:path*", destination: `${API_URL}/:path*` }];
