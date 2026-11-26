@@ -5,6 +5,11 @@ import {
   IsString,
   IsUrl,
   IsUUID,
+  ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
+  IsIn,
+  IsArray,
   Matches,
   Max,
   MaxLength,
@@ -93,6 +98,20 @@ export class SavePublisherDto {
   @Matches(SLUG_RULE, { message: 'slug chỉ gồm chữ thường, số và dấu gạch ngang' })
   @MaxLength(160)
   slug?: string;
+}
+
+export class TaxonomyBulkActionDto {
+  @ApiProperty({ type: [String], minItems: 1, maxItems: 100 })
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100) @ArrayUnique() @IsUUID('all', { each: true })
+  ids: string[];
+
+  // Categories and authors have no active/inactive column in the current schema.
+  @ApiProperty({ enum: ['delete'] }) @IsIn(['delete']) action: 'delete';
+}
+
+export class TaxonomyBulkResultDto {
+  @ApiProperty() succeeded: number;
+  @ApiProperty({ type: [Object] }) failed: { id: string; reason: string }[];
 }
 
 // ---------- Response DTOs ----------

@@ -143,4 +143,13 @@ export class AdminInventoryController {
   movements(@Param('bookId', uuidPipe) bookId: string, @Query() query: PageQueryDto) {
     return this.service.movements(bookId, query);
   }
+
+  @Get(':bookId/adjustments')
+  @bookIdParam()
+  @ApiOperation({ summary: 'Lịch sử điều chỉnh tồn kho (tương thích Admin API Design)' })
+  @ApiPaged(StockMovementRowDto, 'Trang lịch sử điều chỉnh tồn kho')
+  @ApiErrors(E.unauthorized(), E.forbidden(), E.notFound('sách'), E.validation({}))
+  adjustments(@Param('bookId', uuidPipe) bookId: string, @Query() query: PageQueryDto) {
+    return this.service.movements(bookId, query);
+  }
 }

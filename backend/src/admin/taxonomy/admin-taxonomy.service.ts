@@ -102,6 +102,10 @@ export class AdminTaxonomyService {
     await repo.delete(id);
   }
 
+  async bulkDeleteCategories(ids: string[]) {
+    return this.bulkDelete(ids, (id) => this.deleteCategory(id));
+  }
+
   // ---------- authors ----------
 
   async listAuthors(q: TaxonomyQueryDto) {
@@ -175,6 +179,10 @@ export class AdminTaxonomyService {
     )) as [{ n: number }];
     if (n > 0) throw new ConflictException('Tác giả còn sách, không xóa được');
     await repo.delete(id);
+  }
+
+  async bulkDeleteAuthors(ids: string[]) {
+    return this.bulkDelete(ids, (id) => this.deleteAuthor(id));
   }
 
   // ---------- publishers ----------
@@ -269,6 +277,20 @@ export class AdminTaxonomyService {
         kw: `%${escapeLike(q.trim())}%`,
       });
     }
+  }
+
+  private async bulkDelete(ids: string[], remove: (id: string) => Promise<void>) {
+    const failed: { id: string; reason: string }[] = [];
+    let succeeded = 0;
+    for (const id of ids) {
+      try {
+        await remove(id);
+        succeeded += 1;
+      } catch (error) {
+        failed.push({ id, reason: error instanceof Error ? error.message : 'Không thể xóa bản ghi' });
+      }
+    }
+    return { succeeded, failed };
   }
 
   private async checkParent(em: EntityManager, parentId: string | null, selfId?: string) {
