@@ -53,6 +53,7 @@ for each row execute function public.set_updated_at();
 create table contact_messages (
   id uuid primary key default gen_random_uuid(),
   user_id uuid references users(id) on delete set null,
+  access_token_hash text not null unique,
   name varchar(100) not null,
   email citext not null,
   phone varchar(15),
@@ -91,3 +92,10 @@ create table newsletter_subscribers (
 create index idx_newsletter_subscribers_active on newsletter_subscribers(email) where status = 'active';
 create trigger trg_newsletter_subscribers_updated_at before update on newsletter_subscribers
 for each row execute function public.set_updated_at();
+
+-- Giữ cùng chính sách: chặn truy cập trực tiếp qua Supabase anon key.
+alter table blog_posts enable row level security;
+alter table saved_articles enable row level security;
+alter table static_pages enable row level security;
+alter table contact_messages enable row level security;
+alter table newsletter_subscribers enable row level security;

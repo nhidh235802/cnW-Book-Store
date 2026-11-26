@@ -494,11 +494,12 @@ Ghi qua `record_payment_webhook_event(gateway_transaction_id, transfer_ref, amou
 |---|---|---|
 | id | uuid | PK |
 | user_id | uuid | FK users, nullable để hỗ trợ Guest |
+| access_token_hash | text | NN, UQ; hash token Guest nhận để xem phản hồi; token gốc không lưu |
 | name, email | varchar(100), citext | NN |
 | phone | varchar(15) | Tùy chọn |
 | subject, message | varchar(200), text | NN |
 | status | contact_message_status | NN, mặc định `new` |
-| admin_reply | text | Nội dung trả lời, nullable |
+| admin_reply | text | Nội dung trả lời, nullable; chỉ hiển thị trong hệ thống |
 | replied_by, replied_at | uuid, timestamptz | Admin và thời điểm phản hồi; cùng null hoặc cùng có giá trị với `admin_reply` |
 
 **newsletter_subscribers** (đăng ký và hủy đăng ký không cần email xác nhận)

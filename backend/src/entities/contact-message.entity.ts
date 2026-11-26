@@ -21,6 +21,14 @@ export class ContactMessage {
   @Column({ name: 'user_id', type: 'uuid', nullable: true })
   userId: string | null;
 
+  @Column({
+    name: 'access_token_hash',
+    type: 'text',
+    unique: true,
+    select: false,
+  })
+  accessTokenHash: string;
+
   @ManyToOne(() => User, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'user_id' })
   user: Relation<User> | null;
@@ -40,7 +48,12 @@ export class ContactMessage {
   @Column({ type: 'text' })
   message: string;
 
-  @Column({ type: 'enum', enum: ContactMessageStatus, enumName: 'contact_message_status', default: ContactMessageStatus.New })
+  @Column({
+    type: 'enum',
+    enum: ContactMessageStatus,
+    enumName: 'contact_message_status',
+    default: ContactMessageStatus.New,
+  })
   status: ContactMessageStatus;
 
   @Column({ name: 'admin_reply', type: 'text', nullable: true })

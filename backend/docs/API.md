@@ -2,6 +2,8 @@
 
 **09/11/2026 - Xong Catalog cho khách và người dùng đăng nhập**
 
+**26/11/2026 - Thêm 29 endpoint Blog, trang tĩnh, liên hệ, newsletter, quản lý nội dung Admin và gửi review thành viên.** Chi tiết tại mục 5.6 và 5.18.
+
 Session này bổ sung 16 endpoint `GET` dưới `/api/v1`. [Mục 5.6](#56-catalog--khách--user) mô tả query và response cho từng route.
 
 | Nhóm | Route đã thêm |
@@ -166,7 +168,7 @@ Module sau: webhook SePay, worker hủy đơn quá hạn, cập nhật hồ sơ 
 
 Catalog hỗ trợ đăng nhập tùy chọn: không gửi Authorization thì là guest; nếu gửi phải là Bearer token hợp lệ, nếu sai/hết hạn/thu hồi trả `401 UNAUTHORIZED`. Khi nhận diện user, mọi `BookCard` có thêm `isFavorited`; guest không có field này. Swagger khai báo cả lựa chọn anonymous và Bearer.
 
-Mọi endpoint dưới đây là GET, không nhận body. Response thành công HTTP 200; lỗi chung 422 `VALIDATION_ERROR`, 401 (token sai), 429 và 500. Endpoint có path trả thêm 404 `NOT_FOUND` nếu đối tượng không tồn tại hoặc sách không công khai. Shape chi tiết xem Swagger và `FE_BE_CONTRACT.md`.
+Các endpoint đọc Catalog bên dưới là GET, không nhận body. Thành viên gửi cảm nhận bằng POST `/books/{slug}/reviews` (body được ghi rõ trong bảng). Response theo envelope chung; endpoint có path trả thêm 404 `NOT_FOUND` nếu đối tượng không tồn tại hoặc sách không công khai. Shape chi tiết xem Swagger và `FE_BE_CONTRACT.md`.
 
 | Endpoint | Query | Response trong `data` |
 |---|---|---|
@@ -177,7 +179,8 @@ Mọi endpoint dưới đây là GET, không nhận body. Response thành công 
 | `/books/new-arrivals` | Bộ lọc sách; ghi đè sort = `created_desc` | `BookCard[]` + `meta` |
 | `/books/{slug}` | — | `BookDetail`, gồm tối đa 5 sách liên quan; tăng `viewCount` nguyên tử |
 | `/books/{slug}/related` | `limit` mặc định 5, từ 1–20 | `BookCard[]` |
-| `/books/{slug}/reviews` | `rating` 1–5, `hasImage`, `verifiedOnly`, `sort=created_desc\|created_asc`, `page`, `limit` | `ReviewView[]` + `meta`, chỉ `approved` |
+| GET `/books/{slug}/reviews` | `rating` 1–5, `hasImage`, `verifiedOnly`, `sort=created_desc\|created_asc`, `page`, `limit` | `ReviewView[]` + `meta`, chỉ `approved` |
+| POST `/books/{slug}/reviews` (User) | Body: `rating` (1–5), `title?`, `content?`, `imageUrls?` (≤ 5) | Tạo review `pending`; mỗi thành viên một review/sách; không cần đã mua; không có API sửa/xóa |
 | `/categories` | — | `CategoryNode[]`, cây danh mục |
 | `/categories/{slug}` | — | `CategoryNode` và con trực tiếp |
 | `/categories/{slug}/books` | Bộ lọc sách; categoryId lấy từ path | `BookCard[]` + `meta`, gồm sách ở danh mục con |
@@ -195,7 +198,7 @@ Mọi endpoint dưới đây là GET, không nhận body. Response thành công 
 - Related: ưu tiên cùng danh mục, tiếp theo cùng tác giả; sau đó bán chạy và ID. Loại chính sách đang xem; không có ứng viên trả `[]`.
 - `verifiedOnly=true` chỉ review đã mua; `false` chỉ review chưa mua; bỏ query để lấy cả hai. `hasImage` có cách dùng tương tự. Không hỗ trợ sort helpful.
 - `/home` chưa có hero/banner. Bán chạy theo `soldCount` toàn thời gian, không phải xu hướng 30 ngày. Mới về dựa trên `createdAt`, không phải năm xuất bản.
-- Catalog chưa triển khai CRUD admin, quản lý kho, đọc thử, `/search` tổng hợp, book requests, ghi/duyệt review. Không thay đổi schema.
+- Catalog chưa triển khai CRUD admin, quản lý kho, đọc thử, `/search` tổng hợp và book requests. Gửi review thành viên dùng `POST /books/{slug}/reviews`; admin duyệt tại mục 5.12.
 
 ### 5.7 Cart — 7 API (10/11/2026)
 
@@ -373,6 +376,43 @@ Khác draft_admin: không làm report tồn kho riêng (đã có `/admin/invento
 | Admin / Settings | PUT | `/admin/settings/store` | 5 field tùy chọn (camelCase) | Gửi field nào cập nhật field đó; audit `settings.update` |
 
 Không làm `/admin/settings/account` (draft #65–67): hồ sơ admin dùng `GET /admin/auth/me` + `POST /auth/change-password` sẵn có.
+
+### 5.18 Blog, trang tĩnh, liên hệ & newsletter
+
+Tất cả endpoint dùng base `/api/v1`; response theo envelope chung ở mục 1. Bài blog biên tập do Admin quản lý, còn cảm nhận/đánh giá khách hàng về sách dùng `reviews` (mục 5.6 và 5.12). `topic` và `tags` của blog độc lập với thể loại sách. Bài popular xếp theo lượt xem tích lũy; lượt xem tăng khi gọi chi tiết.
+
+| Role | Method | Endpoint | Request / query | Ghi chú |
+|---|---|---|---|---|
+| Public | GET | `/blog/posts` | `page`, `limit`, `topic`, `tag` | Danh sách published mới nhất |
+| Public | GET | `/blog/posts/featured` | `page`, `limit`, `topic`, `tag` | Chỉ bài `isFeatured=true` |
+| Public | GET | `/blog/posts/popular` | `page`, `limit`, `topic`, `tag` | `viewCount` giảm dần |
+| Public | GET | `/blog/posts/{slug}` | — | Chi tiết published; tăng view count |
+| Public | GET | `/pages/{slug}` | — | About, FAQ, chính sách và trang tĩnh |
+| Public / User | POST | `/contact` | `{name,email,phone?,subject,message}` | User tùy chọn; Guest nhận `{id,accessToken}` để tra cứu, Member xem trong tài khoản; không gửi email |
+| Public | POST | `/contact/messages/track` | `{id,accessToken}` | Guest xem trạng thái và phản hồi; token không đặt trong URL |
+| Public | POST | `/newsletter/subscribe` | `{email}` | Không gửi email xác nhận; trả `unsubscribeToken`, đăng ký lại kích hoạt lại cùng email và cấp token mới |
+| Public | POST | `/newsletter/unsubscribe` | `{token}` | Hủy idempotent; DB chỉ lưu hash token |
+| User | GET | `/me/saved-articles` | `page`, `limit` | Danh sách bài blog đã lưu |
+| User | POST | `/me/saved-articles/{postId}` | — | Lưu bài published; gọi lặp không tạo bản ghi trùng |
+| User | DELETE | `/me/saved-articles/{postId}` | — | Bỏ lưu |
+| User | GET | `/me/contact-messages` | `page`, `limit` | Tin liên hệ và phản hồi của chính Member |
+| User | GET | `/me/contact-messages/{id}` | — | Chỉ xem liên hệ thuộc tài khoản mình |
+| Admin | GET | `/admin/blog/posts` | `page`, `limit`, `status`, `topic`, `tag`, `q` | Danh sách quản trị |
+| Admin | POST | `/admin/blog/posts` | `title,slug,content`; tùy chọn `excerpt,coverImageUrl,topic,tags,status,isFeatured` | Tạo bài; publish lần đầu tự ghi `publishedAt` |
+| Admin | GET | `/admin/blog/posts/{id}` | — | Chi tiết cả draft/archived |
+| Admin | PATCH | `/admin/blog/posts/{id}` | Các field cần cập nhật | Cập nhật nội dung/trạng thái |
+| Admin | DELETE | `/admin/blog/posts/{id}` | — | Xóa bài và các bản ghi saved liên quan |
+| Admin | GET | `/admin/pages` | `page`, `limit` | Danh sách trang tĩnh |
+| Admin | POST | `/admin/pages` | `{slug,title,content}` | Tạo trang |
+| Admin | GET | `/admin/pages/{id}` | — | Chi tiết trang |
+| Admin | PATCH | `/admin/pages/{id}` | Các field cần cập nhật | Cập nhật About/FAQ/chính sách |
+| Admin | DELETE | `/admin/pages/{id}` | — | Xóa trang |
+| Admin | GET | `/admin/contact-messages` | `page`, `limit`, `status`, `q` | Danh sách lọc được |
+| Admin | GET | `/admin/contact-messages/{id}` | — | Chi tiết tin liên hệ |
+| Admin | PATCH | `/admin/contact-messages/{id}/status` | `{status:'new'\|'in_progress'\|'replied'\|'closed'}` | Cập nhật trạng thái |
+| Admin | POST | `/admin/contact-messages/{id}/reply` | `{reply}` | Lưu phản hồi cho người gửi xem trong hệ thống; không gửi email |
+
+Lỗi chuẩn: `401` token sai/thiếu hoặc token tra cứu không hợp lệ; `403` sai vai trò; `404` không tìm thấy bản ghi; `409 CONFLICT` slug trùng; `422 VALIDATION_ERROR` sai input/UUID; `429` giới hạn request. Các thao tác quản trị ghi `audit_logs`.
 
 ### Email mới thêm cho các luồng trên
 
