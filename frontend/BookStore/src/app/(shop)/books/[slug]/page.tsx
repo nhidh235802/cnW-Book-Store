@@ -33,7 +33,7 @@ export default async function BookDetailPage({ params }: PageProps<"/books/[slug
   const [category, related, reviews] = await Promise.all([
     getCategoryBySlug(book.categorySlug),
     getRelatedBooks(book),
-    getReviewsByBook(book.id),
+    getReviewsByBook(book.slug),
   ]);
 
   const details = [
@@ -64,7 +64,12 @@ export default async function BookDetailPage({ params }: PageProps<"/books/[slug
 
         <div className="grid gap-12 md:grid-cols-[minmax(0,420px)_1fr]">
           <div className="flex items-center justify-center bg-[#f1ede4] px-[18%] py-[12%]">
-            <BookCover title={book.title} authorName={book.authorName} cover={book.cover} />
+            <BookCover
+              title={book.title}
+              authorName={book.authorName}
+              cover={book.cover}
+              image={book.coverImage}
+            />
           </div>
 
           <div>

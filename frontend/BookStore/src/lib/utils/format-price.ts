@@ -1,6 +1,6 @@
-const formatter = new Intl.NumberFormat("en-US", {
+const formatter = new Intl.NumberFormat("vi-VN", {
   style: "currency",
-  currency: "USD",
+  currency: "VND",
 });
 
 export function formatPrice(value: number): string {

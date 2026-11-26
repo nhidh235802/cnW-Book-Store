@@ -57,7 +57,7 @@ export interface Book {
   stock: number;
   cover: CoverStyle;
   /** Cover photograph; falls back to the typographic `cover` when absent. */
-  coverImage?: StaticImageData;
+  coverImage?: StaticImageData | string;
 }
 
 export interface Review {

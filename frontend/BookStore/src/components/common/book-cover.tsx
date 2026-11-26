@@ -7,7 +7,7 @@ interface BookCoverProps {
   authorName: string;
   cover: CoverStyle;
   /** Cover photograph; when present it replaces the typographic cover. */
-  image?: StaticImageData;
+  image?: StaticImageData | string;
   /** Layout hint for next/image when a photograph is shown. */
   sizes?: string;
   className?: string;
