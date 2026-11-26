@@ -12,6 +12,10 @@ export class UsersService {
     return this.repo.findOne({ where: { id } });
   }
 
+  save(user: User) {
+    return this.repo.save(user);
+  }
+
   findByEmail(email: string) {
     return this.repo.findOne({ where: { email } });
   }

@@ -9,6 +9,7 @@ import {
   Put,
   Query,
   Req,
+  HttpCode,
 } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
@@ -25,6 +26,8 @@ import {
   SaveAuthorDto,
   SaveCategoryDto,
   SavePublisherDto,
+  TaxonomyBulkActionDto,
+  TaxonomyBulkResultDto,
   TaxonomyQueryDto,
 } from './admin-taxonomy.dto';
 import { AdminTaxonomyService } from './admin-taxonomy.service';
@@ -140,6 +143,19 @@ export class AdminCategoriesController {
     });
     return { message: 'Đã xóa danh mục' };
   }
+
+  @Post('bulk-action')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Xóa hàng loạt danh mục', description: 'Danh mục còn sách hoặc danh mục con được trả về trong failed.' })
+  @ApiData(TaxonomyBulkResultDto, { description: 'Kết quả từng danh mục' })
+  @ApiErrors(E.unauthorized(), E.forbidden(), E.validation({}))
+  async bulkAction(@CurrentUser() admin: AuthUser, @Body() dto: TaxonomyBulkActionDto, @Req() req: Request) {
+    const result = await this.service.bulkDeleteCategories(dto.ids);
+    for (const id of dto.ids.filter((item) => !result.failed.some((f) => f.id === item))) {
+      await this.audit.log({ adminId: admin.id, action: 'category.bulk_delete', entityType: 'category', entityId: id, req });
+    }
+    return result;
+  }
 }
 
 /** A01 — quản lý tác giả. */
@@ -240,6 +256,19 @@ export class AdminAuthorsController {
       req,
     });
     return { message: 'Đã xóa tác giả' };
+  }
+
+  @Post('bulk-action')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Xóa hàng loạt tác giả', description: 'Tác giả còn sách được trả về trong failed.' })
+  @ApiData(TaxonomyBulkResultDto, { description: 'Kết quả từng tác giả' })
+  @ApiErrors(E.unauthorized(), E.forbidden(), E.validation({}))
+  async bulkAction(@CurrentUser() admin: AuthUser, @Body() dto: TaxonomyBulkActionDto, @Req() req: Request) {
+    const result = await this.service.bulkDeleteAuthors(dto.ids);
+    for (const id of dto.ids.filter((item) => !result.failed.some((f) => f.id === item))) {
+      await this.audit.log({ adminId: admin.id, action: 'author.bulk_delete', entityType: 'author', entityId: id, req });
+    }
+    return result;
   }
 }
 

@@ -1,0 +1,270 @@
+{
+  "genres": {
+    "Childrens": "Sách thiếu nhi",
+    "Fiction": "Tiểu thuyết",
+    "Memoir": "Hồi ký & Tự truyện",
+    "Mystery": "Trinh thám & Bí ẩn",
+    "Nonfiction": "Phi hư cấu & Kỹ năng",
+    "Romance": "Lãng mạn",
+    "SciFi/Fantasy": "Khoa học viễn tưởng & Kỳ ảo",
+    "Young Adult": "Văn học tuổi mới lớn"
+  },
+  "countries": {
+    "Norway": "Na Uy",
+    "New Zealand": "New Zealand",
+    "United Kingdom": "Vương quốc Anh",
+    "UK": "Vương quốc Anh",
+    "United States": "Hoa Kỳ",
+    "USA": "Hoa Kỳ",
+    "Brazil": "Brazil",
+    "Germany": "Đức",
+    "Hong Kong": "Hồng Kông",
+    "Canada": "Canada",
+    "South Africa": "Nam Phi",
+    "China": "Trung Quốc",
+    "Netherlands": "Hà Lan",
+    "Singapore": "Singapore"
+  },
+  "formats": {
+    "Hardcover": "Bìa cứng",
+    "Trade paperback": "Bìa mềm (Khổ lớn)",
+    "Mass market paperback": "Bìa mềm (Phổ thông)",
+    "Paperback": "Bìa mềm",
+    "Graphic": "Truyện tranh / Graphic Novel",
+    "Board book": "Sách bìa cứng thiếu nhi"
+  },
+  "books": {
+    "BB194": {
+      "title": "Những Chàng Trai Ballinby",
+      "description": "Chuyện gì? Thảm họa. Ở đâu? Giữa muôn vì sao. Khi nào? Ngay lúc này. Ai? Nhóm Ballinby Boys. Bằng cách nào? Hãy lật từng trang sách để tự mình khám phá hành trình đầy kịch tính ngoài vũ trụ."
+    },
+    "NC652": {
+      "title": "Chuyện Bếp Núc & Nụ Bạch Hoa",
+      "description": "Khi vợ bắt tay vào viết cuốn sách dạy nấu ăn để đời, nhà phê bình ẩm thực Stackhouse từng nghĩ thử thách lớn nhất chỉ là giữ vòng eo. Ông không ngờ giữa hương cỏ xạ hương, nước sốt roux và tiếng dao thớt, cuộc hôn nhân của họ lại bị thử thách đến tận cùng — rồi được tôi luyện và gắn kết hơn bao giờ hết, đi kèm những công thức ẩm thực đặc sắc."
+    },
+    "AD222": {
+      "title": "Alanna Giải Cứu Ngày Mới",
+      "description": "Alanna chưa từng nghĩ ngày thứ Ba này sẽ khác gì so với mọi ngày thứ Ba trước đó. Cô bé đã lầm. Liệu Alanna có vượt qua được hàng loạt rắc rối bất ngờ để bước sang ngày thứ Tư?"
+    },
+    "PA169": {
+      "title": "Con Hẻm Post",
+      "description": "Một tiểu thuyết hấp dẫn xoay quanh những mảnh đời giao nhau tại con hẻm nhỏ mang tên Post Alley, nơi mọi bí mật tưởng chừng bị lãng quên đều có ngày hé lộ."
+    },
+    "TC188": {
+      "title": "Ngôi Nhà Tranh Thatchwork",
+      "description": "Ẩn mình nơi vùng quê yên bình, ngôi nhà tranh Thatchwork lưu giữ những ký ức qua nhiều thế hệ và câu chuyện cảm động về tình thân, sự tha thứ và khởi đầu mới."
+    },
+    "ZT703": {
+      "title": "Số Không Trên Mười Hai",
+      "description": "Một vụ án hóc búa với những manh mối tưởng như rời rạc, cuốn người đọc vào cuộc rượt đuổi nghẹt thở giữa thật và giả để tìm ra chân tướng đằng sau con số bí ẩn."
+    },
+    "PP866": {
+      "title": "Portmeirion (Tập 2 - Biên Niên Sử Mallemaroking)",
+      "description": "Không ai lường trước được biến cố. Không ai có thể thoát khỏi hệ lụy của nó. Và không ai hình dung nổi điều gì sẽ ập đến tiếp theo trong phần hai đầy choáng ngợp của bộ sử thi Mallemaroking."
+    },
+    "RR774": {
+      "title": "Rystwyth (Tập 3 - Biên Niên Sử Mallemaroking)",
+      "description": "Phần thứ ba hào hùng, bi tráng và vượt ngoài mọi tưởng tượng khép lại bộ sử thi kỳ ảo Mallemaroking."
+    },
+    "TM925": {
+      "title": "Bản Trường Ca Mallemaroking (Tập 1)",
+      "description": "Một thiên anh hùng ca đồ sộ sánh ngang Trò Chơi Vương Quyền và Chúa Tể Những Chiếc Nhẫn. The Mallemaroking là thế giới kỳ ảo không thể định nghĩa bằng lời, mà chỉ có thể tự mình trải nghiệm."
+    },
+    "CH391": {
+      "title": "Mình Có Thể Thật Lòng Không?",
+      "description": "Câu chuyện chân thành dành cho tuổi mới lớn về tình bạn, những lần vấp ngã và sự dũng cảm khi dám nói ra sự thật với chính mình và những người xung quanh."
+    },
+    "NL209": {
+      "title": "Không Còn Sấm Sét",
+      "description": "Tác phẩm graphic novel đầu tay đầy táo bạo của Charles Fenimore. Trong câu chuyện kết hợp giữa nét vẽ ấn tượng và văn phong sắc sảo, cỗ máy thuần hóa sét của Uchon lại mang đến hiểm họa mới cho thị trấn Delanro đang bị cháy rừng đe dọa đúng đêm giông bão lớn nhất nhiều thập kỷ."
+    },
+    "NR695": {
+      "title": "Số 9803 Đường North Millworks (Thanh Tra Ryeslton #1)",
+      "description": "Tập mở đầu loạt truyện trinh thám Thanh tra Ryeslton. Một địa chỉ tưởng chừng bình lặng lại trở thành tâm điểm của vụ án đầy uẩn khúc khiến vị thanh tra dày dạn kinh nghiệm phải đối mặt với thử thách lớn nhất sự nghiệp."
+    },
+    "TH296": {
+      "title": "Vụ Trộm Tại Bảo Tàng Đường Sắt Winchcombe (Thanh Tra Ryeslton #2)",
+      "description": "Trở lại trong tập hai, Thanh tra Ryeslton phải giải mã vụ trộm táo tợn ngay tại Bảo tàng Đường sắt Winchcombe, nơi từng chi tiết nhỏ đều ẩn chứa động cơ bất ngờ."
+    },
+    "MM424": {
+      "title": "(Bất) Tử",
+      "description": "Bạn có muốn sống mãi mãi không? Điều đó chẳng phải còn tùy thuộc vào cuộc sống bạn sẽ có — và người bạn sẽ đồng hành cùng suốt quãng đời ấy sao?"
+    },
+    "TP887": {
+      "title": "Cuộc Đời Và Thời Đại Của Một Kẻ Vô Danh Tiểu Tốt",
+      "description": "Một tiểu thuyết đồ sộ, sâu sắc và châm biếm tinh tế về những khoảnh khắc tưởng chừng nhỏ bé nhưng lại định hình nên cả một đời người bình dị."
+    },
+    "LS176": {
+      "title": "Đất, Nước, Bầu Trời Và Không Gian",
+      "description": "Cuốn sách phi hư cấu giàu tri thức đưa người đọc khám phá mối liên hệ kỳ diệu giữa tự nhiên, địa lý và vị trí của con người trong vũ trụ rộng lớn."
+    },
+    "AY135": {
+      "title": "Và Tôi Đã Nói Đồng Ý",
+      "description": "Một thiên tiểu thuyết giàu cảm xúc về những lựa chọn bước ngoặt trong cuộc đời và cái giá của một lời chấp thuận làm thay đổi tất cả."
+    },
+    "IA439": {
+      "title": "Dấu Hỏi Cảm Thán Cho Mọi Nhà",
+      "description": "Tác phẩm văn học đương đại hài hước nhưng sâu lắng, khắc họa những tình huống trớ trêu trong giao tiếp và cuộc sống thường nhật."
+    },
+    "KA663": {
+      "title": "Đại Lộ Kalakalal",
+      "description": "Những câu chuyện đan xen dọc theo đại lộ Kalakalal nhộn nhịp, nơi mỗi góc phố đều cất giữ một mảnh ghép ký ức và khát vọng đổi đời."
+    },
+    "BF889": {
+      "title": "Ốc Sên Chuối Và Chiếc Ly Đầy Một Nửa",
+      "description": "Tập 1 bộ sách tranh thiếu nhi Ốc Sên Chuối. Với góc nhìn lạc quan và những hình ảnh ngộ nghĩnh, chú Ốc Sên Chuối giúp các bé học cách nhìn cuộc sống tích cực mỗi ngày."
+    },
+    "NB483": {
+      "title": "Không Phải Nhiều Chuyện Đâu, Nhưng... (Bộ Ba Meddler #2)",
+      "description": "Phần tiếp theo đầy duyên dáng, hài hước và giải trí của bộ ba tiểu thuyết Meddler, xoay quanh những rắc rối tình cảm và tình bạn dở khóc dở cười."
+    },
+    "TI225": {
+      "title": "Chuyện Là Thế Này (Bộ Ba Meddler #1)",
+      "description": "Cuốn sách mở đầu bộ ba Meddler: nhẹ nhàng, lôi cuốn và đầy tiếng cười — lựa chọn hoàn hảo cho những buổi chiều thư giãn."
+    },
+    "CP573": {
+      "title": "Về Lời Tiên Tri Đáng Ngại",
+      "description": "Vốn ghét cay ghét đắng những lời tiên tri, Lydan lại bất đắc dĩ trở thành người canh giữ Hầm Tiên Tri của Yu'ul. Khi lời sấm truyền chỉ định một người giống hệt cô sẽ cứu lấy vùng đất này, Lydan buộc phải tự hỏi: giải cứu một thế giới thực sự có ý nghĩa gì, nhất là khi cái giá phải trả quá đỗi đáng ngại?"
+    },
+    "BC244": {
+      "title": "Ốc Sên Chuối Và Chú Bò Đi Lạc",
+      "description": "Tập 2 bộ sách thiếu nhi Ốc Sên Chuối. Liệu Ốc Sên Chuối có kịp tìm thấy chú bò đi lạc của bác nông dân Fern trước khi trời tối?"
+    },
+    "BF374": {
+      "title": "Ốc Sên Chuối Và Những Người Bạn",
+      "description": "Tập 4 bộ sách thiếu nhi Ốc Sên Chuối với những bài học ấm áp về tình bạn, sự sẻ chia và tinh thần giúp đỡ lẫn nhau."
+    },
+    "CC830": {
+      "title": "Cimornul",
+      "description": "Tác phẩm khoa học viễn tưởng - kỳ ảo xuất sắc từng giành giải National Book Award, mở ra một thế giới mới đầy bí ẩn và chiều sâu triết lý."
+    },
+    "QQ737": {
+      "title": "Bản Chất Và Kỳ Dị",
+      "description": "Tiểu thuyết đầu tay đầy ấn tượng của Jill Hergesheimer dành cho độc giả trẻ, khám phá ranh giới mong manh giữa sự khác biệt và bản sắc cá nhân."
+    },
+    "TH556": {
+      "title": "Cái Kết Bất Ngờ Của Ông Hidhoo",
+      "description": "Ông Hidhoo, với nụ cười hiền hậu và sự im lặng thường trực, luôn dễ dàng bị người đời lướt qua. Cho đến ngày ông được phát hiện đã qua đời — và mọi bí mật bắt đầu trỗi dậy."
+    },
+    "SS693": {
+      "title": "Nói Ngắn Gọn, Đúng Trọng Tâm!",
+      "description": "Những người nói dài dòng chỉ lãng phí thời gian của chính mình và người nghe. Khi bạn có điều cần truyền đạt, hãy đi thẳng vào vấn đề — cẩm nang giao tiếp súc tích và hiệu quả."
+    },
+    "TH143": {
+      "title": "Ngôi Nhà Voi",
+      "description": "Cuốn sách phi hư cấu hấp dẫn khám phá lịch sử, văn hóa và những câu chuyện ít biết đằng sau các công trình kiến trúc và bảo tồn mang tính biểu tượng."
+    },
+    "AM124": {
+      "title": "Kẻ Tệ Bạc Với Thói Quen Quái Vật",
+      "description": "Một cuốn graphic novel châm biếm sắc bén và hài hước về đời sống hôn nhân và những thói hư tật xấu thường ngày — được ví von còn hiệu quả hơn cả nhiều năm tư vấn tâm lý."
+    },
+    "TT359": {
+      "title": "Rẽ Trái Cho Đến Khi Tới Nơi (Bộ Ba Aspall #1)",
+      "description": "Tập mở đầu bộ ba The Aspall Trilogy, kể về hành trình tìm kiếm phương hướng và ý nghĩa cuộc sống qua những ngã rẽ bất ngờ."
+    },
+    "DR914": {
+      "title": "Bụi Trên Vành Đai",
+      "description": "Cuộc phiêu lưu khoa học viễn tưởng gai góc nơi vùng biên viễn của thiên hà, nơi con người phải đấu tranh để sinh tồn giữa bão bụi và âm mưu quyền lực."
+    },
+    "TC401": {
+      "title": "Những Câu Chuyện Về Chiếc La Bàn",
+      "description": "Tuyển tập những hành trình kỳ ảo xoay quanh chiếc la bàn cổ dẫn lối đến các vùng đất chưa từng xuất hiện trên bất kỳ tấm bản đồ nào."
+    },
+    "BS284": {
+      "title": "Ánh Bạc Đánh Bóng (Esme's Ladies #7)",
+      "description": "Tập 7 trong loạt tiểu thuyết lãng mạn nổi tiếng Esme's Ladies, tiếp tục những câu chuyện tình yêu ngọt ngào, sâu sắc và đầy rung động."
+    },
+    "DY800": {
+      "title": "Cậu Nghe Gì Chưa? (Bộ Ba Meddler #3)",
+      "description": "Tập kết bộ ba Meddler: nhẹ nhàng, vui tươi và lôi cuốn — cuốn sách hoàn hảo để mang theo trong những kỳ nghỉ."
+    },
+    "LB510": {
+      "title": "Ren Và Rượu Brandy (Esme's Ladies #5)",
+      "description": "Tập 5 trong loạt truyện Esme's Ladies, mang đến bầu không khí cổ điển quyến rũ cùng những rung cảm tình yêu tinh tế."
+    },
+    "MW621": {
+      "title": "Dòng Nước Đục (Esme's Ladies #2)",
+      "description": "Tập 2 trong loạt truyện Esme's Ladies, nơi những hiểu lầm và định kiến dần được hóa giải bởi tình yêu chân thành."
+    },
+    "SE355": {
+      "title": "Thánh Nữ Esme (Esme's Ladies #6)",
+      "description": "Tập 6 loạt truyện Esme's Ladies, tác phẩm xuất sắc từng đoạt giải RITA Award cho tiểu thuyết lãng mạn hay nhất."
+    },
+    "TO369": {
+      "title": "Hương Cam Ngọt Ngào (Esme's Ladies #4)",
+      "description": "Tập 4 loạt truyện Esme's Ladies, gợi lên hương vị dịu ngọt của ký ức và những cơ hội thứ hai trong tình yêu."
+    },
+    "TS869": {
+      "title": "Khúc Hát Phù Thủy Biển (Esme's Ladies #1)",
+      "description": "Tập mở đầu loạt tiểu thuyết lãng mạn ăn khách Esme's Ladies, cuốn hút độc giả từ những trang đầu tiên bằng giọng văn mượt mà và giàu cảm xúc."
+    },
+    "WG715": {
+      "title": "Người Đi Đâu, Ta Theo Đấy (Esme's Ladies #3)",
+      "description": "Tập 3 loạt truyện Esme's Ladies về sự gắn bó, lòng thủy chung và sức mạnh của tình yêu vượt qua khoảng cách."
+    },
+    "SS361": {
+      "title": "Vài Quả Trứng Hay Gì Đó?",
+      "description": "Một tiểu thuyết ngắn gọn, duyên dáng và đầy bất ngờ về những cuộc gặp gỡ tình cờ làm thay đổi một ngày bình thường."
+    },
+    "HS107": {
+      "title": "Hashtag #QuokkaSelfie",
+      "description": "Tác phẩm đoạt giải Pulitzer đi sâu vào hiện tượng mạng xã hội #QuokkaSelfie trên đảo Rottnest: từ cơn sốt du lịch sinh thái với loài thú túi \"hạnh phúc nhất hành tinh\" đến mặt trái của sự chú ý thái quá từ con người và nỗ lực bảo tồn thiên nhiên đầy hy vọng."
+    },
+    "IG460": {
+      "title": "Không Bao Giờ Chỉ Là Một Ly",
+      "description": "Tiểu thuyết tâm lý dành cho tuổi mới lớn khai thác những áp lực đồng trang lứa, ranh giới của thói quen và hành trình trưởng thành."
+    },
+    "BR858": {
+      "title": "Ốc Sên Chuối Và Tảng Đá Phủ Rêu",
+      "description": "Tập 3 bộ sách thiếu nhi Ốc Sên Chuối: Hãy cùng ra ngoài vui chơi vào một ngày mưa nhé! Thời tiết xấu chẳng thể nào ngăn bước Ốc Sên Chuối!"
+    },
+    "HP265": {
+      "title": "Bộ Đồ Ngủ Màu Hoa Hướng Dương",
+      "description": "Tác phẩm đoạt huy chương Newbery. Wilberforce thấy thật lạ lẫm khi phải đi ngủ trên chiếc giường mới, trong ngôi nhà mới ở thị trấn mới. Nhưng khi bà ngoại mang đến bộ đồ ngủ màu tím hoa hướng dương, cậu bé phát hiện ra giờ đi ngủ có thể trở nên diệu kỳ biết bao."
+    },
+    "IC739": {
+      "title": "Những Lời Thú Nhận Bất Tiện: Hồi Ký",
+      "description": "Hồi ký đoạt giải Pulitzer tràn ngập chất hài hước sắc sảo. Lớn lên trong gia đình có cha là nhà vật lý và mẹ là nhà dịch tễ học lập dị, Lowry kể lại hành trình tự tìm kiếm sự \"bình thường\" của chính mình bằng góc nhìn tỉnh táo và dí dỏm."
+    },
+    "WK456": {
+      "title": "Bạn Tưởng Mình Đang Đùa Với Ai?",
+      "description": "Được chẩn đoán mắc ung thư giai đoạn cuối ở tuổi 38, Antrim nhìn lại cuộc đời mình bằng sự điềm tĩnh, hài hước và trí tuệ sâu sắc, nhắc nhở chúng ta rằng ngay cả trên chặng đường ngắn ngủi, hành trình sống mới là điều đáng trân trọng nhất."
+    },
+    "NP937": {
+      "title": "Bưởi Hồng Tự Nhiên",
+      "description": "Cuốn sách phi hư cấu thú vị về lối sống tự nhiên, dinh dưỡng và những câu chuyện văn hóa xoay quanh ẩm thực hiện đại."
+    },
+    "WO506": {
+      "title": "Chúng Tôi Là Chị Em Và Khá Quý Nhau",
+      "description": "Tác phẩm hồi ký đoạt giải Pulitzer: \"Chỉ có chị em gái mới hiểu ranh giới mong manh giữa một cái siết cổ và một cái ôm.\" Một cuốn sách ấm áp, chân thật và đầy ắp kỷ niệm gia đình."
+    },
+    "DE571": {
+      "title": "Đừng Kìm Nén Cái Tôi",
+      "description": "Góc nhìn mới mẻ về bản lĩnh cá nhân, sự tự tin lành mạnh và cách khẳng định giá trị bản thân trong công việc lẫn cuộc sống."
+    },
+    "ST303": {
+      "title": "Sự Thật Mềm Dẻo",
+      "description": "Tiểu thuyết khoa học viễn tưởng đặt ra câu hỏi gai góc về ký ức nhân tạo, thông tin bị thao túng và bản chất của sự thật."
+    },
+    "ST862": {
+      "title": "Cô Ấy Cũng Chênh Chao",
+      "description": "Câu chuyện kỳ ảo đầy lôi cuốn về những bước chân loạng choạng nhưng kiên cường của nhân vật chính giữa một thế giới đang đổi thay."
+    },
+    "TA182": {
+      "title": "Tia Lửa Và Tro Tàn",
+      "description": "Tác phẩm tuổi mới lớn đoạt giải National Book Award, khắc họa sức mạnh của hy vọng và sự hồi sinh từ những đổ vỡ."
+    },
+    "TT773": {
+      "title": "Bí Ẩn Triscanipt",
+      "description": "Một bản thảo cổ thất lạc, một mật mã chưa có lời giải và cuộc phiêu lưu kỳ ảo đưa người đọc qua nhiều vùng đất huyền bí."
+    },
+    "AK974": {
+      "title": "Cuộc Phiêu Lưu Của Kaya",
+      "description": "Theo chân cô gái trẻ Kaya trên hành trình khám phá thế giới rộng lớn, kết bạn và vượt qua những thử thách đầu đời."
+    },
+    "DG384": {
+      "title": "Vùng Xám Sâu Thẳm",
+      "description": "Tựa sách được mong chờ nhất trong năm sắp tới — hứa hẹn mang đến một câu chuyện văn học đầy chiều sâu và ám ảnh."
+    }
+  }
+}
