@@ -163,7 +163,7 @@ Database chặn mọi bước chuyển sai thứ tự bằng trigger `trg_orders
 
 ## 4. Thiết kế CSDL (PostgreSQL / Supabase)
 
-29 bảng, chia 5 nhóm: người dùng; danh mục sách và kho; giỏ hàng và đơn hàng; nội dung và khiếu nại; hệ thống.
+34 bảng, chia 5 nhóm: người dùng; danh mục sách và kho; giỏ hàng và đơn hàng; nội dung và liên hệ; hệ thống.
 
 ### 4.1 Quy ước chung
 
@@ -185,6 +185,9 @@ Database chặn mọi bước chuyển sai thứ tự bằng trigger `trg_orders
 | `order_status` | **pending_payment**, pending_confirmation, **confirmed**, shipping, **delivery_refused**, delivered, completed, cancelled, returned |
 | `book_status` | active, hidden, discontinued |
 | `content_status` | pending, approved, rejected |
+| `blog_post_status` | draft, published, archived |
+| `contact_message_status` | new, in_progress, replied, closed |
+| `newsletter_status` | active, unsubscribed |
 | `stock_movement_type` | import, sale, cancel_release, return, **refused_return**, adjustment |
 | `discount_type` | percent, fixed |
 | `return_status` | requested (chờ duyệt), approved (đã duyệt, chờ khách điền STK), rejected, completed (đã hoàn) |
@@ -452,6 +455,62 @@ Ghi qua `record_payment_webhook_event(gateway_transaction_id, transfer_ref, amou
 
 ### 4.6 Nhóm 4: nội dung và khiếu nại
 
+**blog_posts** (bài biên tập của Admin; nội dung cảm nhận khách hàng tiếp tục nằm ở `reviews`)
+
+| Cột | Kiểu | Ràng buộc / ghi chú |
+|---|---|---|
+| id | uuid | PK |
+| author_id | uuid | FK users, NN; tác giả biên tập |
+| title, slug | varchar(200), varchar(220) | NN; slug UQ |
+| excerpt | text | Tóm tắt, tùy chọn |
+| content | text | Nội dung bài |
+| cover_image_url | text | Ảnh bìa, tùy chọn |
+| topic | varchar(100) | Chủ đề blog; độc lập với `categories` của sách |
+| tags | text[] | Thẻ tìm kiếm, mặc định rỗng |
+| status | blog_post_status | draft / published / archived; mặc định draft |
+| is_featured | boolean | NN, mặc định false |
+| view_count | bigint | NN, mặc định 0; dùng xếp “popular” theo lượt xem |
+| published_at | timestamptz | Bắt buộc khi status là published |
+
+**saved_articles** (bài blog đã lưu của Member; không phải lưu sách mua sau)
+
+| Cột | Kiểu | Ràng buộc / ghi chú |
+|---|---|---|
+| user_id, post_id | uuid | PK ghép; FK users và blog_posts, xóa cascade |
+| created_at | timestamptz | NN, mặc định now() |
+
+**static_pages** (About, FAQ, chính sách và trang tĩnh khác)
+
+| Cột | Kiểu | Ràng buộc / ghi chú |
+|---|---|---|
+| id | uuid | PK |
+| slug | varchar(100) | NN, UQ |
+| title, content | varchar(200), text | NN |
+| updated_by | uuid | FK users, nullable; Admin cập nhật gần nhất |
+
+**contact_messages** (form liên hệ từ Guest hoặc Member; Admin nhận và phản hồi)
+
+| Cột | Kiểu | Ràng buộc / ghi chú |
+|---|---|---|
+| id | uuid | PK |
+| user_id | uuid | FK users, nullable để hỗ trợ Guest |
+| name, email | varchar(100), citext | NN |
+| phone | varchar(15) | Tùy chọn |
+| subject, message | varchar(200), text | NN |
+| status | contact_message_status | NN, mặc định `new` |
+| admin_reply | text | Nội dung trả lời, nullable |
+| replied_by, replied_at | uuid, timestamptz | Admin và thời điểm phản hồi; cùng null hoặc cùng có giá trị với `admin_reply` |
+
+**newsletter_subscribers** (đăng ký và hủy đăng ký không cần email xác nhận)
+
+| Cột | Kiểu | Ràng buộc / ghi chú |
+|---|---|---|
+| id | uuid | PK |
+| email | citext | NN, UQ; đăng ký lại cập nhật cùng bản ghi |
+| status | newsletter_status | NN, mặc định `active`; `active` / `unsubscribed` |
+| unsubscribe_token_hash | text | NN, UQ; chỉ lưu hash token dùng cho API hủy đăng ký |
+| subscribed_at, unsubscribed_at | timestamptz | Thời điểm đăng ký và hủy; trạng thái được CHECK nhất quán |
+
 **reviews**
 
 | Cột | Kiểu | Ràng buộc / ghi chú |
@@ -537,6 +596,7 @@ Giá trị khởi tạo của `system_settings`:
   - `payments(expires_at)` một phần cho banking `pending`/`failed`
   - `payment_webhook_events(order_id)`
 - **Chống trùng:** `orders(user_id, idempotency_key)` và `orders(idempotency_key)` cho đơn guest (`uq_orders_guest_idempotency`), `users.email` (chỉ tài khoản chưa xóa), `coupon_usages.order_id`, `reviews(user_id, book_id)`, một địa chỉ mặc định mỗi người, mỗi đơn một yêu cầu trả hàng (`return_requests.order_id` UQ), `payments.transfer_ref` (UQ), `payment_webhook_events.gateway_transaction_id` (UQ), `cart_merges.guest_hash` (UQ), chứng từ kho (`uq_stock_movements_ref`: không cộng/trừ kho hai lần cho cùng đơn).
+- **Nội dung:** `blog_posts.slug` và `static_pages.slug` là duy nhất; `saved_articles(user_id, post_id)` ngăn lưu trùng; email newsletter duy nhất và token hủy chỉ lưu dưới dạng hash. Khi đăng ký lại sau khi hủy, cập nhật bản ghi cũ và cấp token mới.
 - **Ràng buộc V2 mới:** `orders.discount_amount <= orders.subtotal`; `ck_orders_coupon` (coupon_id/coupon_code đi cùng nhau, có giảm giá thì có coupon); `stock_movements` kiểm tra dấu số lượng theo loại; `complaints` và `coupon_usages` chỉ gắn với đơn của chính chủ (FK ghép `(order_id, user_id)`).
 - **Trigger chuyển trạng thái đơn:** `trg_orders_guard_status` chỉ cho các bước ở bảng 3.1 (`completed`, `returned`, `cancelled` là trạng thái cuối; không sang `completed` khi còn yêu cầu trả hàng `requested`/`approved`). `trg_return_requests_guard_insert` khóa dòng đơn (`FOR SHARE`) và chỉ cho tạo yêu cầu khi đơn `delivered`, nên không thể đồng thời `completed`.
 - **Trigger khởi tạo đơn:** `trg_orders_init_status` (BEFORE INSERT) gán trạng thái đầu theo phương thức thanh toán và từ chối giá trị không khớp.
@@ -607,7 +667,7 @@ Giá trị khởi tạo của `system_settings`:
 
 ## 7. Migration
 
-Schema nằm trong [supabase/migrations/](../supabase/migrations/): 7 file migration gốc chứa toàn bộ thiết kế V2, cộng 1 file bổ sung (`20261110000001_cart_merge`) cho gộp giỏ guest. Khi khởi chạy lần đầu database được tạo từ cả 8 file:
+Schema nằm trong [supabase/migrations/](../supabase/migrations/): 7 file migration gốc chứa toàn bộ thiết kế V2, cộng các migration bổ sung cho gộp giỏ guest và blog/content. Khi khởi chạy lần đầu database được tạo từ toàn bộ file:
 
 | File | Nội dung V2 |
 |---|---|
@@ -619,6 +679,7 @@ Schema nằm trong [supabase/migrations/](../supabase/migrations/): 7 file migra
 | `20261018100006_system_triggers_rls` | `audit_logs`, `system_settings`, trigger `updated_at`, bật RLS |
 | `20261018100007_seed_system_settings` | Cấu hình hệ thống ban đầu (`return_window_days`, `shipping_fee`, `low_stock_threshold`, `banking_qr_ttl_minutes`, `refused_restock_days`) |
 | `20261110000001_cart_merge` | Thêm `cart_items.observed_price`; bảng `cart_merges` (idempotent gộp giỏ guest vào giỏ member), bật RLS |
+| `20261126000001_blog_content` | Thêm blog biên tập, bài đã lưu, trang tĩnh, liên hệ và newsletter |
 
 Chạy lần đầu (trong thư mục `backend/`):
 
