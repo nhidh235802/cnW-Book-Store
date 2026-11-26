@@ -5,6 +5,15 @@ const API_URL = process.env.API_URL?.trim().replace(/\/+$/, "");
 if (!API_URL) throw new Error("Missing API_URL in frontend/BookStore/.env (see .env.example)");
 
 const nextConfig: NextConfig = {
+  /* config options here */
+  images: {
+    unoptimized: true,
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "**.supabase.co",
+      },
+    ],
   // The browser calls the API same-origin through /api/v1, so no CORS setup is needed.
   async rewrites() {
     return [{ source: "/api/v1/:path*", destination: `${API_URL}/:path*` }];

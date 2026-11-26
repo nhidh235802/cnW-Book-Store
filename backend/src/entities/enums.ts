@@ -46,6 +46,24 @@ export enum ContentStatus {
   Rejected = 'rejected',
 }
 
+export enum BlogPostStatus {
+  Draft = 'draft',
+  Published = 'published',
+  Archived = 'archived',
+}
+
+export enum ContactMessageStatus {
+  New = 'new',
+  InProgress = 'in_progress',
+  Replied = 'replied',
+  Closed = 'closed',
+}
+
+export enum NewsletterStatus {
+  Active = 'active',
+  Unsubscribed = 'unsubscribed',
+}
+
 export enum StockMovementType {
   Import = 'import',
   Sale = 'sale',

@@ -18,6 +18,7 @@ import { CatalogModule } from './catalog/catalog.module';
 import { CartModule } from './cart/cart.module';
 import { CheckoutModule } from './checkout/checkout.module';
 import { AdminModule } from './admin/admin.module';
+import { ContentModule } from './content/content.module';
 import { MemberModule } from './member/member.module';
 
 @Module({
@@ -53,6 +54,7 @@ import { MemberModule } from './member/member.module';
     CartModule,
     CheckoutModule,
     AdminModule,
+    ContentModule,
     MemberModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
