@@ -6,13 +6,13 @@ export interface AdminAccount {
 export interface PasswordChange {
   currentPassword: string
   newPassword: string
-  confirmPassword: string
 }
 
+/** Cấu hình cửa hàng (backend: system_settings). */
 export interface StoreSettings {
-  storeName: string
-  supportEmail: string
-  supportPhone: string
-  currency: string
-  defaultLowStockThreshold: number
+  shippingFee: number
+  lowStockThreshold: number
+  returnWindowDays: number
+  bankingQrTtlMinutes: number
+  refusedRestockDays: number
 }

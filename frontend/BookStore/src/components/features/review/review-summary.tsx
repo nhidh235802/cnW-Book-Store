@@ -12,6 +12,8 @@ interface ReviewSummaryProps {
 }
 
 export function ReviewSummary({ rating, reviewCount, breakdown, recommendPercent, reviews }: ReviewSummaryProps) {
+  const hasBreakdown = Object.keys(breakdown).length > 0;
+
   return (
     <div className="grid gap-10 md:grid-cols-[260px_1fr]">
       <div>
@@ -19,7 +21,7 @@ export function ReviewSummary({ rating, reviewCount, breakdown, recommendPercent
         <Stars value={rating} className="mt-2" />
         <p className="mt-1 text-xs text-muted">Based on {reviewCount.toLocaleString("en-US")} ratings</p>
         <ul className="mt-6 space-y-1.5">
-          {[5, 4, 3, 2, 1].map((stars) => {
+          {hasBreakdown && [5, 4, 3, 2, 1].map((stars) => {
             const percent = breakdown[stars] ?? 0;
             return (
               <li key={stars} className="flex items-center gap-2 text-[11px] text-muted">

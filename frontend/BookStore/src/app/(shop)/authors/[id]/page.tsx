@@ -34,11 +34,8 @@ async function AuthorPageContent({ params }: { params: PageProps<"/authors/[id]"
         <div className="container-page flex flex-col gap-6 py-14 sm:flex-row sm:items-center">
           <AuthorAvatar name={author.name} className="size-24 text-3xl" />
           <div>
-            {(author.title || author.meta) && (
-              <p className="eyebrow mb-2">{[author.title, author.meta].filter(Boolean).join(" · ")}</p>
-            )}
+            {author.meta && <p className="eyebrow mb-2">{author.meta}</p>}
             <h1 className="font-serif text-4xl sm:text-5xl">{author.name}</h1>
-            {author.quote && <p className="mt-3 max-w-2xl font-serif text-lg italic">“{author.quote}”</p>}
             <p className="mt-4 max-w-2xl text-sm leading-relaxed whitespace-pre-line text-muted">{author.bio}</p>
           </div>
         </div>

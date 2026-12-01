@@ -1,10 +1,9 @@
 import { useState } from 'react'
 import { Dialog, DialogActions } from '@/components/ui/dialog'
-import { Field, Form, FormError, FormGrid, Input, Select, Textarea } from '@/components/ui/form'
+import { Field, Form, FormError, FormGrid, Input, Select } from '@/components/ui/form'
 import { useAction } from '@/hooks/use-action'
 import { useFormState } from '@/hooks/use-form-state'
 import { formatDate, slugify } from '@/lib/format'
-import { ACTIVE_STATUS, statusOptions, type ActiveStatus } from '@/lib/status'
 import { categoriesApi } from '../api'
 import type { Category, CategoryInput } from '../types'
 
@@ -12,24 +11,25 @@ interface CategoryEditorProps {
   open: boolean
   /** null = tạo mới */
   category: Category | null
+  /** Toàn bộ danh mục, để chọn danh mục cha. */
+  categories: readonly Category[]
   onClose: () => void
 }
 
 /** "Category editor" – một dialog cho cả tạo mới và chỉnh sửa. */
-export function CategoryEditor({ open, category, onClose }: CategoryEditorProps) {
+export function CategoryEditor({ open, category, categories, onClose }: CategoryEditorProps) {
   return (
     <Dialog open={open} title="Category editor" onClose={onClose}>
-      <CategoryEditorForm category={category} onClose={onClose} />
+      <CategoryEditorForm category={category} categories={categories} onClose={onClose} />
     </Dialog>
   )
 }
 
-function CategoryEditorForm({ category, onClose }: Omit<CategoryEditorProps, 'open'>) {
+function CategoryEditorForm({ category, categories, onClose }: Omit<CategoryEditorProps, 'open'>) {
   const form = useFormState({
     name: category?.name ?? '',
     slug: category?.slug ?? '',
-    description: category?.description ?? '',
-    status: category?.status ?? ('active' as ActiveStatus),
+    parentId: category?.parentId ?? '',
   })
   // Khi tạo mới, slug tự sinh theo tên cho tới khi người dùng tự sửa slug.
   const [slugTouched, setSlugTouched] = useState(category !== null)
@@ -37,6 +37,12 @@ function CategoryEditorForm({ category, onClose }: Omit<CategoryEditorProps, 'op
   const save = useAction((input: CategoryInput) =>
     category ? categoriesApi.update(category.id, input) : categoriesApi.create(input),
   )
+
+  // Chỉ 2 cấp: danh mục đang có con thì không thể làm con của danh mục khác.
+  const hasChildren = category !== null && categories.some((entry) => entry.parentId === category.id)
+  const parentOptions = categories
+    .filter((entry) => entry.parentId === null && entry.id !== category?.id)
+    .map((entry) => ({ value: entry.id, label: entry.name }))
 
   function handleNameChange(name: string) {
     form.setValue('name', name)
@@ -49,7 +55,11 @@ function CategoryEditorForm({ category, onClose }: Omit<CategoryEditorProps, 'op
       setNameError('Name is required.')
       return
     }
-    const input = { ...form.values, name, slug: slugify(form.values.slug || name) }
+    const input: CategoryInput = {
+      name,
+      slug: slugify(form.values.slug || name),
+      parentId: form.values.parentId || null,
+    }
     if (await save.run(input)) onClose()
   }
 
@@ -74,14 +84,14 @@ function CategoryEditorForm({ category, onClose }: Omit<CategoryEditorProps, 'op
           />
         </Field>
       </FormGrid>
-      <Field label="Description">
-        <Textarea {...form.field('description')} />
+      <Field label="Parent category" hint={hasChildren ? 'This category has subcategories.' : undefined}>
+        <Select
+          placeholder="None (top level)"
+          options={parentOptions}
+          disabled={hasChildren}
+          {...form.field('parentId')}
+        />
       </Field>
-      <FormGrid>
-        <Field label="Status">
-          <Select options={statusOptions(ACTIVE_STATUS)} {...form.field('status')} />
-        </Field>
-      </FormGrid>
       {category && <p className="text-xs text-ink-muted">Updated {formatDate(category.updatedAt)}</p>}
       <FormError message={save.error} />
       <DialogActions onCancel={onClose} pending={save.pending} />

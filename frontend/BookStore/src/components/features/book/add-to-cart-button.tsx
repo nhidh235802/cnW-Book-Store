@@ -25,7 +25,7 @@ export function AddToCartButton({
   showIcon = false,
   className,
 }: AddToCartButtonProps) {
-  const { addItem } = useCart();
+  const { addItem, error } = useCart();
   const [state, setState] = useState<"idle" | "adding" | "added" | "failed">("idle");
   const soldOut = book.stockStatus === "out_of_stock";
 
@@ -46,6 +46,7 @@ export function AddToCartButton({
       onClick={handleClick}
       disabled={soldOut || state === "adding"}
       aria-label={`${label}: ${book.title}`}
+      title={state === "failed" ? error : undefined}
       className={className}
     >
       {showIcon &&

@@ -3,6 +3,6 @@ import type { ReviewStatus } from './types'
 
 export const REVIEW_STATUS: StatusConfig<ReviewStatus> = {
   pending: { label: 'Pending', tone: 'warning' },
-  published: { label: 'Published', tone: 'success' },
-  hidden: { label: 'Hidden', tone: 'neutral' },
+  approved: { label: 'Approved', tone: 'success' },
+  rejected: { label: 'Rejected', tone: 'danger' },
 }

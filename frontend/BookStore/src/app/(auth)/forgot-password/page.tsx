@@ -11,7 +11,7 @@ export default function ForgotPasswordPage() {
       <AuthHeading
         eyebrow="Account recovery"
         title="Forgot password"
-        description="Enter your email and we’ll send you a link to reset your password."
+        description="Enter your email and we’ll send you a code to reset your password."
       />
       <ForgotPasswordForm />
       <p className="mt-6 text-center text-sm text-muted">

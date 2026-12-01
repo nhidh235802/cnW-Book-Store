@@ -33,7 +33,9 @@ function AdjustStockForm({ book, onClose }: { book: BookRow; onClose: () => void
       quantity:
         form.values.quantity.trim() === '' || !Number.isInteger(quantity) || quantity < 0
           ? 'Enter a whole number ≥ 0.'
-          : undefined,
+          : quantity === book.stock
+            ? 'Stock is already at this quantity.'
+            : undefined,
       reason: form.values.reason ? undefined : 'Select a reason.',
     }
     setErrors(nextErrors)
@@ -45,9 +47,7 @@ function AdjustStockForm({ book, onClose }: { book: BookRow; onClose: () => void
     <Form onSubmit={handleSubmit} className="space-y-4">
       <div>
         <p className="text-base font-semibold">{book.title}</p>
-        <p className="mt-1 text-xs text-ink-muted">
-          {book.authorName} · {book.id}
-        </p>
+        <p className="mt-1 text-xs text-ink-muted">{book.authorName}</p>
       </div>
 
       <div className="grid gap-5 pt-2 sm:grid-cols-2">

@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { Icon, type IconName } from "@/components/common/icon";
 import { logout } from "@/lib/api/auth";
+import { leaveTo } from "@/lib/auth/session";
 import { cn } from "@/lib/utils/cn";
 
 const items: { href: string; label: string; icon: IconName }[] = [
@@ -11,7 +12,7 @@ const items: { href: string; label: string; icon: IconName }[] = [
   { href: "/account/orders", label: "Orders", icon: "package" },
   { href: "/account/wishlist", label: "Wishlist", icon: "heart" },
   { href: "/account/addresses", label: "Addresses", icon: "map-pin" },
-  { href: "/account/payment-methods", label: "Payment methods", icon: "credit-card" },
+  { href: "/account/bank-accounts", label: "Bank accounts", icon: "credit-card" },
   { href: "/account/settings", label: "Settings", icon: "settings" },
 ];
 
@@ -40,12 +41,10 @@ export function AccountNavLinks({ pathname = "" }: { pathname?: string }) {
 
 export function AccountNav() {
   const pathname = usePathname();
-  const router = useRouter();
 
   async function handleSignOut() {
     await logout();
-    router.push("/");
-    router.refresh();
+    leaveTo("/");
   }
 
   return (

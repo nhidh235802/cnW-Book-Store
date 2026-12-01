@@ -19,12 +19,12 @@ const RATING_FILTERS = [5, 4, 3, 2, 1].map((stars) => ({
 }))
 
 const LIST_CONFIG: ListViewConfig<Review> = {
-  searchText: (review) => `${review.title} ${review.bookTitle} ${review.customerName}`,
+  searchText: (review) => `${review.title} ${review.bookTitle} ${review.customerName} ${review.customerEmail}`,
   tabs: [
     { value: 'all', label: 'All' },
     { value: 'pending', label: 'Pending', predicate: (review) => review.status === 'pending' },
-    { value: 'published', label: 'Published', predicate: (review) => review.status === 'published' },
-    { value: 'hidden', label: 'Hidden', predicate: (review) => review.status === 'hidden' },
+    { value: 'approved', label: 'Approved', predicate: (review) => review.status === 'approved' },
+    { value: 'rejected', label: 'Rejected', predicate: (review) => review.status === 'rejected' },
   ],
   filters: [{ value: 'all', label: 'All ratings' }, ...RATING_FILTERS],
   sorts: [

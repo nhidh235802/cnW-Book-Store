@@ -1,5 +1,5 @@
-// Response shapes of the BookStore API (/api/v1), as described in the API specification
-// (sheets "API List" and "Schemas"). Only the fields the storefront reads are listed.
+// Response shapes of the BookStore API (/api/v1). Only the fields the storefront reads are listed.
+// Catalogue and blog shapes follow the backend (backend/FE_BE_CONTRACT.md §5, §9 and src/content).
 
 export interface PageMeta {
   page: number;
@@ -8,332 +8,205 @@ export interface PageMeta {
   totalPages: number;
 }
 
-export type StockStatusDto = "in_stock" | "low_stock" | "out_of_stock";
+export interface BriefDto {
+  id: string;
+  name: string;
+  slug: string;
+}
 
+/** Backend BookCard. Cart lines carry a subset without authors and ratings. */
 export interface BookSummaryDto {
   id: string;
   slug: string;
   title: string;
-  subtitle: string | null;
-  authors: { id: string; name: string }[];
-  category: { id: string; name: string } | null;
-  format: string;
-  price: number;
-  originalPrice: number | null;
-  rating: number;
-  ratingCount: number;
   coverUrl: string | null;
-  stockStatus: StockStatusDto;
-  badges: string[];
+  authors?: BriefDto[];
+  /** List price; the selling price is `salePrice ?? price`. */
+  price: number;
+  salePrice: number | null;
+  ratingAvg?: number;
+  ratingCount?: number;
+  stock: number;
 }
 
 export interface BookDetailDto extends BookSummaryDto {
-  discountPercent: number | null;
-  stockCount: number;
-  synopsis: string;
-  images: { type: "front" | "back" | "interior"; url: string }[];
-  bibliography: {
-    publisher: string;
-    publicationDate: string | null;
-    isbn13: string;
-    pages: number;
-    language: string;
-    binding: string;
-  };
-  ratingBreakdown: Record<"1" | "2" | "3" | "4" | "5", number>;
-  recommendPercent: number;
-  availableFormats: { bookId: string; format: string; price: number }[];
+  description: string | null;
+  images: { id: string; url: string; sortOrder: number }[];
+  categories: BriefDto[];
+  publisher: BriefDto | null;
+  pageCount: number | null;
+  publishYear: number | null;
+  language: string;
 }
 
 export interface ReviewDto {
   id: string;
-  user: { displayName: string };
+  author: { id: string; fullName: string; avatarUrl: string | null };
   rating: number;
-  title: string;
-  content: string;
-  verifiedPurchase: boolean;
+  title: string | null;
+  content: string | null;
+  isVerifiedPurchase: boolean;
   createdAt: string;
 }
 
-export interface CategoryDto {
-  id: string;
-  slug: string;
-  name: string;
-  description: string;
-  bookCount: number;
-  group?: string;
-  coverUrl?: string | null;
+/** Node of the two-level category tree. */
+export interface CategoryDto extends BriefDto {
+  parentId: string | null;
+  sortOrder: number;
+  children?: CategoryDto[];
 }
 
-export interface CategoryListDto {
-  items: CategoryDto[];
-  totalDisciplines: number;
-  totalVolumes: number;
+export interface AuthorDto extends BriefDto {
+  bio: string | null;
+  avatarUrl: string | null;
 }
 
-export interface CategoryDetailDto {
-  id: string;
-  slug: string;
-  name: string;
-  description: string;
-}
-
-export interface AuthorSummaryDto {
-  id: string;
-  name: string;
-  tagline?: string;
-  genre?: string;
-  bookCount: number;
-  avatarUrl?: string | null;
-  tags?: string[];
-}
-
-export interface AuthorDetailDto {
-  id: string;
-  name: string;
-  title: string;
-  lifespan: string;
-  quote: string;
-  bio: string;
-  nationality: string;
-  activeEra: string;
-  primaryFocus: string;
-  awards: { name: string; year: number }[];
-  rating: number;
-  bookCount: number;
-  photoUrl: string | null;
-}
-
-export interface SearchDto {
-  books: BookSummaryDto[];
-  authors: { id: string; name: string; bookCount: number }[];
-  collections: { slug: string; name: string; count: number }[];
-}
-
-export interface SearchCountsDto {
-  all: number;
-  books: number;
-  authors: number;
-  collections: number;
+export interface BookFacetsDto {
+  categories: (BriefDto & { count: number })[];
+  authors: (BriefDto & { count: number })[];
+  availability: { value: "in_stock" | "out_of_stock"; count: number }[];
+  priceRange: { min: number | null; max: number | null };
 }
 
 export interface BlogPostDto {
   id: string;
   slug: string;
   title: string;
-  excerpt: string;
-  topic: string;
-  author: { id: string; name: string };
-  coverUrl: string | null;
-  readMinutes: number;
-  publishedAt: string;
-}
-
-export interface BlogPostDetailDto extends BlogPostDto {
-  contentHtml: string;
+  excerpt: string | null;
+  content: string;
+  topic: string | null;
   tags: string[];
-  relatedPosts: BlogPostDto[];
+  author?: { id: string; fullName: string };
+  coverImageUrl: string | null;
+  publishedAt: string | null;
+  createdAt: string;
 }
 
+/** GET /auth/me, PATCH /users/me */
 export interface UserProfileDto {
   id: string;
   fullName: string;
-  displayName: string;
   email: string;
-  phone: string;
+  phone: string | null;
   avatarUrl: string | null;
-  tier: string;
-  memberSince: string;
-}
-
-export interface AuthResultDto {
-  user: UserProfileDto;
-  accessToken: string;
-  refreshToken: string;
-  expiresIn: number;
-  requires2FA?: boolean;
-  twoFactorToken?: string | null;
-}
-
-export interface TokenPairDto {
-  accessToken: string;
-  refreshToken: string;
-  expiresIn: number;
+  createdAt: string;
 }
 
 export interface AddressDto {
   id: string;
-  label: string;
-  fullName: string;
-  phone: string;
-  line1: string;
-  line2: string | null;
-  ward: string;
-  district: string;
-  city: string;
-  state: string | null;
-  postalCode: string;
-  country: string;
-  handlingNote: string | null;
-  isDefault: boolean;
-}
-
-export type AddressInputDto = Omit<AddressDto, "id">;
-
-export interface ShippingAddressDto {
-  fullName: string;
-  phone: string;
-  line1: string;
-  line2: string | null;
-  city: string;
-  state: string;
-  postalCode: string;
-  country: string;
-}
-
-export interface PaymentMethodDto {
-  id: string;
-  brand: "visa" | "mastercard" | "amex";
-  last4: string;
-  holderName: string;
-  expMonth: number;
-  expYear: number;
-  billingAddress: string;
-  isDefault: boolean;
   label: string | null;
+  recipientName: string;
+  phone: string;
+  addressLine: string;
+  isDefault: boolean;
 }
+
+/** GET /users/me/bank-accounts — where refunds are paid. */
+export interface BankAccountDto {
+  id: string;
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+  isDefault: boolean;
+}
+
+export type CartWarningDto = "price_changed" | "out_of_stock" | "insufficient_stock" | "unavailable";
 
 export interface CartItemDto {
   id: string;
   book: BookSummaryDto;
-  format: string;
   quantity: number;
-  unitPrice: number;
-  lineSubtotal: number;
-  options: { bookplate: boolean; giftWrap: boolean; signedSlip?: boolean };
+  /** Ticked for checkout. */
+  selected: boolean;
+  warning?: CartWarningDto;
 }
 
+/** GET /cart and every cart mutation. */
 export interface CartDto {
-  cartId: string;
-  cartToken?: string;
   items: CartItemDto[];
-  savedForLater: CartItemDto[];
-  promo: { code: string; discount: number } | null;
-  summary: {
-    itemCount: number;
-    subtotal: number;
-    packaging: number;
-    shipping: number;
-    discount: number;
-    tax: number;
-    total: number;
-    currency: string;
-    freeShippingThreshold: number;
-    qualifiesFreeShipping: boolean;
-  };
+  selectedSubtotal: number;
+  /** Only when a guest cart has just been created. */
+  cartToken?: string;
 }
 
-export type OrderStatusDto = "processing" | "shipped" | "delivered" | "cancelled";
+export type MemberOrderStatusDto =
+  | "pending_payment"
+  | "pending_confirmation"
+  | "confirmed"
+  | "shipping"
+  | "delivery_refused"
+  | "delivered"
+  | "completed"
+  | "cancelled"
+  | "returned";
 
-export interface OrderItemDto {
-  bookId: string;
-  title: string;
-  author: string;
-  format: string;
-  quantity: number;
-  unitPrice: number;
-  coverUrl: string | null;
-}
-
-export interface TimelineStepDto {
-  step: "order_placed" | "processing" | "dispatched" | "in_transit" | "out_for_delivery" | "delivered";
-  title: string;
-  description: string;
-  at: string | null;
-  state: "done" | "active" | "pending";
-}
-
-export interface OrderSummaryDto {
-  id: string;
-  orderNumber: string;
-  placedAt: string;
-  status: OrderStatusDto;
-  total: number;
-  shipToName: string;
-  items: OrderItemDto[];
-  tracking: { carrier: string; trackingNo: string; estimatedDelivery: string } | null;
-}
-
-export interface OrderDetailDto extends OrderSummaryDto {
-  shippingAddress: ShippingAddressDto;
-  shippingMethod: { code: string; name: string; eta: string };
-  payment: {
-    method: string;
-    brand?: string | null;
-    last4?: string | null;
-    paidAt: string | null;
-    status: "paid" | "pending" | "failed" | "refunded";
-  };
-  summary: { subtotal: number; shipping: number; tax: number; discount: number; total: number; currency: string };
-  timeline: TimelineStepDto[];
-}
-
-export interface WishlistItemDto {
-  bookId: string;
-  book: BookSummaryDto;
-  note: string | null;
-  addedAt: string;
-  stockStatus: StockStatusDto;
-  stockCount: number;
-}
-
-export interface ShippingMethodDto {
-  code: string;
-  name: string;
-  eta: string;
-  price: number;
-  freeOver?: number;
-}
-
-export interface AvailablePaymentMethodDto {
-  code: "card" | "paypal" | "cod" | "apple_pay" | "google_pay";
-  name?: string;
-}
-
-export interface QuoteDto {
-  subtotal: number;
-  shipping: number;
-  discount: number;
-  tax: number;
-  taxRate: number;
-  total: number;
-  currency: string;
-}
-
-export interface PlacedOrderDto {
+/** GET /users/me/orders */
+export interface MemberOrderDto {
   orderId: string;
   orderNumber: string;
-  status: OrderStatusDto;
-  paymentStatus: "paid" | "pending";
-  total: number;
-  estimatedDelivery: { from: string; to: string };
+  status: MemberOrderStatusDto;
+  method: "cod" | "banking";
+  paymentStatus: "pending" | "success" | "failed" | "expired" | "refunded";
+  recipientName: string;
+  recipientPhone: string;
+  shippingAddress: string;
+  items: {
+    bookId: string;
+    title: string;
+    coverUrl: string | null;
+    quantity: number;
+    unitPrice: number;
+    lineTotal: number;
+  }[];
+  subtotal: number;
+  discountAmount: number;
+  shippingFee: number;
+  totalAmount: number;
+  createdAt: string;
+  /** Bank transfer only. */
+  transferRef: string | null;
+  qrCodeUrl: string | null;
+  expiresAt: string | null;
+  qrExpired: boolean;
 }
 
-export interface OrderConfirmationDto {
-  orderNumber: string;
-  customerName: string;
-  shippingAddress: ShippingAddressDto;
-  payment: { method: string; brand?: string | null; last4?: string | null };
-  estimatedDelivery: { from: string; to: string };
-  summary: { subtotal: number; shipping: number; tax: number; total: number; currency: string };
-  items: OrderItemDto[];
+/** GET /users/me/orders/{orderNumber} */
+export interface MemberOrderDetailDto extends MemberOrderDto {
+  timeline: { status: MemberOrderStatusDto; at: string }[];
 }
 
+/** GET /users/me/favorites */
+export interface FavoriteDto {
+  bookId: string;
+  createdAt: string;
+  book: BookSummaryDto;
+}
+
+export type PaymentMethodCode = "cod" | "banking";
+
+/** GET /payment-methods/available */
+export interface AvailablePaymentMethodDto {
+  code: PaymentMethodCode;
+  name: string;
+}
+
+/** POST /checkout/quote */
+export interface QuoteDto {
+  subtotal: number;
+  shippingFee: number;
+  discountAmount: number;
+  totalAmount: number;
+}
+
+/** POST /orders, GET /orders/confirmation/{orderNumber} */
+export interface PlacedOrderDto extends Omit<MemberOrderDto, "createdAt"> {
+  /** Guests only: lets them reopen the confirmation for 24 hours. */
+  trackingToken?: string;
+}
+
+/** POST /orders/track */
 export interface TrackOrderDto {
   orderNumber: string;
-  status: string;
-  estimatedDelivery: string | null;
-  carrier: string | null;
-  waybill: string | null;
-  timeline: TimelineStepDto[];
+  status: MemberOrderStatusDto;
+  timeline: { status: MemberOrderStatusDto; at: string }[];
 }

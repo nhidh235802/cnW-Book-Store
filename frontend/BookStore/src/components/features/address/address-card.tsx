@@ -8,20 +8,11 @@ import { deleteAddress, setDefaultAddress } from "@/lib/api/me";
 import type { Address, PostalAddress } from "@/types/order";
 
 export function AddressLines({ address }: { address: PostalAddress }) {
-  const locality = [address.district, address.city, address.state].filter(Boolean).join(", ");
   return (
     <address className="text-sm leading-relaxed text-muted not-italic">
       <span className="font-medium text-foreground">{address.fullName}</span>
       <br />
       {address.line1}
-      {address.line2 && (
-        <>
-          <br />
-          {address.line2}
-        </>
-      )}
-      <br />
-      {locality} {address.postalCode}, {address.country}
       <br />
       {address.phone}
     </address>
@@ -55,7 +46,6 @@ export function AddressCard({ address }: { address: Address }) {
         )}
       </div>
       <AddressLines address={address} />
-      {address.handlingNote && <p className="mt-2 text-xs text-muted italic">{address.handlingNote}</p>}
       <div className="mt-5 flex gap-2">
         {!address.isDefault && (
           <Button variant="outline" size="sm" disabled={busy} onClick={() => run(() => setDefaultAddress(address.id))}>

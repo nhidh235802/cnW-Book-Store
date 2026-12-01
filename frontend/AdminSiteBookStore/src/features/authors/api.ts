@@ -1,21 +1,30 @@
-import { slugify, today } from '@/lib/format'
-import { db } from '@/mocks/db'
+import { http } from '@/lib/http'
 import type { AuthorInput, AuthorRow } from './types'
+
+interface AuthorDto {
+  id: string
+  name: string
+  bio: string | null
+  avatarUrl: string | null
+  bookCount: number
+  updatedAt: string
+}
+
+function toRow({ bio, ...dto }: AuthorDto): AuthorRow {
+  return { ...dto, biography: bio ?? '' }
+}
+
+/** PUT ghi đè cả bản ghi nên luôn gửi đủ, kể cả avatarUrl mà form không sửa. */
+function toBody(input: AuthorInput) {
+  return { name: input.name, bio: input.biography || null, avatarUrl: input.avatarUrl }
+}
 
 export const authorsApi = {
   async list(): Promise<AuthorRow[]> {
-    const [authors, books] = await Promise.all([db.authors.list(), db.books.list()])
-    return authors.map((author) => ({
-      ...author,
-      bookCount: books.filter((book) => book.authorId === author.id).length,
-    }))
+    return (await http.all<AuthorDto>('/admin/authors')).map(toRow)
   },
 
-  async create(input: AuthorInput) {
-    return db.authors.create({ ...input, id: `au-${slugify(input.name)}-${Date.now()}`, updatedAt: today() })
-  },
+  create: (input: AuthorInput) => http.post('/admin/authors', toBody(input)),
 
-  async update(id: string, input: AuthorInput) {
-    return db.authors.update(id, { ...input, updatedAt: today() })
-  },
+  update: (id: string, input: AuthorInput) => http.put(`/admin/authors/${id}`, toBody(input)),
 }

@@ -31,3 +31,13 @@ export async function userRequest<T>(path: string, options: RequestOptions = {})
     throw error;
   }
 }
+
+export async function hasSession() {
+  return (await cookies()).has(AUTH_COOKIE);
+}
+
+/** Request that works for guests too; signed-in users are identified by their token. */
+export async function visitorRequest<T>(path: string, options: RequestOptions = {}): Promise<Envelope<T>> {
+  if (await hasSession()) return userRequest<T>(path, options);
+  return sendRequest<T>(serverApiUrl(), path, options, { cache: "no-store" });
+}

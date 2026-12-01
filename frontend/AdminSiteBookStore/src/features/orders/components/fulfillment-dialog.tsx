@@ -2,9 +2,8 @@ import { Dialog, DialogActions } from '@/components/ui/dialog'
 import { Field, Form, FormError, Select, Textarea } from '@/components/ui/form'
 import { useAction } from '@/hooks/use-action'
 import { useFormState } from '@/hooks/use-form-state'
-import { statusOptions } from '@/lib/status'
 import { ordersApi } from '../api'
-import { FULFILLMENT_STATUS, PAYMENT_STATUS } from '../constants'
+import { FULFILLMENT_STATUS, PAYMENT_STATUS, nextStatuses } from '../constants'
 import type { Order } from '../types'
 
 interface FulfillmentDialogProps {
@@ -13,7 +12,7 @@ interface FulfillmentDialogProps {
   onClose: () => void
 }
 
-/** "Update fulfillment" – đổi trạng thái giao hàng + ghi chú nội bộ. Thanh toán chỉ đọc. */
+/** "Update fulfillment" – chuyển đơn sang bước tiếp theo. Thanh toán chỉ đọc. */
 export function FulfillmentDialog({ open, order, onClose }: FulfillmentDialogProps) {
   return (
     <Dialog open={open} title="Update fulfillment" onClose={onClose}>
@@ -23,7 +22,8 @@ export function FulfillmentDialog({ open, order, onClose }: FulfillmentDialogPro
 }
 
 function FulfillmentForm({ order, onClose }: Omit<FulfillmentDialogProps, 'open'>) {
-  const form = useFormState({ status: order.status, internalNote: order.internalNote })
+  const options = nextStatuses(order.status).map((value) => ({ value, label: FULFILLMENT_STATUS[value].label }))
+  const form = useFormState({ status: options[0].value, note: '' })
   const update = useAction(ordersApi.updateFulfillment)
 
   async function handleSubmit() {
@@ -32,16 +32,20 @@ function FulfillmentForm({ order, onClose }: Omit<FulfillmentDialogProps, 'open'
 
   return (
     <Form onSubmit={handleSubmit} className="space-y-4">
-      <p className="text-base font-semibold">{order.id}</p>
-      <Field label="Fulfillment status">
-        <Select options={statusOptions(FULFILLMENT_STATUS)} {...form.field('status')} />
+      <p className="text-base font-semibold">{order.code}</p>
+      <div className="flex items-center gap-12 text-[13px]">
+        <span className="text-ink-muted">Current status</span>
+        <span className="font-medium">{FULFILLMENT_STATUS[order.status].label}</span>
+      </div>
+      <Field label="New status">
+        <Select options={options} {...form.field('status')} />
       </Field>
       <div className="flex items-center gap-12 text-[13px]">
         <span className="text-ink-muted">Payment</span>
         <span className="font-medium text-brand-600">{PAYMENT_STATUS[order.paymentStatus].label} · Read only</span>
       </div>
-      <Field label="Internal note">
-        <Textarea rows={3} placeholder="Add a note" {...form.field('internalNote')} />
+      <Field label="Note" hint="Saved in the order history and included in the email to the customer.">
+        <Textarea rows={3} maxLength={500} placeholder="Add a note" {...form.field('note')} />
       </Field>
       <FormError message={update.error} />
       <DialogActions onCancel={onClose} pending={update.pending} submitLabel="Update" />

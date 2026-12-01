@@ -1,20 +1,20 @@
-import type { ActiveStatus } from '@/lib/status'
 import type { Order } from '@/features/orders/types'
 
+export type CustomerStatus = 'active' | 'unverified' | 'locked'
+
 export interface Customer {
-  /** vd. "CUS-2026-001" */
   id: string
   name: string
   email: string
   phone: string | null
-  /** ISO date "YYYY-MM-DD" */
   registeredAt: string
-  status: ActiveStatus
+  status: CustomerStatus
 }
 
-/** Customer kèm số liệu tổng hợp từ đơn hàng. */
+/** Số liệu mua hàng; totalSpent chỉ tính đơn đã hoàn tất. */
 export interface CustomerRow extends Customer {
   orderCount: number
+  completedCount: number
   totalSpent: number
   lastOrderAt: string | null
 }

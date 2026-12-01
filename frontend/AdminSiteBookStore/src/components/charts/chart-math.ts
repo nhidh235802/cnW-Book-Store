@@ -21,6 +21,11 @@ export function buildTicks(maxValue: number, tickCount = 4): number[] {
   return Array.from({ length: count + 1 }, (_, index) => index * step)
 }
 
+/** Giữ đường cong không vọt quá hai điểm đầu/cuối (vd. xuống dưới 0). */
+function between(value: number, a: number, b: number): number {
+  return Math.min(Math.max(value, Math.min(a, b)), Math.max(a, b))
+}
+
 /** Đường cong mượt đi qua các điểm (Catmull-Rom → Bézier). */
 export function smoothPath(points: readonly { x: number; y: number }[]): string {
   if (points.length === 0) return ''
@@ -31,15 +36,17 @@ export function smoothPath(points: readonly { x: number; y: number }[]): string 
     const p2 = points[i + 1]
     const p3 = points[i + 2] ?? p2
     const c1x = p1.x + (p2.x - p0.x) / 6
-    const c1y = p1.y + (p2.y - p0.y) / 6
+    const c1y = between(p1.y + (p2.y - p0.y) / 6, p1.y, p2.y)
     const c2x = p2.x - (p3.x - p1.x) / 6
-    const c2y = p2.y - (p3.y - p1.y) / 6
+    const c2y = between(p2.y - (p3.y - p1.y) / 6, p1.y, p2.y)
     path += ` C ${c1x} ${c1y}, ${c2x} ${c2y}, ${p2.x} ${p2.y}`
   }
   return path
 }
 
-/** 3000 → "$3k", 500 → "$500" */
+const compactFormatter = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
+
+/** 3000 → "3K ₫", 1500000 → "1.5M ₫" */
 export function formatCompactCurrency(value: number): string {
-  return value >= 1000 ? `$${value / 1000}k` : `$${value}`
+  return `${compactFormatter.format(value)} ₫`
 }

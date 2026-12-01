@@ -10,7 +10,7 @@ export default function TrackOrderPage() {
       <PageHeader
         eyebrow="Customer care"
         title="Track Your Order"
-        description="Enter your order number and the email used at checkout."
+        description="For guest orders: enter your order number and the email used at checkout. Signed-in orders are in your account."
       />
       <div className="container-page max-w-3xl py-12">
         <TrackOrderForm />

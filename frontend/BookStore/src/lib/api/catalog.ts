@@ -2,24 +2,20 @@
 // They read no cookies, so results are cached with "use cache" and refreshed every few minutes.
 import { cacheLife } from "next/cache";
 import type { BlogPost, BlogPostDetail } from "@/types/blog";
-import type { Author, Book, BookDetail, BookSort, Category, Review } from "@/types/book";
-import { isNotFound } from "./client";
+import type { Author, Book, BookDetail, BookFacets, BookFilters, BookSort, Category, Review } from "@/types/book";
+import { ApiError, isNotFound } from "./client";
 import type {
-  AuthorDetailDto,
-  AuthorSummaryDto,
-  BlogPostDetailDto,
+  AuthorDto,
   BlogPostDto,
   BookDetailDto,
+  BookFacetsDto,
   BookSummaryDto,
-  CategoryDetailDto,
-  CategoryListDto,
+  CategoryDto,
+  PageMeta,
   ReviewDto,
-  SearchCountsDto,
-  SearchDto,
 } from "./dto";
 import {
   toAuthor,
-  toAuthorDetail,
   toBlogPost,
   toBlogPostDetail,
   toBook,
@@ -31,8 +27,7 @@ import { publicRequest } from "./server";
 
 export const PAGE_SIZE = 12;
 
-export interface BookQuery {
-  category?: string;
+export interface BookQuery extends BookFilters {
   q?: string;
   sort?: BookSort;
   page?: number;
@@ -47,11 +42,11 @@ export interface Paginated<T> {
 }
 
 const SORT_PARAM: Record<BookSort, string> = {
-  featured: "featured",
-  newest: "newest",
+  featured: "sold_desc",
+  newest: "created_desc",
   "price-asc": "price_asc",
   "price-desc": "price_desc",
-  rating: "rating",
+  rating: "rating_desc",
 };
 
 export function isBookSort(value: string | undefined): value is BookSort {
@@ -68,21 +63,7 @@ async function orUndefined<T>(promise: Promise<T>): Promise<T | undefined> {
   }
 }
 
-// ---- Books -----------------------------------------------------------------
-
-/** GET /books */
-export async function getBooks({
-  category,
-  q,
-  sort = "featured",
-  page = 1,
-  limit = PAGE_SIZE,
-}: BookQuery = {}): Promise<Paginated<Book>> {
-  "use cache";
-  cacheLife("minutes");
-  const { data, meta } = await publicRequest<BookSummaryDto[]>("/books", {
-    query: { category, q, sort: SORT_PARAM[sort], page, limit },
-  });
+function toPage(data: BookSummaryDto[], meta: PageMeta | undefined, page: number): Paginated<Book> {
   return {
     items: data.map(toBook),
     total: meta?.total ?? data.length,
@@ -91,7 +72,45 @@ export async function getBooks({
   };
 }
 
-/** GET /books/{id} — accepts a uuid or a slug. */
+// ---- Books -----------------------------------------------------------------
+
+/** GET /books, or GET /categories/{slug}/books when filtering by shelf. */
+export async function getBooks({
+  category,
+  q,
+  sort = "featured",
+  page = 1,
+  limit = PAGE_SIZE,
+  ...filters
+}: BookQuery = {}): Promise<Paginated<Book>> {
+  "use cache";
+  cacheLife("minutes");
+  const path = category ? `/categories/${encodeURIComponent(category)}/books` : "/books";
+  const result = await orUndefined(
+    publicRequest<BookSummaryDto[]>(path, { query: { q, ...filters, sort: SORT_PARAM[sort], page, limit } }),
+  );
+  // Unknown category slug.
+  if (!result) return { items: [], total: 0, page: 1, totalPages: 1 };
+  return toPage(result.data, result.meta, page);
+}
+
+/** GET /books/facets with the active filters, for the filter panel. */
+export async function getBookFacets({ category, ...filters }: BookFilters): Promise<BookFacets> {
+  "use cache";
+  cacheLife("minutes");
+  const categories = await getCategories();
+  const categoryId = categories.find((c) => c.slug === category)?.id;
+  const { data } = await publicRequest<BookFacetsDto>("/books/facets", { query: { categoryId, ...filters } });
+  const counts = new Map(data.categories.map((c) => [c.id, c.count]));
+  const { min, max } = data.priceRange;
+  return {
+    categories: categories.map(({ id, slug, name }) => ({ id, slug, name, count: counts.get(id) ?? 0 })),
+    priceRange: min !== null && max !== null ? { min, max } : undefined,
+    inStockCount: data.availability.find((a) => a.value === "in_stock")?.count ?? 0,
+  };
+}
+
+/** GET /books/{slug} */
 export async function getBookBySlug(slug: string): Promise<BookDetail | undefined> {
   "use cache";
   cacheLife("minutes");
@@ -115,40 +134,53 @@ export async function getNewArrivals(limit = 4): Promise<Book[]> {
   return data.map((dto) => ({ ...toBook(dto), isNewArrival: true }));
 }
 
-/** GET /books/{id}/related */
-export async function getRelatedBooks(bookId: string, limit = 4): Promise<Book[]> {
+/** GET /books/{slug}/related */
+export async function getRelatedBooks(slug: string, limit = 4): Promise<Book[]> {
   "use cache";
   cacheLife("minutes");
-  const { data } = await publicRequest<BookSummaryDto[]>(`/books/${bookId}/related`, { query: { limit } });
+  const { data } = await publicRequest<BookSummaryDto[]>(`/books/${encodeURIComponent(slug)}/related`, {
+    query: { limit },
+  });
   return data.map(toBook);
 }
 
-/** GET /books/{id}/reviews (first page, newest first). */
-export async function getReviewsByBook(bookId: string, limit = 12): Promise<Review[]> {
+/** GET /books/{slug}/reviews (first page, newest first). */
+export async function getReviewsByBook(slug: string, limit = 12): Promise<Review[]> {
   "use cache";
   cacheLife("minutes");
-  const { data } = await publicRequest<ReviewDto[]>(`/books/${bookId}/reviews`, {
-    query: { sort: "newest", page: 1, limit },
+  const { data } = await publicRequest<ReviewDto[]>(`/books/${encodeURIComponent(slug)}/reviews`, {
+    query: { sort: "created_desc", page: 1, limit },
   });
   return data.map(toReview);
 }
 
 // ---- Categories ------------------------------------------------------------
 
-/** GET /categories */
+/** GET /books/facets: number of books per category and per author. */
+async function getBookCounts() {
+  "use cache";
+  cacheLife("minutes");
+  const { data } = await publicRequest<BookFacetsDto>("/books/facets");
+  return {
+    categories: Object.fromEntries(data.categories.map((c) => [c.id, c.count])),
+    authors: Object.fromEntries(data.authors.map((a) => [a.id, a.count])),
+  };
+}
+
+/** GET /categories (top-level shelves; a parent shelf includes its children's books). */
 export async function getCategories(): Promise<Category[]> {
   "use cache";
   cacheLife("minutes");
-  const { data } = await publicRequest<CategoryListDto>("/categories");
-  return data.items.map(toCategory);
+  const [{ data }, counts] = await Promise.all([publicRequest<CategoryDto[]>("/categories"), getBookCounts()]);
+  return data.map((dto) => toCategory(dto, counts.categories[dto.id]));
 }
 
 /** GET /categories/{slug} */
-export async function getCategoryBySlug(slug: string) {
+export async function getCategoryBySlug(slug: string): Promise<Category | undefined> {
   "use cache";
   cacheLife("minutes");
-  const result = await orUndefined(publicRequest<CategoryDetailDto>(`/categories/${encodeURIComponent(slug)}`));
-  return result?.data;
+  const result = await orUndefined(publicRequest<CategoryDto>(`/categories/${encodeURIComponent(slug)}`));
+  return result && toCategory(result.data);
 }
 
 /** GET /categories/{slug}/books */
@@ -158,30 +190,34 @@ export async function getCategoryBooks(slug: string, page = 1): Promise<Paginate
   const { data, meta } = await publicRequest<BookSummaryDto[]>(`/categories/${encodeURIComponent(slug)}/books`, {
     query: { page, limit: PAGE_SIZE },
   });
-  return {
-    items: data.map(toBook),
-    total: meta?.total ?? data.length,
-    page: meta?.page ?? page,
-    totalPages: Math.max(1, meta?.totalPages ?? 1),
-  };
+  return toPage(data, meta, page);
 }
 
 // ---- Authors ---------------------------------------------------------------
 
 /** GET /authors (largest page the API allows). */
-export async function getAuthors(): Promise<Author[]> {
+export async function getAuthors(q?: string): Promise<Author[]> {
   "use cache";
   cacheLife("minutes");
-  const { data } = await publicRequest<AuthorSummaryDto[]>("/authors", { query: { page: 1, limit: 50 } });
-  return data.map(toAuthor);
+  const [{ data }, counts] = await Promise.all([
+    publicRequest<AuthorDto[]>("/authors", { query: { q, page: 1, limit: 100 } }),
+    getBookCounts(),
+  ]);
+  return data.map((dto) => toAuthor(dto, counts.authors[dto.id]));
 }
 
 /** GET /authors/{id} */
-export async function getAuthorById(id: string) {
+export async function getAuthorById(id: string): Promise<Author | undefined> {
   "use cache";
   cacheLife("minutes");
-  const result = await orUndefined(publicRequest<AuthorDetailDto>(`/authors/${encodeURIComponent(id)}`));
-  return result && toAuthorDetail(result.data);
+  try {
+    const { data } = await publicRequest<AuthorDto>(`/authors/${encodeURIComponent(id)}`);
+    return toAuthor(data);
+  } catch (error) {
+    // 422: the id is not a uuid, so no such author exists.
+    if (error instanceof ApiError && (error.status === 404 || error.status === 422)) return undefined;
+    throw error;
+  }
 }
 
 /** GET /authors/{id}/books */
@@ -189,7 +225,7 @@ export async function getBooksByAuthor(authorId: string): Promise<Book[]> {
   "use cache";
   cacheLife("minutes");
   const { data } = await publicRequest<BookSummaryDto[]>(`/authors/${authorId}/books`, {
-    query: { page: 1, limit: 50 },
+    query: { page: 1, limit: 100 },
   });
   return data.map(toBook);
 }
@@ -199,32 +235,37 @@ export async function getBooksByAuthor(authorId: string): Promise<Book[]> {
 export interface SearchResults {
   books: Book[];
   authors: Author[];
-  collections: { slug: string; name: string; count: number }[];
-  counts: { books: number; authors: number; collections: number };
-  suggestions: string[];
+  categories: Category[];
+  /** Total matching books, which can exceed the first page in `books`. */
+  bookTotal: number;
 }
 
-/** GET /search */
+/** Lower-cases and strips Vietnamese diacritics, so "tieu thuyet" matches "Tiểu thuyết". */
+function fold(value: string) {
+  return value
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/đ/g, "d");
+}
+
+/** The backend has no combined search, so this queries books, authors and categories separately. */
 export async function search(q: string): Promise<SearchResults> {
   "use cache";
   cacheLife("minutes");
-  const term = q.trim();
-  if (!term) {
-    return { books: [], authors: [], collections: [], counts: { books: 0, authors: 0, collections: 0 }, suggestions: [] };
-  }
-  const result = await publicRequest<SearchDto>("/search", { query: { q: term, type: "all", page: 1, limit: 24 } });
-  const counts = result.counts as SearchCountsDto | undefined;
-  const { books, authors, collections } = result.data;
+  const term = q.trim().slice(0, 100);
+  // The backend rejects queries shorter than two characters.
+  if (term.length < 2) return { books: [], authors: [], categories: [], bookTotal: 0 };
+  const [books, authors, categories] = await Promise.all([
+    getBooks({ q: term, limit: 24 }),
+    getAuthors(term),
+    getCategories(),
+  ]);
   return {
-    books: books.map(toBook),
-    authors: authors.map((author) => ({ id: author.id, name: author.name, meta: "", bio: "", bookCount: author.bookCount })),
-    collections,
-    counts: {
-      books: counts?.books ?? books.length,
-      authors: counts?.authors ?? authors.length,
-      collections: counts?.collections ?? collections.length,
-    },
-    suggestions: (result.suggestions as string[] | undefined) ?? [],
+    books: books.items,
+    authors,
+    categories: categories.filter((category) => fold(category.name).includes(fold(term))),
+    bookTotal: books.total,
   };
 }
 
@@ -242,15 +283,15 @@ export async function getBlogPosts(limit = 12): Promise<BlogPost[]> {
 export async function getFeaturedPost(): Promise<BlogPost | undefined> {
   "use cache";
   cacheLife("minutes");
-  const result = await orUndefined(publicRequest<BlogPostDto | null>("/blog/posts/featured"));
-  return result?.data ? toBlogPost(result.data) : undefined;
+  const { data } = await publicRequest<BlogPostDto[]>("/blog/posts/featured", { query: { page: 1, limit: 1 } });
+  return data[0] && toBlogPost(data[0]);
 }
 
 /** GET /blog/posts/{slug} */
 export async function getBlogPostBySlug(slug: string): Promise<BlogPostDetail | undefined> {
   "use cache";
   cacheLife("minutes");
-  const result = await orUndefined(publicRequest<BlogPostDetailDto>(`/blog/posts/${encodeURIComponent(slug)}`));
+  const result = await orUndefined(publicRequest<BlogPostDto>(`/blog/posts/${encodeURIComponent(slug)}`));
   return result && toBlogPostDetail(result.data);
 }
 

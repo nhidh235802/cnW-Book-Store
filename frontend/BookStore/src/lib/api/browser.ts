@@ -1,16 +1,7 @@
 // Browser-side API access for client components. Attaches the Bearer token (or the guest
-// X-Cart-Token), refreshes an expired access token once, and unwraps the `data` envelope.
-import {
-  AUTH_COOKIE,
-  EXPIRES_COOKIE,
-  REFRESH_COOKIE,
-  clearSession,
-  isExpired,
-  readCookie,
-  saveSession,
-} from "@/lib/auth/session";
+// X-Cart-Token), refreshes an expired session once through /session/refresh, and unwraps the `data` envelope.
+import { AUTH_COOKIE, EXPIRES_COOKIE, isExpired, notifySessionChange, readCookie } from "@/lib/auth/session";
 import { ApiError, BROWSER_API_URL, sendRequest, type Envelope, type RequestOptions } from "./client";
-import type { TokenPairDto } from "./dto";
 
 const CART_TOKEN_KEY = "cnw-cart-token";
 
@@ -33,20 +24,15 @@ export function setCartToken(token: string | undefined) {
 
 let refreshing: Promise<boolean> | null = null;
 
-/** Exchanges the refresh token for a new pair. Concurrent callers share one request. */
+/** Renews the session cookies. Concurrent callers share one request. */
 function refreshSession() {
   refreshing ??= (async () => {
-    const refreshToken = readCookie(REFRESH_COOKIE);
-    if (!refreshToken) return false;
     try {
-      const { data } = await sendRequest<TokenPairDto>(BROWSER_API_URL, "/auth/refresh", {
-        method: "POST",
-        body: { refreshToken },
-      });
-      saveSession(data);
-      return true;
+      const response = await fetch("/session/refresh", { method: "POST" });
+      // 401: the server has removed the cookies, so the user is signed out.
+      if (response.status === 401) notifySessionChange();
+      return response.ok;
     } catch {
-      clearSession();
       return false;
     }
   })().finally(() => {
@@ -63,7 +49,7 @@ function authHeaders(): Record<string, string> {
 }
 
 export async function browserRequest<T>(path: string, options: RequestOptions = {}): Promise<Envelope<T>> {
-  if (readCookie(REFRESH_COOKIE) && isExpired(readCookie(EXPIRES_COOKIE))) await refreshSession();
+  if (readCookie(AUTH_COOKIE) && isExpired(readCookie(EXPIRES_COOKIE))) await refreshSession();
 
   const send = () =>
     sendRequest<T>(BROWSER_API_URL, path, { ...options, headers: { ...authHeaders(), ...options.headers } });

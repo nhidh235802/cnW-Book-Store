@@ -1,67 +1,78 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardBody, CardHeader } from '@/components/ui/card'
-import { Field, Form, FormError, FormGrid, Input, Select } from '@/components/ui/form'
+import { Field, Form, FormError, FormGrid, Input } from '@/components/ui/form'
 import { useAction } from '@/hooks/use-action'
 import { useFormState } from '@/hooks/use-form-state'
 import { settingsApi } from '../api'
 import type { StoreSettings } from '../types'
 
-const CURRENCY_OPTIONS = [
-  { value: 'USD', label: 'USD – US Dollar' },
-  { value: 'VND', label: 'VND – Vietnamese Dong' },
-  { value: 'EUR', label: 'EUR – Euro' },
+type FieldName = keyof StoreSettings
+
+/** Giới hạn khớp với backend (UpdateStoreSettingsDto). */
+const FIELDS: { name: FieldName; label: string; hint?: string; prefix?: string; min: number; max: number }[] = [
+  { name: 'shippingFee', label: 'Shipping fee', prefix: '₫', min: 0, max: 1_000_000 },
+  {
+    name: 'lowStockThreshold',
+    label: 'Low-stock threshold',
+    hint: 'Applies to every book.',
+    min: 0,
+    max: 1000,
+  },
+  {
+    name: 'returnWindowDays',
+    label: 'Return window (days)',
+    hint: 'How long after delivery a customer can request a return.',
+    min: 1,
+    max: 60,
+  },
+  {
+    name: 'refusedRestockDays',
+    label: 'Refused delivery restock (days)',
+    hint: 'How long until refused orders go back into stock.',
+    min: 1,
+    max: 60,
+  },
+  { name: 'bankingQrTtlMinutes', label: 'Bank transfer QR lifetime (minutes)', min: 1, max: 120 },
 ]
 
-/** Tab "Store": thông tin cửa hàng và mặc định cho tồn kho. */
+/** Tab "Store": cấu hình vận hành của cửa hàng. */
 export function StoreSettingsForm({ store }: { store: StoreSettings }) {
-  const form = useFormState({
-    storeName: store.storeName,
-    supportEmail: store.supportEmail,
-    supportPhone: store.supportPhone,
-    currency: store.currency,
-    defaultLowStockThreshold: String(store.defaultLowStockThreshold),
-  })
-  const [nameError, setNameError] = useState<string>()
+  const form = useFormState(
+    Object.fromEntries(FIELDS.map(({ name }) => [name, String(store[name])])) as Record<FieldName, string>,
+  )
+  const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({})
   const [saved, setSaved] = useState(false)
   const save = useAction(settingsApi.updateStore)
 
   async function handleSubmit() {
     setSaved(false)
-    if (!form.values.storeName.trim()) {
-      setNameError('Store name is required.')
-      return
+    const nextErrors: typeof errors = {}
+    for (const { name, min, max } of FIELDS) {
+      const text = form.values[name].trim()
+      const value = Number(text)
+      if (text === '' || !Number.isInteger(value) || value < min || value > max) {
+        nextErrors[name] = `Enter a whole number from ${min} to ${max}.`
+      }
     }
-    setNameError(undefined)
-    const ok = await save.run({
-      ...form.values,
-      storeName: form.values.storeName.trim(),
-      defaultLowStockThreshold: Math.max(0, Number(form.values.defaultLowStockThreshold) || 0),
-    })
-    setSaved(ok)
+    setErrors(nextErrors)
+    if (Object.keys(nextErrors).length > 0) return
+
+    const next = Object.fromEntries(FIELDS.map(({ name }) => [name, Number(form.values[name])]))
+    setSaved(await save.run(next as Record<FieldName, number>))
   }
 
   return (
     <Card>
-      <CardHeader title="Store details" />
+      <CardHeader title="Store settings" />
       <CardBody>
         <Form onSubmit={handleSubmit} className="space-y-4">
           <FormGrid>
-            <Field label="Store name" required error={nameError}>
-              <Input {...form.field('storeName')} />
-            </Field>
-            <Field label="Currency">
-              <Select options={CURRENCY_OPTIONS} {...form.field('currency')} />
-            </Field>
-            <Field label="Support email">
-              <Input type="email" {...form.field('supportEmail')} />
-            </Field>
-            <Field label="Support phone">
-              <Input type="tel" {...form.field('supportPhone')} />
-            </Field>
-            <Field label="Default low-stock threshold" hint="Used for new books when no threshold is set.">
-              <Input type="number" min={0} {...form.field('defaultLowStockThreshold')} />
-            </Field>
+            {FIELDS.map(({ name, label, hint, prefix, min, max }) => (
+              <Field key={name} label={label} hint={hint} error={errors[name]}>
+                <Input type="number" prefix={prefix} min={min} max={max} step={1} {...form.field(name)} />
+              </Field>
+            ))}
           </FormGrid>
           <FormError message={save.error} />
           <div className="flex items-center justify-end gap-4 pt-2">
