@@ -1,21 +1,21 @@
 // Signed-in customer queries for Server Components (Account + My Orders modules).
 // They read the session cookie, so pages using them render behind a <Suspense> boundary.
-import type { Address, Order, OrderDetail, PaymentMethod, User } from "@/types/order";
-import { isNotFound } from "./client";
+import type { Address, BankAccount, Order, OrderDetail, User } from "@/types/order";
+import { ApiError, isNotFound } from "./client";
 import type {
   AddressDto,
-  OrderConfirmationDto,
-  OrderDetailDto,
-  OrderSummaryDto,
-  PaymentMethodDto,
+  BankAccountDto,
+  MemberOrderDetailDto,
+  MemberOrderDto,
+  PlacedOrderDto,
   UserProfileDto,
 } from "./dto";
-import { toAddress, toOrder, toOrderDetail, toPaymentMethod, toUser } from "./mappers";
-import { userRequest } from "./server";
+import { toAddress, toOrder, toOrderDetail, toUser } from "./mappers";
+import { userRequest, visitorRequest } from "./server";
 
-/** GET /me */
+/** GET /auth/me */
 export async function getCurrentUser(): Promise<User> {
-  const { data } = await userRequest<UserProfileDto>("/me");
+  const { data } = await userRequest<UserProfileDto>("/auth/me");
   return toUser(data);
 }
 
@@ -24,46 +24,59 @@ export interface OrderList {
   total: number;
 }
 
-/** GET /me/orders (newest first, largest page the API allows). */
+/** GET /users/me/orders (newest first, largest page the API allows). */
 export async function getOrders(): Promise<OrderList> {
-  const { data, meta } = await userRequest<OrderSummaryDto[]>("/me/orders", {
-    query: { status: "all", page: 1, limit: 50 },
+  const { data, meta } = await userRequest<MemberOrderDto[]>("/users/me/orders", {
+    query: { page: 1, limit: 100 },
   });
   return { orders: data.map(toOrder), total: meta?.total ?? data.length };
 }
 
-/** GET /me/orders/{id} — accepts a uuid or an order number. */
-export async function getOrderById(id: string): Promise<OrderDetail | undefined> {
+/** GET /users/me/orders/{orderNumber} */
+export async function getOrderByNumber(orderNumber: string): Promise<OrderDetail | undefined> {
   try {
-    const { data } = await userRequest<OrderDetailDto>(`/me/orders/${encodeURIComponent(id)}`);
+    const { data } = await userRequest<MemberOrderDetailDto>(
+      `/users/me/orders/${encodeURIComponent(orderNumber)}`,
+    );
     return toOrderDetail(data);
   } catch (error) {
-    if (isNotFound(error)) return undefined;
+    // 422: not an order number at all.
+    if (isNotFound(error) || (error instanceof ApiError && error.status === 422)) return undefined;
     throw error;
   }
 }
 
-/** GET /orders/confirmation/{orderNumber} */
-export async function getOrderConfirmation(orderNumber: string): Promise<OrderConfirmationDto | undefined> {
+/** GET /orders/confirmation/{orderNumber} — guests need the tracking token they got with the order. */
+export async function getOrderConfirmation(
+  orderNumber: string,
+  token: string | undefined,
+): Promise<PlacedOrderDto | undefined> {
   try {
-    const { data } = await userRequest<OrderConfirmationDto>(
+    const { data } = await visitorRequest<PlacedOrderDto>(
       `/orders/confirmation/${encodeURIComponent(orderNumber)}`,
+      { query: { token } },
     );
     return data;
   } catch (error) {
-    if (isNotFound(error)) return undefined;
+    if (isNotFound(error) || (error instanceof ApiError && error.status === 422)) return undefined;
     throw error;
   }
 }
 
-/** GET /me/addresses */
+/** GET /users/me/addresses */
 export async function getAddresses(): Promise<Address[]> {
-  const { data } = await userRequest<AddressDto[]>("/me/addresses");
+  const { data } = await userRequest<AddressDto[]>("/users/me/addresses");
   return data.map(toAddress);
 }
 
-/** GET /me/payment-methods */
-export async function getPaymentMethods(): Promise<PaymentMethod[]> {
-  const { data } = await userRequest<PaymentMethodDto[]>("/me/payment-methods");
-  return data.map(toPaymentMethod);
+/** GET /users/me/bank-accounts */
+export async function getBankAccounts(): Promise<BankAccount[]> {
+  const { data } = await userRequest<BankAccountDto[]>("/users/me/bank-accounts");
+  return data.map(({ id, bankName, accountNumber, accountName, isDefault }) => ({
+    id,
+    bankName,
+    accountNumber,
+    accountName,
+    isDefault,
+  }));
 }

@@ -1,36 +1,29 @@
 import type { CoverStyle } from "./book";
 
+export type CartWarning = "price_changed" | "out_of_stock" | "insufficient_stock" | "unavailable";
+
 export interface CartItem {
   /** Cart line id, used by PATCH/DELETE /cart/items/{itemId}. */
   id: string;
   bookId: string;
   slug: string;
   title: string;
-  authorName: string;
-  format: string;
   price: number;
   quantity: number;
   lineSubtotal: number;
+  /** Ticked for checkout. */
+  selected: boolean;
+  warning?: CartWarning;
   cover: CoverStyle;
   coverUrl?: string;
 }
 
-export interface CartSummary {
-  itemCount: number;
-  subtotal: number;
-  shipping: number;
-  discount: number;
-  tax: number;
-  total: number;
-  freeShippingThreshold: number;
-  qualifiesFreeShipping: boolean;
-}
-
 export interface Cart {
   items: CartItem[];
-  savedForLater: CartItem[];
-  promo?: { code: string; discount: number };
-  summary: CartSummary;
+  /** Number of copies in the cart. */
+  itemCount: number;
+  /** Total of the ticked lines, before shipping and discount. */
+  selectedSubtotal: number;
 }
 
 /** The parts of an address the UI prints. Saved addresses and order addresses both fit. */
@@ -38,41 +31,36 @@ export interface PostalAddress {
   fullName: string;
   phone: string;
   line1: string;
-  line2?: string;
-  district?: string;
-  city: string;
-  state?: string;
-  postalCode: string;
-  country: string;
 }
 
 export interface Address extends PostalAddress {
   id: string;
   label: string;
-  ward?: string;
-  handlingNote?: string;
   isDefault: boolean;
 }
 
-export type PaymentBrand = "visa" | "mastercard" | "amex";
-
-export interface PaymentMethod {
+export interface BankAccount {
   id: string;
-  brand: PaymentBrand;
-  last4: string;
-  holder: string;
-  expiry: string;
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
   isDefault: boolean;
-  label?: string;
 }
 
-export type OrderStatus = "processing" | "shipped" | "delivered" | "cancelled";
+export type OrderStatus =
+  | "pending_payment"
+  | "pending_confirmation"
+  | "confirmed"
+  | "shipping"
+  | "delivery_refused"
+  | "delivered"
+  | "completed"
+  | "cancelled"
+  | "returned";
 
 export interface OrderItem {
   bookId: string;
   title: string;
-  authorName: string;
-  format: string;
   price: number;
   quantity: number;
   cover: CoverStyle;
@@ -100,27 +88,31 @@ export interface Order {
 export interface OrderDetail extends Order {
   subtotal: number;
   shipping: number;
-  tax: number;
   discount: number;
   shippingAddress: PostalAddress;
-  shippingMethod: string;
   paymentSummary: string;
   timeline: OrderTimelineStep[];
+  /** Set while a bank transfer is awaited. */
+  transfer?: BankTransfer;
+}
+
+export interface BankTransfer {
+  amount: number;
+  reference: string;
+  /** Null once the QR code has expired. */
+  qrCodeUrl: string | null;
+  expiresAt: string | null;
 }
 
 export interface TrackedOrder {
   orderNumber: string;
-  status: string;
-  estimatedDelivery?: string;
-  carrier?: string;
-  waybill?: string;
+  status: OrderStatus;
   timeline: OrderTimelineStep[];
 }
 
 export interface User {
   id: string;
   fullName: string;
-  displayName: string;
   email: string;
   phone: string;
   memberSince: string;

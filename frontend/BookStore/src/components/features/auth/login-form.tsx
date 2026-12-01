@@ -5,21 +5,15 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/common/button";
 import { Field } from "@/components/common/input";
-import { login, verifyTwoFactor } from "@/lib/api/auth";
-import { errorMessage } from "@/lib/api/client";
+import { login } from "@/lib/api/auth";
+import { ApiError, errorMessage } from "@/lib/api/client";
+import { leaveTo, safeNextPath } from "@/lib/auth/session";
 
 export function LoginForm() {
   const router = useRouter();
   const next = useSearchParams().get("next");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [twoFactor, setTwoFactor] = useState<{ token: string; remember: boolean } | null>(null);
-
-  function finish() {
-    // Only follow same-site relative paths to avoid open redirects.
-    router.push(next?.startsWith("/") && !next.startsWith("//") ? next : "/account");
-    router.refresh();
-  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -34,53 +28,17 @@ export function LoginForm() {
     setSubmitting(true);
     setError(null);
     try {
-      const result = await login(email, password, remember);
-      if (result.status === "2fa") {
-        setTwoFactor({ token: result.twoFactorToken, remember });
-        setSubmitting(false);
+      await login(email, password, remember);
+      leaveTo(safeNextPath(next));
+    } catch (err) {
+      // The backend has just emailed a new code.
+      if (err instanceof ApiError && err.code === "EMAIL_NOT_VERIFIED") {
+        router.push(`/verify-email?email=${encodeURIComponent(email)}`);
         return;
       }
-      finish();
-    } catch (err) {
       setError(errorMessage(err, "Email or password is incorrect."));
       setSubmitting(false);
     }
-  }
-
-  async function handleVerify(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!twoFactor) return;
-    const code = String(new FormData(event.currentTarget).get("code") ?? "").trim();
-    setSubmitting(true);
-    setError(null);
-    try {
-      await verifyTwoFactor(twoFactor.token, code, twoFactor.remember);
-      finish();
-    } catch (err) {
-      setError(errorMessage(err, "That code is not valid."));
-      setSubmitting(false);
-    }
-  }
-
-  if (twoFactor) {
-    return (
-      <form onSubmit={handleVerify} className="space-y-4">
-        <p className="text-sm text-muted">Enter the 6-digit code from your authenticator or SMS.</p>
-        <Field
-          label="Verification code"
-          name="code"
-          inputMode="numeric"
-          autoComplete="one-time-code"
-          pattern="\d{6}"
-          maxLength={6}
-          required
-        />
-        {error && <p className="text-xs text-[#9a3a2a]">{error}</p>}
-        <Button type="submit" size="lg" className="w-full" disabled={submitting}>
-          {submitting ? "Verifying…" : "Verify"}
-        </Button>
-      </form>
-    );
   }
 
   return (

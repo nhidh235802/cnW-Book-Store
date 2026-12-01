@@ -1,19 +1,21 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Field } from "@/components/common/input";
-import { requestPasswordReset, resetPassword, validateResetToken } from "@/lib/api/auth";
+import { requestPasswordReset, resetPassword } from "@/lib/api/auth";
 import { SimpleRequestForm } from "./simple-request-form";
 
-/** POST /auth/forgot-password */
+/** POST /auth/forgot-password, then on to the code form. */
 export function ForgotPasswordForm() {
+  const router = useRouter();
   return (
     <SimpleRequestForm
-      submitLabel="Send reset link"
-      successMessage="If an account exists for that email, a reset link is on its way. Check your inbox."
+      submitLabel="Send reset code"
+      successMessage="If an account exists for that email, a reset code is on its way. Check your inbox."
       onSubmit={async (data) => {
-        await requestPasswordReset(String(data.get("email") ?? "").trim());
+        const email = String(data.get("email") ?? "").trim();
+        await requestPasswordReset(email);
+        router.push(`/reset-password?email=${encodeURIComponent(email)}`);
       }}
     >
       <Field label="Email" name="email" type="email" autoComplete="email" required />
@@ -21,43 +23,39 @@ export function ForgotPasswordForm() {
   );
 }
 
-/** GET /auth/reset-password/validate, then POST /auth/reset-password with the ?token= from the email link. */
+/** POST /auth/reset-password with the six-digit code from the email. */
 export function ResetPasswordForm() {
-  const token = useSearchParams().get("token") ?? "";
-  const [check, setCheck] = useState<{ token: string; valid: boolean; email?: string }>();
-
-  useEffect(() => {
-    if (!token) return;
-    let active = true;
-    validateResetToken(token)
-      .then((result) => active && setCheck({ token, valid: result.valid, email: result.email }))
-      .catch(() => active && setCheck({ token, valid: false }));
-    return () => {
-      active = false;
-    };
-  }, [token]);
-
-  if (!token || (check?.token === token && !check.valid)) {
-    return (
-      <p className="rounded-[3px] bg-cream px-4 py-3 text-sm text-muted">
-        This reset link is invalid or has expired. Please request a new one.
-      </p>
-    );
-  }
-
+  const email = useSearchParams().get("email") ?? "";
   return (
     <SimpleRequestForm
       submitLabel="Update password"
       successMessage="Your password has been updated. You can now sign in."
       onSubmit={async (data) => {
-        const newPassword = String(data.get("password") ?? "");
-        const confirmPassword = String(data.get("confirm") ?? "");
-        if (newPassword !== confirmPassword) return "Passwords do not match.";
-        await resetPassword(token, newPassword, confirmPassword);
+        const text = (name: string) => String(data.get(name) ?? "");
+        if (text("password") !== text("confirm")) return "Passwords do not match.";
+        await resetPassword(text("email").trim(), text("otp").trim(), text("password"));
       }}
     >
-      {check?.email && <p className="text-xs text-muted">Resetting the password for {check.email}</p>}
-      <Field label="New password" name="password" type="password" autoComplete="new-password" minLength={8} required />
+      <Field label="Email" name="email" type="email" autoComplete="email" defaultValue={email} required />
+      <Field
+        label="Reset code"
+        name="otp"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        pattern="[0-9]{6}"
+        maxLength={6}
+        hint="The six-digit code we emailed you."
+        required
+      />
+      <Field
+        label="New password"
+        name="password"
+        type="password"
+        autoComplete="new-password"
+        minLength={8}
+        hint="At least 8 characters, with at least one letter and one number."
+        required
+      />
       <Field label="Confirm password" name="confirm" type="password" autoComplete="new-password" minLength={8} required />
     </SimpleRequestForm>
   );

@@ -16,12 +16,13 @@ export default async function AccountPage() {
     getAddresses(),
   ]);
   const defaultAddress = addresses.find((address) => address.isDefault);
-  const totalSpent = orders.reduce((sum, order) => sum + order.total, 0);
-  const booksOwned = orders.flatMap((order) => order.items).reduce((sum, item) => sum + item.quantity, 0);
+  const received = orders.filter((order) => order.status === "delivered" || order.status === "completed");
+  const totalSpent = received.reduce((sum, order) => sum + order.total, 0);
+  const booksOwned = received.flatMap((order) => order.items).reduce((sum, item) => sum + item.quantity, 0);
 
   return (
     <AccountSection
-      title={`Welcome back, ${user.displayName}`}
+      title={`Welcome back, ${user.fullName}`}
       description={`Member since ${formatDate(user.memberSince)}`}
     >
       <div className="grid gap-4 sm:grid-cols-3">
@@ -56,9 +57,9 @@ export default async function AccountPage() {
           <p className="eyebrow">Default address</p>
           {defaultAddress ? (
             <p className="mt-3 text-sm leading-relaxed text-muted">
-              {defaultAddress.line1}
+              {defaultAddress.fullName}
               <br />
-              {defaultAddress.city}, {defaultAddress.country}
+              {defaultAddress.line1}
             </p>
           ) : (
             <p className="mt-3 text-sm text-muted">No default address yet.</p>

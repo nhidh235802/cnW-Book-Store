@@ -1,21 +1,32 @@
 import Link from "next/link";
 import { BookCover } from "@/components/common/book-cover";
+import { ORDER_STATUS_LABELS } from "@/lib/api/mappers";
 import { formatDate } from "@/lib/utils/format-date";
 import { formatPrice } from "@/lib/utils/format-price";
 import { cn } from "@/lib/utils/cn";
 import type { Order, OrderStatus } from "@/types/order";
 
+const PENDING = "bg-accent-soft text-[#7a5a1f]";
+const MOVING = "bg-[#e3ecf3] text-[#24506f]";
+const DONE = "bg-[#e3efe4] text-[#2f6a3a]";
+const STOPPED = "bg-[#f4e1dc] text-[#9a3a2a]";
+
 const statusStyles: Record<OrderStatus, string> = {
-  processing: "bg-accent-soft text-[#7a5a1f]",
-  shipped: "bg-[#e3ecf3] text-[#24506f]",
-  delivered: "bg-[#e3efe4] text-[#2f6a3a]",
-  cancelled: "bg-[#f4e1dc] text-[#9a3a2a]",
+  pending_payment: PENDING,
+  pending_confirmation: PENDING,
+  confirmed: MOVING,
+  shipping: MOVING,
+  delivered: DONE,
+  completed: DONE,
+  delivery_refused: STOPPED,
+  cancelled: STOPPED,
+  returned: STOPPED,
 };
 
 export function OrderStatusBadge({ status }: { status: OrderStatus }) {
   return (
-    <span className={cn("rounded-full px-2.5 py-0.5 text-[11px] font-medium capitalize", statusStyles[status])}>
-      {status}
+    <span className={cn("rounded-full px-2.5 py-0.5 text-[11px] font-medium", statusStyles[status])}>
+      {ORDER_STATUS_LABELS[status]}
     </span>
   );
 }
@@ -33,7 +44,7 @@ export function OrderCard({ order }: { order: Order }) {
           <BookCover
             key={item.bookId}
             title={item.title}
-            authorName={item.authorName}
+            authorName=""
             cover={item.cover}
             image={item.coverUrl}
             className="w-12 ring-2 ring-surface"

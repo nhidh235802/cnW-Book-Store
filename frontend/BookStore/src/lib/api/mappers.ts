@@ -3,14 +3,13 @@ import type { BlogPost, BlogPostDetail } from "@/types/blog";
 import type { Author, Book, BookDetail, Category, CoverStyle, Review } from "@/types/book";
 import type {
   Address,
+  BankTransfer,
   Cart,
   CartItem,
   Order,
   OrderDetail,
-  OrderItem,
   OrderTimelineStep,
-  PaymentMethod,
-  PostalAddress,
+  OrderStatus,
   TrackedOrder,
   User,
 } from "@/types/order";
@@ -23,13 +22,10 @@ import type {
   CartDto,
   CartItemDto,
   CategoryDto,
-  OrderDetailDto,
-  OrderItemDto,
-  OrderSummaryDto,
-  PaymentMethodDto,
+  MemberOrderDetailDto,
+  MemberOrderDto,
+  PlacedOrderDto,
   ReviewDto,
-  ShippingAddressDto,
-  TimelineStepDto,
   TrackOrderDto,
   UserProfileDto,
 } from "./dto";
@@ -71,6 +67,7 @@ export function coverFor(id: string): CoverStyle {
 const LANGUAGES: Record<string, string> = { vi: "Tiếng Việt", en: "English" };
 
 export function toBook(dto: BookSummaryDto): Book {
+  // Cart lines and wishlist entries come without authors.
   const authors = dto.authors ?? [];
   const onSale = dto.salePrice != null && dto.salePrice < dto.price;
   const price = dto.salePrice ?? dto.price;
@@ -79,7 +76,7 @@ export function toBook(dto: BookSummaryDto): Book {
     slug: dto.slug,
     title: dto.title,
     authorId: authors[0]?.id,
-    authorName: authors.map((author) => author.name).join(", ") || "Unknown author",
+    authorName: authors.map((author) => author.name).join(", ") || (dto.authors ? "Unknown author" : ""),
     format: "",
     price,
     originalPrice: onSale ? dto.price : undefined,
@@ -171,37 +168,27 @@ export function toBlogPostDetail(dto: BlogPostDto): BlogPostDetail {
 // ---- Cart ------------------------------------------------------------------
 
 function toCartItem(dto: CartItemDto): CartItem {
-  const book = toBook(dto.book);
+  const { id: bookId, slug, title, price, cover, coverUrl } = toBook(dto.book);
   return {
     id: dto.id,
-    bookId: book.id,
-    slug: book.slug,
-    title: book.title,
-    authorName: book.authorName,
-    format: dto.format,
-    price: dto.unitPrice,
+    bookId,
+    slug,
+    title,
+    price,
     quantity: dto.quantity,
-    lineSubtotal: dto.lineSubtotal,
-    cover: book.cover,
-    coverUrl: book.coverUrl,
+    lineSubtotal: price * dto.quantity,
+    selected: dto.selected,
+    warning: dto.warning,
+    cover,
+    coverUrl,
   };
 }
 
 export function toCart(dto: CartDto): Cart {
   return {
     items: dto.items.map(toCartItem),
-    savedForLater: (dto.savedForLater ?? []).map(toCartItem),
-    promo: dto.promo ?? undefined,
-    summary: {
-      itemCount: dto.summary.itemCount,
-      subtotal: dto.summary.subtotal,
-      shipping: dto.summary.shipping,
-      discount: dto.summary.discount,
-      tax: dto.summary.tax,
-      total: dto.summary.total,
-      freeShippingThreshold: dto.summary.freeShippingThreshold,
-      qualifiesFreeShipping: dto.summary.qualifiesFreeShipping,
-    },
+    itemCount: dto.items.reduce((sum, item) => sum + item.quantity, 0),
+    selectedSubtotal: dto.selectedSubtotal,
   };
 }
 
@@ -211,120 +198,109 @@ export function toUser(dto: UserProfileDto): User {
   return {
     id: dto.id,
     fullName: dto.fullName,
-    displayName: dto.displayName || dto.fullName,
     email: dto.email,
     phone: dto.phone ?? "",
-    memberSince: dto.memberSince,
+    memberSince: dto.createdAt,
     avatarUrl: dto.avatarUrl ?? undefined,
-  };
-}
-
-function toPostalAddress(dto: ShippingAddressDto | AddressDto): PostalAddress {
-  return {
-    fullName: dto.fullName,
-    phone: dto.phone,
-    line1: dto.line1,
-    line2: dto.line2 ?? undefined,
-    district: "district" in dto ? dto.district : undefined,
-    city: dto.city,
-    state: dto.state ?? undefined,
-    postalCode: dto.postalCode,
-    country: dto.country,
   };
 }
 
 export function toAddress(dto: AddressDto): Address {
   return {
-    ...toPostalAddress(dto),
     id: dto.id,
-    label: dto.label,
-    ward: dto.ward,
-    handlingNote: dto.handlingNote ?? undefined,
+    label: dto.label ?? "Address",
+    fullName: dto.recipientName,
+    phone: dto.phone,
+    line1: dto.addressLine,
     isDefault: dto.isDefault,
-  };
-}
-
-export function toPaymentMethod(dto: PaymentMethodDto): PaymentMethod {
-  return {
-    id: dto.id,
-    brand: dto.brand,
-    last4: dto.last4,
-    holder: dto.holderName,
-    expiry: `${String(dto.expMonth).padStart(2, "0")}/${String(dto.expYear).slice(-2)}`,
-    isDefault: dto.isDefault,
-    label: dto.label ?? undefined,
   };
 }
 
 // ---- Orders ----------------------------------------------------------------
 
-function toOrderItem(dto: OrderItemDto): OrderItem {
-  return {
-    bookId: dto.bookId,
-    title: dto.title,
-    authorName: dto.author,
-    format: dto.format,
-    price: dto.unitPrice,
-    quantity: dto.quantity,
-    cover: coverFor(dto.bookId),
-    coverUrl: dto.coverUrl ?? undefined,
-  };
-}
-
-export function toOrder(dto: OrderSummaryDto): Order {
-  return {
-    id: dto.id,
-    orderNumber: dto.orderNumber,
-    date: dto.placedAt,
-    status: dto.status,
-    total: dto.total,
-    shipToName: dto.shipToName,
-    items: dto.items.map(toOrderItem),
-  };
-}
-
-function toTimeline(steps: TimelineStepDto[] | undefined): OrderTimelineStep[] {
-  return (steps ?? []).map((step) => ({ ...step, at: step.at ?? undefined }));
-}
-
-const PAYMENT_LABELS: Record<string, string> = {
-  card: "Card",
-  paypal: "PayPal",
-  cod: "Cash on delivery",
-  apple_pay: "Apple Pay",
-  google_pay: "Google Pay",
+export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  pending_payment: "Awaiting payment",
+  pending_confirmation: "Awaiting confirmation",
+  confirmed: "Confirmed",
+  shipping: "Shipping",
+  delivery_refused: "Delivery refused",
+  delivered: "Delivered",
+  completed: "Completed",
+  cancelled: "Cancelled",
+  returned: "Returned",
 };
 
-export function paymentLabel(payment: { method: string; brand?: string | null; last4?: string | null }) {
-  if (payment.last4) {
-    const brand = payment.brand ? payment.brand[0].toUpperCase() + payment.brand.slice(1) : "Card";
-    return `${brand} ending ${payment.last4}`;
-  }
-  return PAYMENT_LABELS[payment.method] ?? payment.method;
+export function toOrder(dto: MemberOrderDto): Order {
+  return {
+    // The API looks orders up by number.
+    id: dto.orderNumber,
+    orderNumber: dto.orderNumber,
+    date: dto.createdAt,
+    status: dto.status,
+    total: dto.totalAmount,
+    shipToName: dto.recipientName,
+    items: dto.items.map((item) => ({
+      bookId: item.bookId,
+      title: item.title,
+      price: item.unitPrice,
+      quantity: item.quantity,
+      cover: coverFor(item.bookId),
+      coverUrl: item.coverUrl ?? undefined,
+    })),
+  };
 }
 
-export function toOrderDetail(dto: OrderDetailDto): OrderDetail {
+function toTimeline(events: { status: OrderStatus; at: string }[]): OrderTimelineStep[] {
+  return events.map((event) => ({
+    step: event.status,
+    title: ORDER_STATUS_LABELS[event.status],
+    description: "",
+    at: event.at,
+    state: "done",
+  }));
+}
+
+const PAYMENT_LABELS: Record<MemberOrderDto["method"], string> = {
+  cod: "Cash on delivery",
+  banking: "Bank transfer",
+};
+
+const PAYMENT_STATUS_LABELS: Record<MemberOrderDto["paymentStatus"], string> = {
+  pending: "awaiting payment",
+  success: "paid",
+  failed: "failed",
+  expired: "expired",
+  refunded: "refunded",
+};
+
+export function paymentSummary(payment: Pick<MemberOrderDto, "method" | "paymentStatus">) {
+  return `${PAYMENT_LABELS[payment.method]} · ${PAYMENT_STATUS_LABELS[payment.paymentStatus]}`;
+}
+
+/** Transfer details while the bank payment is still awaited. */
+export function pendingTransfer(order: PlacedOrderDto | MemberOrderDto): BankTransfer | undefined {
+  if (order.status !== "pending_payment" || !order.transferRef) return undefined;
+  return {
+    amount: order.totalAmount,
+    reference: order.transferRef,
+    qrCodeUrl: order.qrExpired ? null : order.qrCodeUrl,
+    expiresAt: order.expiresAt,
+  };
+}
+
+export function toOrderDetail(dto: MemberOrderDetailDto): OrderDetail {
   return {
     ...toOrder(dto),
-    subtotal: dto.summary.subtotal,
-    shipping: dto.summary.shipping,
-    tax: dto.summary.tax,
-    discount: dto.summary.discount,
-    total: dto.summary.total,
-    shippingAddress: toPostalAddress(dto.shippingAddress),
-    shippingMethod: dto.shippingMethod ? `${dto.shippingMethod.name} · ${dto.shippingMethod.eta}` : "",
-    paymentSummary: `${paymentLabel(dto.payment)} · ${dto.payment.status}`,
+    subtotal: dto.subtotal,
+    shipping: dto.shippingFee,
+    discount: dto.discountAmount,
+    shippingAddress: { fullName: dto.recipientName, phone: dto.recipientPhone, line1: dto.shippingAddress },
+    paymentSummary: paymentSummary(dto),
     timeline: toTimeline(dto.timeline),
+    transfer: pendingTransfer(dto),
   };
 }
 
 export function toTrackedOrder(dto: TrackOrderDto): TrackedOrder {
-  return {
-    orderNumber: dto.orderNumber,
-    status: dto.status,
-    estimatedDelivery: dto.estimatedDelivery ?? undefined,
-    carrier: dto.carrier ?? undefined,
-    waybill: dto.waybill ?? undefined,
-    timeline: toTimeline(dto.timeline),
-  };
+  return { orderNumber: dto.orderNumber, status: dto.status, timeline: toTimeline(dto.timeline) };
 }

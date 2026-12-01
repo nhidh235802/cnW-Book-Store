@@ -7,20 +7,7 @@ import { onSessionChange } from "@/lib/auth/session";
 import type { Cart } from "@/types/order";
 import { createRemoteStore } from "./remote-store";
 
-export const EMPTY_CART: Cart = {
-  items: [],
-  savedForLater: [],
-  summary: {
-    itemCount: 0,
-    subtotal: 0,
-    shipping: 0,
-    discount: 0,
-    tax: 0,
-    total: 0,
-    freeShippingThreshold: 0,
-    qualifiesFreeShipping: false,
-  },
-};
+const EMPTY_CART: Cart = { items: [], itemCount: 0, selectedSubtotal: 0 };
 
 interface CartState {
   cart: Cart;
@@ -68,23 +55,19 @@ export function useCart() {
 
   return {
     items: cart.items,
-    summary: cart.summary,
-    promo: cart.promo,
-    count: cart.summary.itemCount,
+    selectedSubtotal: cart.selectedSubtotal,
+    count: cart.itemCount,
     loading: status === "idle" || status === "loading",
     pending,
     error,
     reload: load,
-    /** Replace the cart with one returned by another endpoint (e.g. wishlist → cart). */
-    setCart: (next: Cart) => store.set({ cart: next, status: "ready", pending: false }),
     addItem: (bookId: string, quantity = 1) => mutate(() => cartApi.addCartItem(bookId, quantity)),
     updateQuantity: (itemId: string, quantity: number) =>
       quantity < 1
         ? mutate(() => cartApi.removeCartItem(itemId))
-        : mutate(() => cartApi.updateCartItem(itemId, quantity)),
+        : mutate(() => cartApi.updateCartItem(itemId, { quantity })),
+    setSelected: (itemId: string, selected: boolean) => mutate(() => cartApi.updateCartItem(itemId, { selected })),
     removeItem: (itemId: string) => mutate(() => cartApi.removeCartItem(itemId)),
     clear: () => mutate(cartApi.clearCart),
-    applyPromo: (code: string) => mutate(() => cartApi.applyPromo(code)),
-    removePromo: () => mutate(cartApi.removePromo),
   };
 }

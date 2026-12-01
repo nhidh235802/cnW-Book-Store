@@ -2,19 +2,20 @@
 
 import { useSyncExternalStore } from "react";
 import { errorMessage } from "@/lib/api/client";
-import { addToWishlist, fetchWishlist, removeFromWishlist, type WishlistEntry } from "@/lib/api/me";
+import { addToWishlist, fetchWishlist, removeFromWishlist } from "@/lib/api/me";
 import { isSignedIn, onSessionChange } from "@/lib/auth/session";
+import type { Book } from "@/types/book";
 import { createRemoteStore } from "./remote-store";
 
 interface WishlistState {
-  entries: WishlistEntry[];
+  books: Book[];
   /** Book ids, updated optimistically before the API answers. */
   ids: string[];
   status: "idle" | "loading" | "ready" | "error";
   error?: string;
 }
 
-const INITIAL: WishlistState = { entries: [], ids: [], status: "idle" };
+const INITIAL: WishlistState = { books: [], ids: [], status: "idle" };
 
 function load() {
   if (!isSignedIn()) {
@@ -23,7 +24,7 @@ function load() {
   }
   store.set((s) => ({ ...s, status: s.status === "ready" ? "ready" : "loading" }));
   fetchWishlist()
-    .then((entries) => store.set({ entries, ids: entries.map((e) => e.book.id), status: "ready" }))
+    .then((books) => store.set({ books, ids: books.map((book) => book.id), status: "ready" }))
     .catch((error) => store.set((s) => ({ ...s, status: "error", error: errorMessage(error) })));
 }
 
@@ -46,7 +47,7 @@ async function remove(bookId: string) {
   store.set((s) => ({
     ...s,
     ids: s.ids.filter((id) => id !== bookId),
-    entries: s.entries.filter((e) => e.book.id !== bookId),
+    books: s.books.filter((book) => book.id !== bookId),
     error: undefined,
   }));
   try {
@@ -57,12 +58,12 @@ async function remove(bookId: string) {
   }
 }
 
-/** The signed-in user's wishlist (Wishlist module of the API). Guests have an empty list. */
+/** The signed-in user's wishlist (favorites in the API). Guests have an empty list. */
 export function useWishlist() {
-  const { entries, ids, status, error } = useSyncExternalStore(store.subscribe, store.read, store.getServerSnapshot);
+  const { books, ids, status, error } = useSyncExternalStore(store.subscribe, store.read, store.getServerSnapshot);
 
   return {
-    entries,
+    books,
     loading: status === "idle" || status === "loading",
     error,
     has: (bookId: string) => ids.includes(bookId),

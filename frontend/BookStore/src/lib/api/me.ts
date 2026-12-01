@@ -1,90 +1,77 @@
 // Account mutations and wishlist calls made from client components (User role).
+import type { Address, BankAccount } from "@/types/order";
 import type { Book } from "@/types/book";
-import type { Cart } from "@/types/order";
-import { api } from "./browser";
-import type { AddressDto, CartDto, PaymentMethodDto, UserProfileDto, WishlistItemDto } from "./dto";
-import { toBook, toCart } from "./mappers";
+import { api, browserRequest } from "./browser";
+import type { AddressDto, BankAccountDto, FavoriteDto, UserProfileDto } from "./dto";
+import { toAddress, toBook } from "./mappers";
 
-/** PATCH /me */
-export function updateProfile(input: { fullName?: string; displayName?: string; phone?: string }) {
-  return api.patch<UserProfileDto>("/me", input);
+/** PATCH /users/me */
+export function updateProfile(input: { fullName: string; phone: string | null }) {
+  return api.patch<UserProfileDto>("/users/me", input);
 }
 
-/** POST /me/change-password */
-export function changePassword(currentPassword: string, newPassword: string, confirmPassword: string) {
-  return api.post<{ message: string }>("/me/change-password", { currentPassword, newPassword, confirmPassword });
-}
+// ---- Addresses -------------------------------------------------------------
 
 export interface AddressInput {
-  label: string;
-  fullName: string;
+  label: string | null;
+  recipientName: string;
   phone: string;
-  line1: string;
-  line2?: string | null;
-  ward?: string;
-  district?: string;
-  city: string;
-  state?: string | null;
-  postalCode: string;
-  country: string;
-  handlingNote?: string | null;
-  isDefault?: boolean;
+  addressLine: string;
+  isDefault: boolean;
 }
 
-/** POST /me/addresses */
-export function createAddress(input: AddressInput) {
-  return api.post<AddressDto>("/me/addresses", input);
+/** POST /users/me/addresses */
+export async function createAddress(input: AddressInput): Promise<Address> {
+  return toAddress(await api.post<AddressDto>("/users/me/addresses", input));
 }
 
-/** POST /me/addresses/{id}/set-default */
+/** PATCH /users/me/addresses/{id}/default */
 export function setDefaultAddress(id: string) {
-  return api.post<AddressDto>(`/me/addresses/${id}/set-default`);
+  return api.patch<AddressDto>(`/users/me/addresses/${id}/default`);
 }
 
-/** DELETE /me/addresses/{id} */
+/** DELETE /users/me/addresses/{id} */
 export function deleteAddress(id: string) {
-  return api.delete<void>(`/me/addresses/${id}`);
+  return api.delete<unknown>(`/users/me/addresses/${id}`);
 }
 
-/** POST /me/payment-methods/{id}/set-default */
-export function setDefaultPaymentMethod(id: string) {
-  return api.post<PaymentMethodDto>(`/me/payment-methods/${id}/set-default`);
+// ---- Bank accounts (refunds) -----------------------------------------------
+
+export type BankAccountInput = Omit<BankAccount, "id">;
+
+/** POST /users/me/bank-accounts */
+export function createBankAccount(input: BankAccountInput) {
+  return api.post<BankAccountDto>("/users/me/bank-accounts", input);
 }
 
-/** DELETE /me/payment-methods/{id} */
-export function deletePaymentMethod(id: string) {
-  return api.delete<void>(`/me/payment-methods/${id}`);
+/** PATCH /users/me/bank-accounts/{id}/default */
+export function setDefaultBankAccount(id: string) {
+  return api.patch<BankAccountDto>(`/users/me/bank-accounts/${id}/default`);
+}
+
+/** DELETE /users/me/bank-accounts/{id} */
+export function deleteBankAccount(id: string) {
+  return api.delete<unknown>(`/users/me/bank-accounts/${id}`);
 }
 
 // ---- Wishlist --------------------------------------------------------------
 
-export interface WishlistEntry {
-  book: Book;
-  note?: string;
-  addedAt: string;
+/** GET /users/me/favorites (every page, newest first). */
+export async function fetchWishlist(): Promise<Book[]> {
+  const load = (page: number) =>
+    browserRequest<FavoriteDto[]>("/users/me/favorites", { query: { page, limit: 100 } });
+  const first = await load(1);
+  const pages = [first];
+  for (let page = 2; page <= (first.meta?.totalPages ?? 1); page++) pages.push(await load(page));
+  return pages.flatMap((page) => page.data.map((favorite) => toBook(favorite.book)));
 }
 
-/** GET /me/wishlist (largest page the API allows). */
-export async function fetchWishlist(): Promise<WishlistEntry[]> {
-  const items = await api.get<WishlistItemDto[]>("/me/wishlist", { filter: "all", sort: "added_desc", limit: 50 });
-  return items.map((item) => ({
-    book: { ...toBook(item.book), ...(item.stockStatus && { stockStatus: item.stockStatus }) },
-    note: item.note ?? undefined,
-    addedAt: item.addedAt,
-  }));
-}
-
-/** POST /me/wishlist */
+/** PUT /users/me/favorites/{bookId} */
 export function addToWishlist(bookId: string) {
-  return api.post<WishlistItemDto>("/me/wishlist", { bookId });
+  return api.put<unknown>(`/users/me/favorites/${bookId}`);
 }
 
-/** DELETE /me/wishlist/{bookId} */
+/** DELETE /users/me/favorites/{bookId} */
 export function removeFromWishlist(bookId: string) {
-  return api.delete<void>(`/me/wishlist/${bookId}`);
-}
-
-/** POST /me/wishlist/{bookId}/move-to-cart */
-export async function moveWishlistItemToCart(bookId: string, quantity = 1): Promise<Cart> {
-  return toCart(await api.post<CartDto>(`/me/wishlist/${bookId}/move-to-cart`, { quantity }));
+  return api.delete<unknown>(`/users/me/favorites/${bookId}`);
 }

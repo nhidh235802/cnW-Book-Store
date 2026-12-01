@@ -32,7 +32,7 @@ export function Header() {
       <div className="bg-sand">
         <div className="container-page flex h-8 items-center justify-center sm:justify-start">
           <p className="text-label font-medium tracking-[0.55px] text-muted uppercase">
-            Free shipping on orders over $50
+            Cash on delivery for members · Bank transfer for everyone
           </p>
         </div>
       </div>
