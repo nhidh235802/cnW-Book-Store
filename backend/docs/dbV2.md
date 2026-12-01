@@ -688,7 +688,59 @@ Chạy lần đầu (trong thư mục `backend/`):
 npx supabase init                      # tạo supabase/config.toml, giữ nguyên thư mục migrations
 npx supabase login
 npx supabase link --project-ref <project-ref>
-npx supabase db push                   # áp dụng toàn bộ 8 file migration lên Supabase
+npx supabase db push                   # áp dụng toàn bộ migration lên Supabase
 ```
 
 > **Quy tắc:** Sau khi đã `db push` lên môi trường dùng chung/production, bất kỳ thay đổi schema nào trong tương lai mới bắt buộc phải tạo file migration mới (`008...`) dùng `ALTER TABLE`.
+
+## 8. Tiến độ API backend (01/12/2026)
+
+Đây là ảnh chụp tiến độ code hiện tại, bổ sung cho đặc tả nghiệp vụ và schema ở các mục trước. API dùng prefix `/api/v1`; danh sách route, DTO request/response, lỗi và ví dụ chi tiết nằm trong [API.md](API.md) và Swagger tại `/docs`.
+
+| Module | Trạng thái | API/luồng đã có |
+|---|---|---|
+| System và Auth | Hoàn tất | Health/settings; đăng ký, xác thực OTP, đăng nhập, refresh/logout, hồ sơ đang đăng nhập; cổng Auth Admin riêng |
+| Catalog public | Hoàn tất | 16 GET cho home, gợi ý tìm kiếm, sách, facets, danh mục, tác giả, nhà xuất bản và review đã duyệt |
+| Catalog Admin | Hoàn tất | CRUD sách, danh mục, tác giả, nhà xuất bản, lookups và upload ảnh sách |
+| Cart | Hoàn tất | 7 API giỏ hàng Guest/Member, cập nhật/xóa, merge và áp dụng coupon |
+| Checkout & Order | Hoàn tất phần quote/đặt/tra cứu | 5 route gồm payment methods, quote, tạo đơn, confirmation và tra cứu đơn Guest; QR banking được tạo với `expiresAt` |
+| Member | Hoàn tất 30 API | Hồ sơ, địa chỉ, ngân hàng, đơn, favorites, review, complaints, trả hàng/hoàn tiền, lịch sử giao dịch và upload ảnh |
+| Admin nghiệp vụ | Hoàn tất | Quản lý users/customers, orders, reviews, inventory/import, coupons, reports, complaints/returns, audit/settings, dashboard/search |
+| Blog & Content | Hoàn tất 28 API chính | Blog public và Admin CMS, trang About/FAQ/chính sách, contact, newsletter và bài blog đã lưu; reply contact được xem trong hệ thống, không gửi email |
+
+### 8.1 Review: luồng API và trường dữ liệu
+
+- Member gửi review bằng `POST /books/{bookId}/reviews`, trong đó `bookId` là UUID. Body: `rating` bắt buộc từ 1–5; `title?`, `content?`, `imageUrls?` tùy chọn (tối đa 5 ảnh). Ảnh phải thuộc bucket/thư mục của chính Member.
+- Review được tạo ở trạng thái `pending`. Không bắt buộc đã mua; `is_verified_purchase` được chụp theo đơn `delivered`/`completed` của chính người đó có chứa sách.
+- `unique (user_id, book_id)` giới hạn một review mỗi Member/sách kể cả khi review đã bị từ chối. Không có API sửa/xóa.
+- Member đọc danh sách tại `GET /users/me/reviews` (có lọc status/sort) và chi tiết tại `GET /users/me/reviews/{id}`; chi tiết gồm lý do từ chối.
+- Admin xem thống kê/danh sách/chi tiết, duyệt hoặc từ chối qua `/admin/reviews`; từ chối cần lý do. Duyệt/từ chối được audit; từ chối gửi email `review-rejected`.
+- Public chỉ đọc review `approved` qua `GET /books/{slug}/reviews`; có lọc số sao, có ảnh, đã mua và phân trang. Trigger tính lại `rating_avg`/`rating_count` chỉ từ review đã duyệt.
+
+**Route review cần hợp nhất:** hiện code đăng ký đồng thời `POST /books/:bookId/reviews` trong MemberModule và `POST /books/:slug/reviews` trong ContentModule. Hai route có cùng mẫu URL POST; route Content còn bỏ qua bước xác thực quyền sở hữu ảnh. API canonical là route Member dùng UUID. Cần gỡ/hợp nhất route Content trước khi coi gửi review là ổn định; xem ghi chú ở mục 5.20 `API.md`.
+
+### 8.2 Blog, trang tĩnh, liên hệ và newsletter
+
+| API | Trường dữ liệu chính | Nghiệp vụ |
+|---|---|---|
+| `POST /admin/blog/posts`, `PATCH /admin/blog/posts/{id}` | `title`, `slug`, `content`; tùy chọn `excerpt`, `coverImageUrl`, `topic`, `tags[]`, `status`, `isFeatured` | Admin tạo/cập nhật bài; status draft/published/archived. Xem công khai qua `GET /blog/posts`, `/featured`, `/popular`, `/{slug}` |
+| `POST /admin/pages`, `PATCH /admin/pages/{id}` | `slug`, `title`, `content` | Admin cập nhật trang About/FAQ/chính sách; Guest đọc `GET /pages/{slug}` |
+| `POST /contact` | `name`, `email`, `subject`, `message`; `phone?` | Guest/Member gửi; Guest nhận token tra cứu, Member xem trong tài khoản |
+| `POST /admin/contact-messages/{id}/reply` | `reply` | Lưu phản hồi để người gửi xem trong hệ thống; không gửi email |
+| `POST /newsletter/subscribe` | `email` | Đăng ký ngay, không gửi email xác nhận; trả token hủy |
+| `POST /newsletter/unsubscribe` | `token` | Hủy đăng ký; DB chỉ lưu hash token |
+| `/me/saved-articles` | `postId` trên POST/DELETE; `page`, `limit` trên GET | Member lưu bài blog; đây không phải tính năng lưu sách mua sau |
+
+### 8.3 API và tác vụ còn lại
+
+| Hạng mục | Trạng thái / việc còn thiếu |
+|---|---|
+| Webhook SePay | Chưa có route nhận webhook, xác thực chữ ký và áp dụng kết quả giao dịch vào `payments`/`orders`. Để cuối theo quyết định nhóm |
+| S07 — hết hạn QR | Chưa có worker BullMQ tự hủy đơn banking, hoàn kho/coupon, cập nhật payment và lịch sử sau khi QR hết hạn |
+| S08 — không nhận hàng | Chưa có worker tự chuyển đơn `delivery_refused` quá hạn sang `returned` và hoàn kho |
+| S09 — tự hoàn tất | Chưa có worker chuyển đơn `delivered` sang `completed` sau hạn trả hàng nếu không có yêu cầu trả |
+| Thanh toán lại | Schema cho phép `failed → pending` trước `expires_at`, nhưng hiện chưa có API/service endpoint dành riêng; cần chốt khi triển khai payment/webhook |
+| Gợi ý (M15/S05) | P2, hoãn; chưa có endpoint và xử lý bằng thuật toán |
+| Tính năng ngoài phạm vi hiện tại | Thông báo trong ứng dụng, wishlist mở rộng/lưu sách mua sau, 2FA/Google Login, đọc thử và book requests không triển khai |
+
+Như vậy, backend đã hoàn tất phần lớn API nghiệp vụ và các màn quản trị. Phần lớn còn lại nằm ở xử lý thanh toán thực nhận và tự động hóa trạng thái đơn; route Review nêu ở mục 8.1 cần được dọn trước khi nhóm tích hợp FE.

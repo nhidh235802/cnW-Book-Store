@@ -1,10 +1,12 @@
 # API — Book Store
 
-**15/11/2026 — Bổ sung 30 API Member:** hồ sơ/địa chỉ, đơn hàng, yêu thích, review, khiếu nại, trả hàng/hoàn tiền, ngân hàng/giao dịch và upload ảnh. Xem [mục 5.18](#518-member--30-api-mới-15112026) và [ghi chú bàn giao](MEMBER_NOTES.md). Chưa triển khai webhook SePay và các worker.
+**Cập nhật 01/12/2026:** API Auth, Catalog, Cart, Checkout cơ bản, Member, Admin và Blog/Content đã có. Phần còn lại tập trung vào webhook SePay và các worker tự động S07/S08/S09. Bảng trạng thái tổng thể và ghi chú route review được đặt ở [mục 5.20](#520-tiến-độ-backend-và-phần-còn-lại); thiết kế nghiệp vụ/schema xem [dbV2.md](dbV2.md).
+
+**15/11/2026 — Bổ sung 30 API Member:** hồ sơ/địa chỉ, đơn hàng, yêu thích, review, khiếu nại, trả hàng/hoàn tiền, ngân hàng/giao dịch và upload ảnh. Xem [mục 5.19](#519-member--30-api-mới-15112026) và [ghi chú bàn giao](MEMBER_NOTES.md). Chưa triển khai webhook SePay và các worker.
 
 **09/11/2026 - Xong Catalog cho khách và người dùng đăng nhập**
 
-**26/11/2026 - Thêm 29 endpoint Blog, trang tĩnh, liên hệ, newsletter, quản lý nội dung Admin và gửi review thành viên.** Chi tiết tại mục 5.6 và 5.18.
+**26/11/2026 - Thêm 28 endpoint Blog/Content** (blog, trang tĩnh, liên hệ, newsletter và Admin CMS). Review thành viên thuộc nhóm Member ở mục 5.19.
 
 Session này bổ sung 16 endpoint `GET` dưới `/api/v1`. [Mục 5.6](#56-catalog--khách--user) mô tả query và response cho từng route.
 
@@ -162,7 +164,7 @@ Mọi endpoint nằm sau `/api/v1`. **Role:** `Public` = không cần token · `
 | Admin / Uploads | Admin | POST | `/admin/uploads/test/{bucket}` | Upload thử vào một bucket | Path: `bucket='books'\|'avatars'\|'reviews'\|'support-evidence'` | `multipart/form-data`: `file*` (jpeg/png/webp) | `201` `{"data":{"bucket":"books","value":"https://<project>.supabase.co/storage/v1/object/public/books/test/a1b2c3d4.webp"}}` | `401`<br>`403`<br>`413 PAYLOAD_TOO_LARGE` > 10MB<br>`422 VALIDATION_ERROR` (`bucket` không tồn tại; `file` thiếu / sai loại / vượt giới hạn bucket) | Bucket public trả URL; `support-evidence` (private) trả đường dẫn tương đối (vd `test/a1b2c3d4.webp`). Giới hạn: books/reviews 5MB, avatars 2MB, support-evidence 10MB. File nằm trong `test/` — xóa tay sau khi thử |
 | Admin / Uploads | Admin | GET | `/admin/uploads/test/signed-url` | Sinh Signed URL xem ảnh private | Query: `path*` (đường dẫn trong `support-evidence`) | — | `200` `{"data":{"url":"https://<project>.supabase.co/storage/v1/object/sign/support-evidence/test/a1b2c3d4.webp?token=…"}}` | `401`<br>`403`<br>`422 VALIDATION_ERROR` (`path` thiếu hoặc không tồn tại) | URL hết hạn sau 30 phút |
 
-Module sau: webhook SePay, worker hủy đơn quá hạn, cập nhật hồ sơ / địa chỉ / tài khoản ngân hàng (API user-side). Toàn bộ API Admin còn lại (quản trị trạng thái đơn, duyệt reviews, kho/nhập kho, coupon, báo cáo, complaints, returns, audit logs, settings, dashboard, tìm nhanh) đã xong — xem mục 5.9–5.17.
+Các API profile/địa chỉ/ngân hàng và toàn bộ nhóm Admin đã được bổ sung ở các mục 5.9–5.17 và 5.19. Các phần backend còn lại hiện được tổng hợp ở mục 5.20.
 
 ---
 
@@ -170,7 +172,7 @@ Module sau: webhook SePay, worker hủy đơn quá hạn, cập nhật hồ sơ 
 
 Catalog hỗ trợ đăng nhập tùy chọn: không gửi Authorization thì là guest; nếu gửi phải là Bearer token hợp lệ, nếu sai/hết hạn/thu hồi trả `401 UNAUTHORIZED`. Khi nhận diện user, mọi `BookCard` có thêm `isFavorited`; guest không có field này. Swagger khai báo cả lựa chọn anonymous và Bearer.
 
-Các endpoint đọc Catalog bên dưới là GET, không nhận body. Thành viên gửi cảm nhận bằng POST `/books/{slug}/reviews` (body được ghi rõ trong bảng). Response theo envelope chung; endpoint có path trả thêm 404 `NOT_FOUND` nếu đối tượng không tồn tại hoặc sách không công khai. Shape chi tiết xem Swagger và `FE_BE_CONTRACT.md`.
+Các endpoint đọc Catalog bên dưới là GET, không nhận body. Thành viên gửi cảm nhận bằng `POST /books/{bookId}/reviews` ở mục 5.19. Response theo envelope chung; endpoint có path trả thêm 404 `NOT_FOUND` nếu đối tượng không tồn tại hoặc sách không công khai. Shape chi tiết xem Swagger và `FE_BE_CONTRACT.md`.
 
 | Endpoint | Query | Response trong `data` |
 |---|---|---|
@@ -182,7 +184,6 @@ Các endpoint đọc Catalog bên dưới là GET, không nhận body. Thành vi
 | `/books/{slug}` | — | `BookDetail`, gồm tối đa 5 sách liên quan; tăng `viewCount` nguyên tử |
 | `/books/{slug}/related` | `limit` mặc định 5, từ 1–20 | `BookCard[]` |
 | GET `/books/{slug}/reviews` | `rating` 1–5, `hasImage`, `verifiedOnly`, `sort=created_desc\|created_asc`, `page`, `limit` | `ReviewView[]` + `meta`, chỉ `approved` |
-| POST `/books/{slug}/reviews` (User) | Body: `rating` (1–5), `title?`, `content?`, `imageUrls?` (≤ 5) | Tạo review `pending`; mỗi thành viên một review/sách; không cần đã mua; không có API sửa/xóa |
 | `/categories` | — | `CategoryNode[]`, cây danh mục |
 | `/categories/{slug}` | — | `CategoryNode` và con trực tiếp |
 | `/categories/{slug}/books` | Bộ lọc sách; categoryId lấy từ path | `BookCard[]` + `meta`, gồm sách ở danh mục con |
@@ -200,7 +201,7 @@ Các endpoint đọc Catalog bên dưới là GET, không nhận body. Thành vi
 - Related: ưu tiên cùng danh mục, tiếp theo cùng tác giả; sau đó bán chạy và ID. Loại chính sách đang xem; không có ứng viên trả `[]`.
 - `verifiedOnly=true` chỉ review đã mua; `false` chỉ review chưa mua; bỏ query để lấy cả hai. `hasImage` có cách dùng tương tự. Không hỗ trợ sort helpful.
 - `/home` chưa có hero/banner. Bán chạy theo `soldCount` toàn thời gian, không phải xu hướng 30 ngày. Mới về dựa trên `createdAt`, không phải năm xuất bản.
-- Catalog chưa triển khai CRUD admin, quản lý kho, đọc thử, `/search` tổng hợp và book requests. Gửi review thành viên dùng `POST /books/{slug}/reviews`; admin duyệt tại mục 5.12.
+- Catalog guest chỉ gồm các API đọc ở bảng trên. CRUD sách, danh mục/tác giả/NXB, kho và duyệt review do các module Admin; gửi review do Member. Đọc thử và book requests chưa làm; `/search` tổng hợp không có trong phạm vi, chỉ có `/search/suggestions`.
 
 ### 5.7 Cart — 7 API (10/11/2026)
 
@@ -420,7 +421,7 @@ Lỗi chuẩn: `401` token sai/thiếu hoặc token tra cứu không hợp lệ;
 
 `review-rejected` `{bookTitle, reason}`, `return-decision` `{orderCode, approved, refundAmount?, note?}` — xem `mail/templates/index.ts`.
 
-### 5.18 Member — 30 API mới (15/11/2026)
+### 5.19 Member — 30 API mới (15/11/2026)
 
 Tất cả cần Bearer access token. Dữ liệu được giới hạn theo người đang đăng nhập; không nhận `userId` từ client. ID không thuộc người dùng trả chung 404. Route dưới đây nằm sau `/api/v1`. Swagger có DTO request/response và lỗi; [ghi chú triển khai và kiểm thử](MEMBER_NOTES.md).
 
@@ -472,6 +473,34 @@ Tất cả cần Bearer access token. Dữ liệu được giới hạn theo ng�
 **Lịch sử giao dịch.** `kind=payment` lấy payments (kể cả pending/failed/expired/refunded); `kind=refund` lấy return_requests approved/completed, amount là refund_amount. Bản ghi payment giữ nguyên số tiền thanh toán ban đầu, bản ghi refund là số tiền hoàn không gồm ship; không cộng hai loại này làm doanh thu. `at` là paidAt/createdAt với payment, refundTransferredAt/reviewedAt/createdAt với refund. Không cần bảng giao dịch riêng.
 
 **Triển khai.** Không thêm thư viện, biến môi trường hoặc migration. Dùng schema và bốn bucket Storage hiện có. Đã sửa cách đọc kết quả UPDATE RETURNING ở Admin Returns/Orders để hoàn kho đúng và chặn ghi lịch sử khi cập nhật không tác động dòng nào. Webhook SePay, thanh toán lại và các worker S07/S08/S09 vẫn chưa triển khai.
+
+### 5.20 Tiến độ backend và phần còn lại
+
+Tình trạng rà theo controller/module hiện có ngày 01/12/2026. Chi tiết route, request/response và lỗi nằm trong các mục phía trên và Swagger (`/docs`).
+
+| Nhóm | Tiến độ hiện tại | API / dữ liệu chính |
+|---|---|---|
+| Hệ thống, Auth, User/Admin auth | Hoàn tất | Health/settings; đăng ký, OTP, login/refresh/logout, hồ sơ auth và cổng Admin — mục 5.1–5.4 |
+| Catalog công khai | Hoàn tất | 16 GET cho home/search suggestions, sách, danh mục, tác giả, NXB — mục 5.6 |
+| Catalog Admin | Hoàn tất | CRUD sách, danh mục, tác giả, NXB, lookups và upload ảnh sách — mục 5.9–5.10 |
+| Cart | Hoàn tất | 7 API giỏ Guest/Member, merge, promo — mục 5.7 |
+| Checkout & Order | Hoàn tất phần tạo/tra cứu đơn | 5 route: payment methods, quote, place order, confirmation, guest tracking — mục 5.8. Tạo QR và thời hạn QR đã có; chưa có webhook hoặc worker hết hạn |
+| Member | Hoàn tất 30 API | Hồ sơ/địa chỉ/ngân hàng, đơn, favorites, review, complaints, returns/refund, transactions và upload — mục 5.19 |
+| Admin nghiệp vụ | Hoàn tất | Orders/customers, review moderation, inventory/import, coupons, reports, complaints/returns, audit/settings, dashboard/search — mục 5.9–5.17 |
+| Blog, Content | Hoàn tất 28 endpoint | Blog public/Admin, trang tĩnh, contact, newsletter, saved articles và hộp thư Member — mục 5.18. Reply contact chỉ hiện trong hệ thống, không gửi email |
+
+**Trường dữ liệu cần tra theo API:** Member review nhận `rating` (1–5), `title?`, `content?`, `imageUrls?` (tối đa 5); trả `id`, `bookId`, `rating`, `title`, `content`, `imageUrls`, `isVerifiedPurchase`, `status`, `createdAt`. Bài blog nhận `title`, `slug`, `content` và tùy chọn `excerpt`, `coverImageUrl`, `topic`, `tags`, `status`, `isFeatured`. Trang tĩnh nhận `slug`, `title`, `content`; contact nhận `name`, `email`, `phone?`, `subject`, `message`; newsletter nhận `email` và trả token hủy. DTO/giới hạn đầy đủ được khai báo trong Swagger và phần route tương ứng.
+
+**Còn phải làm hoặc chốt:**
+
+- Webhook SePay: xác minh chữ ký, ghi nhận sự kiện idempotent và cập nhật payment/order theo đặc tả mục 3.2 của `dbV2.md`.
+- Worker S07: QR banking hết hạn → hủy đơn, hoàn kho/coupon và cập nhật payment/lịch sử.
+- Worker S08: đơn `delivery_refused` quá hạn → `returned`, hoàn kho và ghi lịch sử.
+- Worker S09: tự hoàn tất đơn `delivered` sau thời hạn nếu không có yêu cầu trả hàng.
+- Thanh toán lại khi payment `failed`: schema cho phép `failed → pending` trước `expires_at`, nhưng hiện chưa có API/service route chuyên biệt; chốt lại nếu còn cần sau khi webhook được làm.
+- P2 gợi ý sản phẩm (M15/S05) còn hoãn; thông báo trong ứng dụng, wishlist mở rộng, 2FA/Google Login, đọc thử và book requests không thuộc phạm vi hiện tại.
+
+**Cảnh báo route Review:** code hiện có cả `POST /books/:bookId/reviews` trong MemberModule và `POST /books/:slug/reviews` trong ContentModule. Hai route có cùng mẫu URL với phương thức POST. API canonical là route Member dùng UUID ở mục 5.19; cần gỡ hoặc hợp nhất route Content dùng slug trước khi coi việc gửi review là ổn định, vì nhánh Content không chạy bước kiểm tra ảnh thuộc về người gửi.
 
 ## 6. Schemas dùng chung
 
