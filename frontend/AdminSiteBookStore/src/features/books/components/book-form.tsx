@@ -7,15 +7,14 @@ import { useFormState } from '@/hooks/use-form-state'
 import { statusOptions } from '@/lib/status'
 import type { BookFormOptions } from '../api'
 import {
-  DEFAULT_BOOK_EXTRAS,
+  DEFAULT_BOOK_DETAILS,
   toBookFormValues,
   toBookInput,
   validateBookForm,
-  type BookExtras,
   type BookFormErrors,
 } from '../book-form-model'
 import { PUBLICATION_STATUS } from '../constants'
-import type { Book, BookInput } from '../types'
+import type { Book, BookDetails, BookInput } from '../types'
 import { BookDetailsDialog } from './book-details-dialog'
 import { CoverPicker } from './cover-picker'
 
@@ -37,17 +36,16 @@ export function BookForm({ book, options, submitLabel, pending, error, onSubmit 
   const form = useFormState(toBookFormValues(book))
   const [errors, setErrors] = useState<BookFormErrors>({})
   const [coverUrl, setCoverUrl] = useState(book?.coverUrl ?? null)
-  const [extras, setExtras] = useState<BookExtras>(
-    book ? { details: book.details, lowStockThreshold: book.lowStockThreshold } : DEFAULT_BOOK_EXTRAS,
-  )
+  const [details, setDetails] = useState<BookDetails>(book?.details ?? DEFAULT_BOOK_DETAILS)
+  const [uploading, setUploading] = useState(false)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const isEdit = book !== undefined
 
   function handleSubmit() {
-    const nextErrors = validateBookForm(form.values)
+    const nextErrors = validateBookForm(form.values, details)
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length === 0) {
-      onSubmit(toBookInput(form.values, extras, coverUrl))
+      onSubmit(toBookInput(form.values, details, coverUrl, book))
     }
   }
 
@@ -65,25 +63,32 @@ export function BookForm({ book, options, submitLabel, pending, error, onSubmit 
               <CardHeader title="Book information" />
               <CardBody className="space-y-4">
                 <Field label="Title" required error={errors.title}>
-                  <Input placeholder="Enter book title" {...control('title')} />
+                  <Input placeholder="Enter book title" maxLength={255} {...control('title')} />
                 </Field>
                 <FormGrid>
-                  <Field label="SKU" required error={errors.sku} hint={isEdit ? 'SKU cannot be changed.' : undefined}>
-                    <Input placeholder="Enter SKU" disabled={isEdit} {...control('sku')} />
-                  </Field>
-                  <Field label="Category" required error={errors.categoryId}>
+                  <Field
+                    label="Category"
+                    required
+                    error={errors.categoryId}
+                    hint={othersHint(book?.categoryIds, 'category')}
+                  >
                     <Select placeholder="Select category" options={options.categories} {...control('categoryId')} />
                   </Field>
+                  <Field label="Author" required error={errors.authorId} hint={othersHint(book?.authorIds, 'author')}>
+                    <Select placeholder="Select author" options={options.authors} {...control('authorId')} />
+                  </Field>
                 </FormGrid>
-                <Field label="Author" required error={errors.authorId}>
-                  <Select placeholder="Select author" options={options.authors} {...control('authorId')} />
-                </Field>
                 <FormGrid>
                   <Field label="Price" required error={errors.price}>
-                    <Input prefix="$" type="number" min={0} step="0.01" placeholder="0.00" {...control('price')} />
+                    <Input prefix="₫" type="number" min={0} step={1} placeholder="0" {...control('price')} />
                   </Field>
-                  <Field label="Stock" required error={errors.stock}>
-                    <Input type="number" min={0} step={1} {...control('stock')} />
+                  <Field
+                    label="Stock"
+                    required
+                    error={errors.stock}
+                    hint={isEdit ? 'Change stock in Inventory.' : undefined}
+                  >
+                    <Input type="number" min={0} step={1} disabled={isEdit} {...control('stock')} />
                   </Field>
                 </FormGrid>
               </CardBody>
@@ -97,7 +102,13 @@ export function BookForm({ book, options, submitLabel, pending, error, onSubmit 
           <Card className="self-start">
             <CardHeader title="Cover" />
             <CardBody className="space-y-6">
-              <CoverPicker value={coverUrl} title={form.values.title} onChange={setCoverUrl} />
+              <CoverPicker
+                value={coverUrl}
+                title={form.values.title}
+                onChange={setCoverUrl}
+                uploading={uploading}
+                onUploadingChange={setUploading}
+              />
               <Field label="Publication status">
                 <Select options={statusOptions(PUBLICATION_STATUS)} {...form.field('status')} />
               </Field>
@@ -112,14 +123,26 @@ export function BookForm({ book, options, submitLabel, pending, error, onSubmit 
           <ButtonLink to={paths.books} variant="secondary">
             Cancel
           </ButtonLink>
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending || uploading}>
             {pending ? 'Saving…' : submitLabel}
           </Button>
         </Card>
       </Form>
 
       {/* Đặt ngoài <Form> để không bị lồng form */}
-      <BookDetailsDialog open={detailsOpen} value={extras} onClose={() => setDetailsOpen(false)} onDone={setExtras} />
+      <BookDetailsDialog
+        open={detailsOpen}
+        value={details}
+        publishers={options.publishers}
+        onClose={() => setDetailsOpen(false)}
+        onDone={setDetails}
+      />
     </>
   )
+}
+
+/** Sách có nhiều tác giả/danh mục: form chỉ sửa mục đầu, báo rõ các mục còn lại được giữ. */
+function othersHint(ids: readonly string[] | undefined, noun: string): string | undefined {
+  const others = (ids?.length ?? 0) - 1
+  return others > 0 ? `${others} additional ${noun} link(s) will be kept.` : undefined
 }

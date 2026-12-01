@@ -6,16 +6,15 @@ export const PROMOTION_STATUS: StatusConfig<PromotionStatus> = {
   active: { label: 'Active', tone: 'success' },
   scheduled: { label: 'Scheduled', tone: 'warning' },
   expired: { label: 'Expired', tone: 'neutral' },
-  inactive: { label: 'Inactive', tone: 'neutral' },
-  draft: { label: 'Draft', tone: 'neutral' },
+  disabled: { label: 'Disabled', tone: 'neutral' },
 }
 
 export const DISCOUNT_TYPE_OPTIONS: { value: DiscountType; label: string }[] = [
   { value: 'percent', label: 'Percentage (%)' },
-  { value: 'fixed', label: 'Fixed amount ($)' },
+  { value: 'fixed', label: 'Fixed amount (₫)' },
 ]
 
-/** 10% → "10% OFF", $5 → "$5.00 OFF" */
+/** 10% → "10% OFF", 50000 → "50.000 ₫ OFF" */
 export function formatDiscount(promotion: Pick<Promotion, 'discountType' | 'discountValue'>): string {
   return promotion.discountType === 'percent'
     ? `${promotion.discountValue}% OFF`

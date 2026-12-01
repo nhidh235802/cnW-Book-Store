@@ -16,7 +16,7 @@ function buildConfig(books: readonly BookRow[]): ListViewConfig<BookRow> {
   const categoryNames = [...new Set(books.map((book) => book.categoryName))].sort()
 
   return {
-    searchText: (book) => `${book.title} ${book.authorName} ${book.id}`,
+    searchText: (book) => `${book.title} ${book.authorName}`,
     tabs: [
       { value: 'all', label: 'All' },
       { value: 'low', label: 'Low stock', predicate: (book) => stockLevel(book) === 'low_stock' },
@@ -48,7 +48,7 @@ export function InventoryPage() {
     {
       key: 'book',
       header: 'Book',
-      render: (book) => <CellTitle title={book.title} subtitle={`${book.authorName} · ${book.id}`} />,
+      render: (book) => <CellTitle title={book.title} subtitle={book.authorName} />,
     },
     { key: 'category', header: 'Category', render: (book) => book.categoryName },
     { key: 'stock', header: 'Stock', render: (book) => book.stock },

@@ -1,6 +1,10 @@
-import { NavLink } from 'react-router'
+import { useState } from 'react'
+import { NavLink, useNavigate } from 'react-router'
+import { LogOut } from 'lucide-react'
+import { paths } from '@/app/paths'
 import { Avatar } from '@/components/ui/avatar'
 import { cn } from '@/lib/cn'
+import { session } from '@/lib/http'
 import { NAV_GROUPS } from './nav-items'
 
 interface SidebarProps {
@@ -48,7 +52,43 @@ export function Sidebar({ adminName, onNavigate }: SidebarProps) {
           <p className="truncate text-sm font-medium">Administrator</p>
           <p className="truncate text-xs text-white/60">{adminName}</p>
         </div>
+        <SignOutButton />
       </div>
     </aside>
+  )
+}
+
+function SignOutButton() {
+  const navigate = useNavigate()
+  const [pending, setPending] = useState(false)
+  const [failed, setFailed] = useState(false)
+
+  async function handleClick() {
+    setPending(true)
+    setFailed(false)
+    try {
+      await session.logout()
+      navigate(paths.login)
+    } catch (cause) {
+      // Phiên đã hết sẵn → cũng coi như đã đăng xuất.
+      if (cause instanceof Response) navigate(paths.login)
+      else setFailed(true)
+    } finally {
+      setPending(false)
+    }
+  }
+
+  const label = failed ? 'Sign out failed, try again' : 'Sign out'
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      disabled={pending}
+      onClick={handleClick}
+      className={cn('ml-auto rounded-md p-2 hover:text-white', failed ? 'text-danger-bg' : 'text-white/60')}
+    >
+      <LogOut className="size-4" />
+    </button>
   )
 }

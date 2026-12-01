@@ -5,7 +5,7 @@ import { Card, CardBody, CardHeader } from '@/components/ui/card'
 import { formatCurrency } from '@/lib/format'
 
 const LEGEND = [
-  { label: 'Revenue ($)', color: 'var(--color-brand-600)' },
+  { label: 'Revenue (₫)', color: 'var(--color-brand-600)' },
   { label: 'Order Volume', color: 'var(--color-neutral-bg)' },
 ]
 

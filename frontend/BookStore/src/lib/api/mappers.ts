@@ -16,9 +16,7 @@ import type {
 } from "@/types/order";
 import type {
   AddressDto,
-  AuthorDetailDto,
-  AuthorSummaryDto,
-  BlogPostDetailDto,
+  AuthorDto,
   BlogPostDto,
   BookDetailDto,
   BookSummaryDto,
@@ -70,121 +68,104 @@ export function coverFor(id: string): CoverStyle {
 
 // ---- Catalogue -------------------------------------------------------------
 
-const BADGE_LABELS: Record<string, string> = {
-  first_edition: "First Edition",
-  signed: "Signed",
-  import: "Import",
-  collectors_edition: "Collector’s Edition",
-};
-
-function badgeLabel(badge: string) {
-  return BADGE_LABELS[badge] ?? badge.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-}
+const LANGUAGES: Record<string, string> = { vi: "Tiếng Việt", en: "English" };
 
 export function toBook(dto: BookSummaryDto): Book {
+  const authors = dto.authors ?? [];
+  const onSale = dto.salePrice != null && dto.salePrice < dto.price;
+  const price = dto.salePrice ?? dto.price;
   return {
     id: dto.id,
     slug: dto.slug,
     title: dto.title,
-    subtitle: dto.subtitle ?? undefined,
-    authorId: dto.authors[0]?.id,
-    authorName: dto.authors.map((author) => author.name).join(", ") || "Unknown author",
-    categoryId: dto.category?.id,
-    categoryName: dto.category?.name,
-    format: dto.format,
-    price: dto.price,
-    originalPrice: dto.originalPrice ?? undefined,
-    rating: dto.rating ?? 0,
+    authorId: authors[0]?.id,
+    authorName: authors.map((author) => author.name).join(", ") || "Unknown author",
+    format: "",
+    price,
+    originalPrice: onSale ? dto.price : undefined,
+    rating: Number(dto.ratingAvg ?? 0),
     reviewCount: dto.ratingCount ?? 0,
-    badge: dto.badges?.[0] ? badgeLabel(dto.badges[0]) : undefined,
-    stockStatus: dto.stockStatus,
+    badge: onSale ? `-${Math.round((1 - price / dto.price) * 100)}%` : undefined,
+    stockStatus: dto.stock > 0 ? "in_stock" : "out_of_stock",
     coverUrl: dto.coverUrl ?? undefined,
     cover: coverFor(dto.id),
   };
 }
 
 export function toBookDetail(dto: BookDetailDto): BookDetail {
-  const year = dto.bibliography?.publicationDate ? new Date(dto.bibliography.publicationDate).getFullYear() : NaN;
+  const category = dto.categories[0];
   return {
     ...toBook(dto),
-    coverUrl: dto.coverUrl ?? dto.images?.find((image) => image.type === "front")?.url,
-    description: dto.synopsis ?? "",
-    stock: dto.stockCount ?? 0,
-    pages: dto.bibliography?.pages ?? 0,
-    publisher: dto.bibliography?.publisher ?? "",
-    publishedYear: Number.isNaN(year) ? undefined : year,
-    language: dto.bibliography?.language ?? "",
-    isbn: dto.bibliography?.isbn13 ?? "",
-    ratingBreakdown: Object.fromEntries(
-      Object.entries(dto.ratingBreakdown ?? {}).map(([stars, percent]) => [Number(stars), percent]),
-    ),
-    recommendPercent: dto.recommendPercent ?? 0,
+    categoryId: category?.id,
+    categoryName: category?.name,
+    categorySlug: category?.slug,
+    coverUrl: dto.coverUrl ?? dto.images[0]?.url,
+    description: dto.description ?? "",
+    stock: dto.stock,
+    pages: dto.pageCount ?? 0,
+    publisher: dto.publisher?.name ?? "",
+    publishedYear: dto.publishYear ?? undefined,
+    language: LANGUAGES[dto.language] ?? dto.language,
+    // Not exposed by the backend; the UI hides or dashes them.
+    isbn: "",
+    ratingBreakdown: {},
+    recommendPercent: 0,
   };
 }
 
 export function toReview(dto: ReviewDto): Review {
   return {
     id: dto.id,
-    userName: dto.user.displayName,
+    userName: dto.author.fullName,
     rating: dto.rating,
-    title: dto.title,
-    content: dto.content,
+    title: dto.title ?? "",
+    content: dto.content ?? "",
     date: dto.createdAt,
-    verifiedPurchase: dto.verifiedPurchase,
+    verifiedPurchase: dto.isVerifiedPurchase,
   };
 }
 
-export function toCategory(dto: CategoryDto): Category {
+export function toCategory(dto: CategoryDto, bookCount = 0): Category {
   return {
     id: dto.id,
     slug: dto.slug,
     name: dto.name,
-    description: dto.description,
-    bookCount: dto.bookCount ?? 0,
+    description: (dto.children ?? []).map((child) => child.name).join(" · "),
+    bookCount,
   };
 }
 
-export function toAuthor(dto: AuthorSummaryDto): Author {
+export function toAuthor(dto: AuthorDto, bookCount = 0): Author {
   return {
     id: dto.id,
     name: dto.name,
-    meta: dto.genre ?? "",
-    bio: dto.tagline ?? "",
-    bookCount: dto.bookCount ?? 0,
+    meta: "",
+    bio: dto.bio ?? "",
+    bookCount,
     photoUrl: dto.avatarUrl ?? undefined,
   };
 }
 
-export function toAuthorDetail(dto: AuthorDetailDto): Author & { title: string; quote: string } {
-  return {
-    id: dto.id,
-    name: dto.name,
-    meta: [dto.nationality, dto.lifespan].filter(Boolean).join(" · "),
-    bio: dto.bio,
-    bookCount: dto.bookCount ?? 0,
-    photoUrl: dto.photoUrl ?? undefined,
-    title: dto.title,
-    quote: dto.quote,
-  };
-}
+const WORDS_PER_MINUTE = 200;
 
 export function toBlogPost(dto: BlogPostDto): BlogPost {
+  const words = dto.content.replace(/<[^>]*>/g, " ").split(/\s+/).filter(Boolean).length;
   return {
     id: dto.id,
     slug: dto.slug,
     title: dto.title,
-    excerpt: dto.excerpt,
-    topic: dto.topic,
-    author: dto.author?.name ?? "",
-    date: dto.publishedAt,
-    readMinutes: dto.readMinutes,
+    excerpt: dto.excerpt ?? "",
+    topic: dto.topic ?? "",
+    author: dto.author?.fullName ?? "",
+    date: dto.publishedAt ?? dto.createdAt,
+    readMinutes: Math.max(1, Math.ceil(words / WORDS_PER_MINUTE)),
     tone: BLOG_TONES[hash(dto.id) % BLOG_TONES.length],
-    imageUrl: dto.coverUrl ?? undefined,
+    imageUrl: dto.coverImageUrl ?? undefined,
   };
 }
 
-export function toBlogPostDetail(dto: BlogPostDetailDto): BlogPostDetail {
-  return { ...toBlogPost(dto), contentHtml: dto.contentHtml ?? "", tags: dto.tags ?? [] };
+export function toBlogPostDetail(dto: BlogPostDto): BlogPostDetail {
+  return { ...toBlogPost(dto), contentHtml: dto.content, tags: dto.tags ?? [] };
 }
 
 // ---- Cart ------------------------------------------------------------------

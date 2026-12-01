@@ -1,5 +1,5 @@
-// Response shapes of the BookStore API (/api/v1), as described in the API specification
-// (sheets "API List" and "Schemas"). Only the fields the storefront reads are listed.
+// Response shapes of the BookStore API (/api/v1). Only the fields the storefront reads are listed.
+// Catalogue and blog shapes follow the backend (backend/FE_BE_CONTRACT.md §5, §9 and src/content).
 
 export interface PageMeta {
   page: number;
@@ -10,129 +10,78 @@ export interface PageMeta {
 
 export type StockStatusDto = "in_stock" | "low_stock" | "out_of_stock";
 
+export interface BriefDto {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+/** Backend BookCard. Cart lines carry a subset without authors and ratings. */
 export interface BookSummaryDto {
   id: string;
   slug: string;
   title: string;
-  subtitle: string | null;
-  authors: { id: string; name: string }[];
-  category: { id: string; name: string } | null;
-  format: string;
-  price: number;
-  originalPrice: number | null;
-  rating: number;
-  ratingCount: number;
   coverUrl: string | null;
-  stockStatus: StockStatusDto;
-  badges: string[];
+  authors?: BriefDto[];
+  /** List price; the selling price is `salePrice ?? price`. */
+  price: number;
+  salePrice: number | null;
+  ratingAvg?: number;
+  ratingCount?: number;
+  stock: number;
 }
 
 export interface BookDetailDto extends BookSummaryDto {
-  discountPercent: number | null;
-  stockCount: number;
-  synopsis: string;
-  images: { type: "front" | "back" | "interior"; url: string }[];
-  bibliography: {
-    publisher: string;
-    publicationDate: string | null;
-    isbn13: string;
-    pages: number;
-    language: string;
-    binding: string;
-  };
-  ratingBreakdown: Record<"1" | "2" | "3" | "4" | "5", number>;
-  recommendPercent: number;
-  availableFormats: { bookId: string; format: string; price: number }[];
+  description: string | null;
+  images: { id: string; url: string; sortOrder: number }[];
+  categories: BriefDto[];
+  publisher: BriefDto | null;
+  pageCount: number | null;
+  publishYear: number | null;
+  language: string;
 }
 
 export interface ReviewDto {
   id: string;
-  user: { displayName: string };
+  author: { id: string; fullName: string; avatarUrl: string | null };
   rating: number;
-  title: string;
-  content: string;
-  verifiedPurchase: boolean;
+  title: string | null;
+  content: string | null;
+  isVerifiedPurchase: boolean;
   createdAt: string;
 }
 
-export interface CategoryDto {
-  id: string;
-  slug: string;
-  name: string;
-  description: string;
-  bookCount: number;
-  group?: string;
-  coverUrl?: string | null;
+/** Node of the two-level category tree. */
+export interface CategoryDto extends BriefDto {
+  parentId: string | null;
+  sortOrder: number;
+  children?: CategoryDto[];
 }
 
-export interface CategoryListDto {
-  items: CategoryDto[];
-  totalDisciplines: number;
-  totalVolumes: number;
+export interface AuthorDto extends BriefDto {
+  bio: string | null;
+  avatarUrl: string | null;
 }
 
-export interface CategoryDetailDto {
-  id: string;
-  slug: string;
-  name: string;
-  description: string;
-}
-
-export interface AuthorSummaryDto {
-  id: string;
-  name: string;
-  tagline?: string;
-  genre?: string;
-  bookCount: number;
-  avatarUrl?: string | null;
-  tags?: string[];
-}
-
-export interface AuthorDetailDto {
-  id: string;
-  name: string;
-  title: string;
-  lifespan: string;
-  quote: string;
-  bio: string;
-  nationality: string;
-  activeEra: string;
-  primaryFocus: string;
-  awards: { name: string; year: number }[];
-  rating: number;
-  bookCount: number;
-  photoUrl: string | null;
-}
-
-export interface SearchDto {
-  books: BookSummaryDto[];
-  authors: { id: string; name: string; bookCount: number }[];
-  collections: { slug: string; name: string; count: number }[];
-}
-
-export interface SearchCountsDto {
-  all: number;
-  books: number;
-  authors: number;
-  collections: number;
+export interface BookFacetsDto {
+  categories: (BriefDto & { count: number })[];
+  authors: (BriefDto & { count: number })[];
+  availability: { value: "in_stock" | "out_of_stock"; count: number }[];
+  priceRange: { min: number | null; max: number | null };
 }
 
 export interface BlogPostDto {
   id: string;
   slug: string;
   title: string;
-  excerpt: string;
-  topic: string;
-  author: { id: string; name: string };
-  coverUrl: string | null;
-  readMinutes: number;
-  publishedAt: string;
-}
-
-export interface BlogPostDetailDto extends BlogPostDto {
-  contentHtml: string;
+  excerpt: string | null;
+  content: string;
+  topic: string | null;
   tags: string[];
-  relatedPosts: BlogPostDto[];
+  author?: { id: string; fullName: string };
+  coverImageUrl: string | null;
+  publishedAt: string | null;
+  createdAt: string;
 }
 
 export interface UserProfileDto {

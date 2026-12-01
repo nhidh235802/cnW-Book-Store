@@ -1,15 +1,16 @@
-export type ReviewStatus = 'pending' | 'published' | 'hidden'
+export type ReviewStatus = 'pending' | 'approved' | 'rejected'
 
 export interface Review {
   id: string
   title: string
   body: string
-  bookId: string
   bookTitle: string
   customerName: string
+  customerEmail: string
+  isVerifiedPurchase: boolean
   /** 1 – 5 */
   rating: number
-  /** ISO date "YYYY-MM-DD" */
   createdAt: string
   status: ReviewStatus
+  rejectReason: string | null
 }

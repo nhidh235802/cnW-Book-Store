@@ -3,6 +3,7 @@
  * Luôn dùng `paths.x` thay vì viết chuỗi "/books/..." rải rác trong code.
  */
 export const paths = {
+  login: '/login',
   dashboard: '/',
 
   books: '/books',

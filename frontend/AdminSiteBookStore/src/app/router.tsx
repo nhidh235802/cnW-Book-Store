@@ -14,6 +14,9 @@ import type { RouteHandle } from './route-handle'
 import { AppLoading } from './app-loading'
 import { RouteError } from './route-error'
 
+import { LoginPage } from '@/features/auth/pages/login-page'
+import { adminLoader, loginLoader } from '@/features/auth/loaders'
+
 import { DashboardPage } from '@/features/dashboard/pages/dashboard-page'
 import { dashboardLoader } from '@/features/dashboard/loaders'
 
@@ -49,8 +52,12 @@ import { settingsLoader } from '@/features/settings/loaders'
 const handle = (value: RouteHandle) => value
 
 const routes: RouteObject[] = [
+  { path: '/login', loader: loginLoader, Component: LoginPage, HydrateFallback: AppLoading },
   {
     path: '/',
+    loader: adminLoader,
+    // Lỗi của chính layout (vd. backend không chạy) – lúc này chưa có sidebar.
+    errorElement: <RouteError />,
     Component: AdminLayout,
     HydrateFallback: AppLoading,
     // Lỗi trong trang con vẫn hiển thị bên trong layout (giữ sidebar/topbar).
@@ -106,7 +113,11 @@ const routes: RouteObject[] = [
                 path: ':id',
                 loader: orderDetailLoader,
                 Component: OrderDetailPage,
-                handle: handle({ crumb: (match) => match.params.id ?? 'Order' }),
+                handle: handle({
+                  crumb: (match) =>
+                    (match.loaderData as Awaited<ReturnType<typeof orderDetailLoader>> | undefined)?.order.code ??
+                    'Order',
+                }),
               },
             ],
           },

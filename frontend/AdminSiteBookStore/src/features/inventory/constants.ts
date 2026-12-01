@@ -1,8 +1,8 @@
-/** Lý do điều chỉnh tồn kho (bắt buộc chọn khi Adjust stock). */
+/** Lý do điều chỉnh tồn kho (bắt buộc chọn khi Adjust stock) – lưu vào ghi chú lịch sử kho. */
 export const STOCK_ADJUSTMENT_REASONS = [
-  { value: 'restock', label: 'Restock from supplier' },
-  { value: 'count', label: 'Inventory count correction' },
-  { value: 'damaged', label: 'Damaged or lost' },
-  { value: 'returned', label: 'Customer return' },
-  { value: 'other', label: 'Other' },
-]
+  'Restock from supplier',
+  'Inventory count correction',
+  'Damaged or lost',
+  'Customer return',
+  'Other',
+].map((reason) => ({ value: reason, label: reason }))

@@ -3,7 +3,7 @@ import { StatusBadge } from '@/components/ui/badge'
 import { ButtonLink } from '@/components/ui/button'
 import { CellTitle, type Column } from '@/components/ui/data-table'
 import { formatCurrency, formatDate } from '@/lib/format'
-import { FULFILLMENT_STATUS, PAYMENT_STATUS, orderItemCount, orderTotal } from '../constants'
+import { FULFILLMENT_STATUS, PAYMENT_STATUS } from '../constants'
 import type { Order } from '../types'
 
 /**
@@ -11,7 +11,7 @@ import type { Order } from '../types'
  * và Customer detail (Order history). Mỗi nơi chọn cột cần dùng qua `pick`.
  */
 const ORDER_COLUMNS = {
-  id: { key: 'id', header: 'Order', render: (order) => <span className="font-medium">{order.id}</span> },
+  id: { key: 'id', header: 'Order', render: (order) => <span className="font-medium">{order.code}</span> },
   customer: {
     key: 'customer',
     header: 'Customer',
@@ -19,8 +19,8 @@ const ORDER_COLUMNS = {
   },
   customerName: { key: 'customerName', header: 'Customer', render: (order) => order.customerName },
   date: { key: 'date', header: 'Date', render: (order) => formatDate(order.placedAt) },
-  items: { key: 'items', header: 'Items', render: (order) => orderItemCount(order) },
-  total: { key: 'total', header: 'Total', align: 'right', render: (order) => formatCurrency(orderTotal(order)) },
+  items: { key: 'items', header: 'Items', render: (order) => order.itemCount },
+  total: { key: 'total', header: 'Total', align: 'right', render: (order) => formatCurrency(order.total) },
   payment: {
     key: 'payment',
     header: 'Payment',

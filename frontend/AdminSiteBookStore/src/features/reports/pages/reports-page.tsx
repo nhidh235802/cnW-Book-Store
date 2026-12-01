@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { useLoaderData } from 'react-router'
 import { Card, CardHeader } from '@/components/ui/card'
-import { CellTitle, DataTable, type Column } from '@/components/ui/data-table'
+import { DataTable, type Column } from '@/components/ui/data-table'
 import { PageHeader } from '@/components/ui/page-header'
 import { StatCard, StatGrid } from '@/components/ui/stat-card'
 import { Tabs } from '@/components/ui/tabs'
 import { formatCurrency, formatNumber } from '@/lib/format'
-import type { BestSeller } from '../best-sellers'
 import { IntervalReport } from '../components/interval-report'
 import type { reportsLoader } from '../loaders'
+import type { BestSeller } from '../types'
 
 const TABS = [
   { value: 'revenue', label: 'Revenue' },
@@ -22,12 +22,8 @@ type RankedBestSeller = BestSeller & { rank: number }
 
 const BEST_SELLER_COLUMNS: Column<RankedBestSeller>[] = [
   { key: 'rank', header: '#', className: 'w-12', render: (book) => book.rank },
-  {
-    key: 'book',
-    header: 'Book',
-    render: (book) => <CellTitle title={book.title} subtitle={`${book.author} · ${book.bookId}`} />,
-  },
-  { key: 'units', header: 'Units sold', align: 'right', render: (book) => formatNumber(book.unitsSold) },
+  { key: 'book', header: 'Book', render: (book) => <span className="font-medium">{book.title}</span> },
+  { key: 'units', header: 'Units sold', align: 'right', render: (book) => formatNumber(book.quantitySold) },
   { key: 'revenue', header: 'Revenue', align: 'right', render: (book) => formatCurrency(book.revenue) },
 ]
 
@@ -59,8 +55,13 @@ export function ReportsPage() {
 
       {tab === 'best-sellers' ? (
         <Card>
-          <CardHeader title="Best sellers" description="Ranked by units sold, cancelled orders excluded" />
-          <DataTable columns={BEST_SELLER_COLUMNS} rows={rankedBestSellers} getRowKey={(book) => book.bookId} />
+          <CardHeader title="Best sellers" description="Ranked by units sold in completed orders" />
+          <DataTable
+            columns={BEST_SELLER_COLUMNS}
+            rows={rankedBestSellers}
+            getRowKey={(book) => book.bookId}
+            emptyMessage="No completed orders in this period."
+          />
         </Card>
       ) : (
         <IntervalReport metric={tab} intervals={intervals} />

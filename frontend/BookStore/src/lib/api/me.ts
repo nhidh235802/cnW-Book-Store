@@ -68,7 +68,7 @@ export interface WishlistEntry {
 export async function fetchWishlist(): Promise<WishlistEntry[]> {
   const items = await api.get<WishlistItemDto[]>("/me/wishlist", { filter: "all", sort: "added_desc", limit: 50 });
   return items.map((item) => ({
-    book: { ...toBook(item.book), stockStatus: item.stockStatus ?? item.book.stockStatus },
+    book: { ...toBook(item.book), ...(item.stockStatus && { stockStatus: item.stockStatus }) },
     note: item.note ?? undefined,
     addedAt: item.addedAt,
   }));

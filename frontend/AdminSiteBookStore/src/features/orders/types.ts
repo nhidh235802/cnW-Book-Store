@@ -1,43 +1,71 @@
-export type FulfillmentStatus = 'pending' | 'confirmed' | 'processing' | 'shipped' | 'delivered' | 'cancelled'
+export type FulfillmentStatus =
+  | 'pending_payment'
+  | 'pending_confirmation'
+  | 'confirmed'
+  | 'shipping'
+  | 'delivery_refused'
+  | 'delivered'
+  | 'completed'
+  | 'cancelled'
+  | 'returned'
 
-export type PaymentStatus = 'paid' | 'pending' | 'failed' | 'refunded'
+/** Các trạng thái admin được tự chuyển tới; còn lại do hệ thống hoặc luồng trả hàng. */
+export type AdminTargetStatus = 'confirmed' | 'shipping' | 'delivered' | 'delivery_refused' | 'completed'
+
+export type PaymentStatus = 'pending' | 'success' | 'failed' | 'expired' | 'refunded'
+
+export type PaymentMethod = 'cod' | 'banking'
+
+/** Một dòng trong bảng đơn hàng. */
+export interface Order {
+  id: string
+  /** Mã đơn hiển thị, vd. "DH261112000001" */
+  code: string
+  /** null = khách vãng lai */
+  customerId: string | null
+  customerName: string
+  customerEmail: string
+  /** Thời điểm ISO */
+  placedAt: string
+  /** Tổng số cuốn. */
+  itemCount: number
+  total: number
+  status: FulfillmentStatus
+  paymentStatus: PaymentStatus
+  paymentMethod: PaymentMethod
+}
 
 export interface OrderItem {
   bookId: string
   title: string
-  author: string
   unitPrice: number
   quantity: number
+  lineTotal: number
 }
 
-export interface ShippingAddress {
-  name: string
-  phone: string
-  street: string
-  city: string
-  postalCode: string
-  country: string
-}
-
-export interface Order {
-  /** Mã đơn, vd. "ORD-2026-001" */
+export interface OrderEvent {
   id: string
-  customerId: string
-  customerName: string
-  customerEmail: string
-  customerPhone: string
-  /** ISO date "YYYY-MM-DD" */
-  placedAt: string
-  items: OrderItem[]
   status: FulfillmentStatus
-  paymentStatus: PaymentStatus
-  paymentMethod: string
-  transactionId: string
-  shippingAddress: ShippingAddress
-  internalNote: string
+  /** Tên người thao tác, hoặc "Customer" / "System". */
+  actor: string
+  note: string | null
+  at: string
+}
+
+export interface OrderDetail extends Order {
+  items: OrderItem[]
+  recipient: { name: string; phone: string; address: string }
+  /** Ghi chú của khách khi đặt hàng. */
+  customerNote: string | null
+  subtotal: number
+  discount: number
+  shippingFee: number
+  couponCode: string | null
+  transactionId: string | null
+  history: OrderEvent[]
 }
 
 export interface FulfillmentUpdate {
-  status: FulfillmentStatus
-  internalNote: string
+  status: AdminTargetStatus
+  note: string
 }

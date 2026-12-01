@@ -3,7 +3,7 @@ import { ListPanel } from '@/components/list/list-panel'
 import { byAsc, byDesc, byText, useListView, type ListViewConfig } from '@/components/list/use-list-view'
 import { StatusBadge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import type { Column } from '@/components/ui/data-table'
+import { CellTitle, type Column } from '@/components/ui/data-table'
 import { PageHeader } from '@/components/ui/page-header'
 import { useEditorDialog } from '@/hooks/use-editor-dialog'
 import { formatDate } from '@/lib/format'
@@ -15,12 +15,13 @@ import type { Promotion, PromotionStatus } from '../types'
 const byStatus = (status: PromotionStatus) => (promotion: Promotion) => promotion.status === status
 
 const LIST_CONFIG: ListViewConfig<Promotion> = {
-  searchText: (promotion) => `${promotion.name} ${promotion.code}`,
+  searchText: (promotion) => `${promotion.code} ${promotion.description}`,
   tabs: [
     { value: 'all', label: 'All' },
     { value: 'active', label: 'Active', predicate: byStatus('active') },
     { value: 'scheduled', label: 'Scheduled', predicate: byStatus('scheduled') },
     { value: 'expired', label: 'Expired', predicate: byStatus('expired') },
+    { value: 'disabled', label: 'Disabled', predicate: byStatus('disabled') },
   ],
   filters: [
     { value: 'all', label: 'All types' },
@@ -30,7 +31,7 @@ const LIST_CONFIG: ListViewConfig<Promotion> = {
   sorts: [
     { value: 'updated', label: 'Recently updated', compare: byDesc((promotion) => promotion.updatedAt) },
     { value: 'starts', label: 'Start date', compare: byAsc((promotion) => promotion.startsAt) },
-    { value: 'name', label: 'Name A–Z', compare: byText((promotion) => promotion.name) },
+    { value: 'code', label: 'Code A–Z', compare: byText((promotion) => promotion.code) },
     { value: 'usage', label: 'Most used', compare: byDesc((promotion) => promotion.usedCount) },
   ],
 }
@@ -41,11 +42,10 @@ export function PromotionsPage() {
   const editor = useEditorDialog<Promotion>()
 
   const columns: Column<Promotion>[] = [
-    { key: 'name', header: 'Promotion', render: (promotion) => promotion.name },
     {
       key: 'code',
-      header: 'Code',
-      render: (promotion) => <span className="text-xs tracking-wide">{promotion.code}</span>,
+      header: 'Promotion',
+      render: (promotion) => <CellTitle title={promotion.code} subtitle={promotion.description} />,
     },
     { key: 'discount', header: 'Discount', align: 'right', render: formatDiscount },
     {

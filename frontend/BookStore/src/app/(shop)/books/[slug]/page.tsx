@@ -11,7 +11,6 @@ import { ReviewSummary } from "@/components/features/review/review-summary";
 import {
   getBestSellers,
   getBookBySlug,
-  getCategories,
   getRelatedBooks,
   getReviewsByBook,
   staticParamsOrPlaceholder,
@@ -40,15 +39,11 @@ async function BookDetailPageContent({ params }: { params: PageProps<"/books/[sl
   const book = await getBookBySlug((await params).slug);
   if (!book) notFound();
 
-  const [categories, related, reviews] = await Promise.all([
-    getCategories(),
-    getRelatedBooks(book.id),
-    getReviewsByBook(book.id),
-  ]);
-  const category = categories.find((c) => c.id === book.categoryId);
+  const [related, reviews] = await Promise.all([getRelatedBooks(book.slug), getReviewsByBook(book.slug)]);
+  const category = book.categorySlug ? { slug: book.categorySlug, name: book.categoryName } : undefined;
 
   const details = [
-    ["Format", book.format],
+    ["Format", book.format || "—"],
     ["Pages", book.pages || "—"],
     ["Publisher", book.publisher || "—"],
     ["Published", book.publishedYear ?? "—"],
