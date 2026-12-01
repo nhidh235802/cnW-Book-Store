@@ -41,14 +41,10 @@ export function OrderCard({ order }: { order: Order }) {
     >
       <div className="flex -space-x-4">
         {order.items.slice(0, 3).map((item) => (
-          <BookCover
-            key={item.bookId}
-            title={item.title}
-            authorName=""
-            cover={item.cover}
-            image={item.coverUrl}
-            className="w-12 ring-2 ring-surface"
-          />
+          // Sized by a wrapper: BookCover itself always fills its parent's width.
+          <div key={item.bookId} className="w-12 shrink-0 ring-2 ring-surface">
+            <BookCover title={item.title} authorName="" cover={item.cover} image={item.coverUrl} sizes="48px" />
+          </div>
         ))}
       </div>
       <div className="flex-1">

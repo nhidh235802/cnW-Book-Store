@@ -6,12 +6,14 @@ import { BookCover } from "@/components/common/book-cover";
 import { Icon } from "@/components/common/icon";
 import { AddressLines } from "@/components/features/address/address-card";
 import { OrderSummaryRows } from "@/components/features/cart/cart-view";
+import { OrderAutoRefresh } from "@/components/features/order/order-auto-refresh";
 import { OrderStatusBadge } from "@/components/features/order/order-card";
 import { BankTransferCard } from "@/components/features/order/bank-transfer-card";
 import { OrderTimeline } from "@/components/features/order/order-timeline";
 import { getOrderByNumber } from "@/lib/api/account";
 import { formatDate } from "@/lib/utils/format-date";
 import { formatPrice } from "@/lib/utils/format-price";
+import { isOrderOpen } from "@/lib/utils/order-status";
 
 export const metadata: Metadata = { title: "Order" };
 
@@ -22,6 +24,7 @@ async function OrderDetailPageContent({ params }: { params: PageProps<"/account/
 
   return (
     <section>
+      <OrderAutoRefresh active={isOrderOpen(order.status)} />
       <Link href="/account/orders" className="inline-flex items-center gap-1 text-xs text-muted hover:text-foreground">
         <Icon name="chevron-left" size={12} /> All orders
       </Link>
