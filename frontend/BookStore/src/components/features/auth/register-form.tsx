@@ -8,11 +8,10 @@ import { Field } from "@/components/common/input";
 import { register } from "@/lib/api/auth";
 import { errorMessage } from "@/lib/api/client";
 
-/** Same rule as the API: at least 8 characters, one uppercase letter, one special character. */
+/** Same rule as the API: at least 8 characters, with at least one letter and one digit. */
 function passwordProblem(password: string) {
   if (password.length < 8) return "Password must be at least 8 characters.";
-  if (!/[A-Z]/.test(password)) return "Password needs at least one uppercase letter.";
-  if (!/[^A-Za-z0-9]/.test(password)) return "Password needs at least one special character.";
+  if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) return "Password needs at least one letter and one number.";
   return null;
 }
 
@@ -35,16 +34,16 @@ export function RegisterForm() {
     setError(null);
     try {
       await register({
-        firstName: String(data.get("firstName") ?? "").trim(),
-        lastName: String(data.get("lastName") ?? "").trim(),
+        fullName: [data.get("firstName"), data.get("lastName")]
+          .map((part) => String(part ?? "").trim())
+          .filter(Boolean)
+          .join(" "),
         email: String(data.get("email") ?? "").trim(),
         password,
         confirmPassword,
-        agreeTerms: true,
-        subscribeNewsletter: data.get("subscribeNewsletter") === "on",
       });
-      router.push("/account");
-      router.refresh();
+      const email = String(data.get("email") ?? "").trim();
+      router.push(`/verify-email?email=${encodeURIComponent(email)}`);
     } catch (err) {
       setError(errorMessage(err));
       setSubmitting(false);
@@ -63,7 +62,7 @@ export function RegisterForm() {
         name="password"
         type="password"
         autoComplete="new-password"
-        hint="At least 8 characters, with one uppercase letter and one special character."
+        hint="At least 8 characters, with at least one letter and one number."
         required
       />
       <Field label="Confirm password" name="confirm" type="password" autoComplete="new-password" required />

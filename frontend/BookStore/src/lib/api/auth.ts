@@ -44,19 +44,25 @@ export async function verifyTwoFactor(twoFactorToken: string, code: string, reme
 }
 
 export interface RegisterInput {
-  firstName: string;
-  lastName: string;
+  fullName: string;
   email: string;
   password: string;
   confirmPassword: string;
-  agreeTerms: boolean;
-  subscribeNewsletter: boolean;
 }
 
 /** POST /auth/register */
 export async function register(input: RegisterInput) {
-  const data = await api.post<AuthResultDto>("/auth/register", input);
-  await startSession(data, false);
+  return api.post<{ message: string }>("/auth/register", input);
+}
+
+/** POST /auth/verify-otp */
+export function verifyEmail(email: string, otp: string) {
+  return api.post<AuthResultDto>("/auth/verify-otp", { email, otp });
+}
+
+/** POST /auth/resend-otp */
+export function resendEmailOtp(email: string) {
+  return api.post<{ message: string }>("/auth/resend-otp", { email });
 }
 
 /** POST /auth/logout — the local session is cleared even if the request fails. */
