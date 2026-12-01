@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AccountSection } from "@/components/features/account/account-section";
 import { StatCard } from "@/components/features/account/stat-card";
+import { OrderAutoRefresh } from "@/components/features/order/order-auto-refresh";
 import { OrderCard } from "@/components/features/order/order-card";
 import { getAddresses, getCurrentUser, getOrders } from "@/lib/api/account";
 import { formatDate } from "@/lib/utils/format-date";
 import { formatPrice } from "@/lib/utils/format-price";
+import { isOrderOpen } from "@/lib/utils/order-status";
 
 export const metadata: Metadata = { title: "My account" };
 
@@ -25,6 +27,7 @@ export default async function AccountPage() {
       title={`Welcome back, ${user.fullName}`}
       description={`Member since ${formatDate(user.memberSince)}`}
     >
+      <OrderAutoRefresh active={orders.slice(0, 2).some((order) => isOrderOpen(order.status))} />
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Orders" value={orderCount} icon="package" />
         <StatCard label="Books collected" value={booksOwned} icon="book-open" />

@@ -24,10 +24,10 @@ export interface OrderList {
   total: number;
 }
 
-/** GET /users/me/orders (newest first, largest page the API allows). */
-export async function getOrders(): Promise<OrderList> {
+/** GET /users/me/orders (first page, newest first). */
+export async function getOrders(limit = 100): Promise<OrderList> {
   const { data, meta } = await userRequest<MemberOrderDto[]>("/users/me/orders", {
-    query: { page: 1, limit: 100 },
+    query: { page: 1, limit },
   });
   return { orders: data.map(toOrder), total: meta?.total ?? data.length };
 }

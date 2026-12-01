@@ -1,9 +1,9 @@
 // Account mutations and wishlist calls made from client components (User role).
-import type { Address, BankAccount } from "@/types/order";
+import type { Address, BankAccount, Order } from "@/types/order";
 import type { Book } from "@/types/book";
 import { api, browserRequest } from "./browser";
-import type { AddressDto, BankAccountDto, FavoriteDto, UserProfileDto } from "./dto";
-import { toAddress, toBook } from "./mappers";
+import type { AddressDto, BankAccountDto, FavoriteDto, MemberOrderDto, UserProfileDto } from "./dto";
+import { toAddress, toBook, toOrder } from "./mappers";
 
 /** PATCH /users/me */
 export function updateProfile(input: { fullName: string; phone: string | null }) {
@@ -52,6 +52,23 @@ export function setDefaultBankAccount(id: string) {
 /** DELETE /users/me/bank-accounts/{id} */
 export function deleteBankAccount(id: string) {
   return api.delete<unknown>(`/users/me/bank-accounts/${id}`);
+}
+
+// ---- Orders ----------------------------------------------------------------
+
+/** GET /users/me/orders (newest first); `limit` may exceed the API's maximum of 100 per page. */
+export async function fetchOrders(page: number, limit: number): Promise<{ orders: Order[]; total: number }> {
+  const load = (p: number, size: number) =>
+    browserRequest<MemberOrderDto[]>("/users/me/orders", { query: { page: p, limit: size } });
+  if (limit <= 100) {
+    const { data, meta } = await load(page, limit);
+    return { orders: data.map(toOrder), total: meta?.total ?? data.length };
+  }
+  const pages = await Promise.all(Array.from({ length: Math.ceil(limit / 100) }, (_, i) => load(i + 1, 100)));
+  return {
+    orders: pages.flatMap((result) => result.data.map(toOrder)).slice(0, limit),
+    total: pages[0].meta?.total ?? 0,
+  };
 }
 
 // ---- Wishlist --------------------------------------------------------------
