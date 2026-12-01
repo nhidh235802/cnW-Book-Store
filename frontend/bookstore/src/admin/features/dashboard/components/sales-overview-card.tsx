@@ -1,0 +1,44 @@
+import type { ChartPoint } from '@/admin/components/charts/chart-math'
+import { formatCompactCurrency } from '@/admin/components/charts/chart-math'
+import { ChartLegend, TrendChart } from '@/admin/components/charts/trend-chart'
+import { Card, CardBody, CardHeader } from '@/admin/components/ui/card'
+import { formatCurrency } from '@/admin/lib/format'
+
+const LEGEND = [
+  { label: 'Revenue (₫)', color: 'var(--color-brand-600)' },
+  { label: 'Order Volume', color: 'var(--color-neutral-bg)' },
+]
+
+/** Biểu đồ doanh thu (đường) + số đơn (cột) trên Dashboard. */
+export function SalesOverviewCard({ points }: { points: readonly ChartPoint[] }) {
+  return (
+    <Card>
+      <CardHeader
+        title="Sales Overview"
+        description="Revenue and order volume"
+        aside={
+          <div className="flex items-center gap-4">
+            <ChartLegend items={LEGEND} />
+            <span className="rounded bg-surface-muted px-2 py-1 text-xs font-medium text-ink">Last 30 Days</span>
+          </div>
+        }
+      />
+      <CardBody>
+        <TrendChart
+          points={points}
+          showBars
+          ariaLabel="Revenue and order volume over the last 30 days"
+          formatAxis={formatCompactCurrency}
+          renderTooltip={(point) => (
+            <>
+              <p className="font-semibold">
+                {point.label}: {formatCurrency(point.value)}
+              </p>
+              <p className="text-ink-muted">Volume: {point.secondary} orders</p>
+            </>
+          )}
+        />
+      </CardBody>
+    </Card>
+  )
+}

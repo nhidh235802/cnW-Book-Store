@@ -1,0 +1,50 @@
+/*
+ * Admin design tokens (Figma "BookStore-Design", Admin section).
+ * Imported by app/globals.css so Tailwind generates the utilities once for both sites.
+ *
+ * - Tokens the storefront does not define live in @theme (bg-brand-600, text-ink-muted, ...).
+ * - Tokens both sites define with different values (line, ink-soft, accent, accent-soft, font-sans)
+ *   are overridden below, scoped to .admin-root, so the storefront keeps its own palette.
+ */
+@theme {
+  /* Brand (green) – primary buttons, active tabs, links */
+  --color-brand-50: #e8f2ec;
+  --color-brand-100: #d3e8db;
+  --color-brand-600: #1b6b4b;
+  --color-brand-700: #155a3e;
+
+  /* Sidebar */
+  --color-sidebar: #17221d;
+  --color-sidebar-muted: #22302a;
+
+  /* Surfaces and text */
+  --color-canvas: #f4f5f7;
+  --color-surface-muted: #f6f7f9;
+  --color-ink: #111827;
+  --color-ink-muted: #6b7280;
+
+  /* Status colours (badges, stock warnings) */
+  --color-success-bg: #e3f2e8;
+  --color-success-fg: #1b6b4b;
+  --color-warning-bg: #fdf0d5;
+  --color-warning-fg: #8a5a00;
+  --color-danger-bg: #fde6e3;
+  --color-danger-fg: #b42318;
+  --color-neutral-bg: #eef0f3;
+  --color-neutral-fg: #4b5563;
+}
+
+.admin-root {
+  /* Same names as the storefront tokens, admin values. */
+  --color-line: #e4e7eb;
+  --color-ink-soft: #374151;
+  --color-accent: #b07d3e;
+  --color-accent-soft: #d9bc94;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  .admin-root {
+    @apply bg-canvas font-sans text-sm text-ink antialiased;
+  }
+}
