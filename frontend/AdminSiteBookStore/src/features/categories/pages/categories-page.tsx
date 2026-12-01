@@ -1,13 +1,11 @@
 import { useLoaderData } from 'react-router'
 import { ListPanel } from '@/components/list/list-panel'
 import { byAsc, byDesc, byText, useListView, type ListViewConfig } from '@/components/list/use-list-view'
-import { StatusBadge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import type { Column } from '@/components/ui/data-table'
 import { PageHeader } from '@/components/ui/page-header'
 import { CatalogTabs } from '@/features/books/components/catalog-tabs'
 import { useEditorDialog } from '@/hooks/use-editor-dialog'
-import { ACTIVE_STATUS } from '@/lib/status'
 import { CategoryEditor } from '../components/category-editor'
 import type { categoriesLoader } from '../loaders'
 import type { CategoryRow } from '../types'
@@ -15,9 +13,9 @@ import type { CategoryRow } from '../types'
 const LIST_CONFIG: ListViewConfig<CategoryRow> = {
   searchText: (category) => `${category.name} ${category.slug}`,
   filters: [
-    { value: 'all', label: 'All statuses' },
-    { value: 'active', label: 'Active', predicate: (category) => category.status === 'active' },
-    { value: 'inactive', label: 'Inactive', predicate: (category) => category.status === 'inactive' },
+    { value: 'all', label: 'All levels' },
+    { value: 'top', label: 'Top level', predicate: (category) => category.parentId === null },
+    { value: 'sub', label: 'Subcategories', predicate: (category) => category.parentId !== null },
   ],
   sorts: [
     { value: 'updated', label: 'Recently updated', compare: byDesc((category) => category.updatedAt) },
@@ -35,12 +33,7 @@ export function CategoriesPage() {
   const columns: Column<CategoryRow>[] = [
     { key: 'name', header: 'Category', render: (category) => category.name },
     { key: 'books', header: 'Books', className: 'w-24', render: (category) => category.bookCount },
-    {
-      key: 'status',
-      header: 'Status',
-      className: 'w-32',
-      render: (category) => <StatusBadge status={category.status} config={ACTIVE_STATUS} />,
-    },
+    { key: 'parent', header: 'Parent', render: (category) => category.parentName ?? '—' },
     {
       key: 'actions',
       header: 'Actions',
@@ -64,7 +57,7 @@ export function CategoriesPage() {
         noun="categories"
         searchPlaceholder="Search categories"
       />
-      <CategoryEditor open={editor.isOpen} category={editor.item} onClose={editor.close} />
+      <CategoryEditor open={editor.isOpen} category={editor.item} categories={categories} onClose={editor.close} />
     </>
   )
 }

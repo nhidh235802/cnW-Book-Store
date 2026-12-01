@@ -2,13 +2,12 @@
  * Chuyển đổi giữa dữ liệu Book và giá trị form (toàn chuỗi),
  * cùng với kiểm tra hợp lệ. Tách khỏi component để dễ đọc và dễ test.
  */
-import type { Book, BookDetails, BookFormat, BookInput, PublicationStatus } from './types'
+import type { Book, BookDetails, BookInput, PublicationStatus } from './types'
 
 // ---------- Form chính ----------
 
 export type BookFormValues = {
   title: string
-  sku: string
   categoryId: string
   authorId: string
   price: string
@@ -21,112 +20,117 @@ export type BookFormErrors = Partial<Record<keyof BookFormValues, string>>
 export function toBookFormValues(book?: Book): BookFormValues {
   return {
     title: book?.title ?? '',
-    sku: book?.id ?? '',
-    categoryId: book?.categoryId ?? '',
-    authorId: book?.authorId ?? '',
-    price: book ? book.price.toFixed(2) : '',
+    categoryId: book?.categoryIds[0] ?? '',
+    authorId: book?.authorIds[0] ?? '',
+    price: book ? String(book.price) : '',
     stock: book ? String(book.stock) : '0',
-    status: book?.status ?? 'draft',
+    status: book?.status ?? 'hidden',
   }
 }
 
-function parseNumber(value: string): number | null {
+/** Số nguyên ≥ min, hoặc null nếu không hợp lệ / để trống. */
+function parseInteger(value: string, min = 0): number | null {
   if (value.trim() === '') return null
   const number = Number(value)
-  return Number.isFinite(number) ? number : null
+  return Number.isInteger(number) && number >= min ? number : null
 }
 
-export function validateBookForm(values: BookFormValues): BookFormErrors {
+export function validateBookForm(values: BookFormValues, details: BookDetails): BookFormErrors {
   const errors: BookFormErrors = {}
-  const price = parseNumber(values.price)
-  const stock = parseNumber(values.stock)
+  const price = parseInteger(values.price)
 
   if (!values.title.trim()) errors.title = 'Title is required.'
-  if (!values.sku.trim()) errors.sku = 'SKU is required.'
   if (!values.categoryId) errors.categoryId = 'Select a category.'
   if (!values.authorId) errors.authorId = 'Select an author.'
-  if (price === null || price < 0) errors.price = 'Enter a valid price.'
-  if (stock === null || stock < 0 || !Number.isInteger(stock)) errors.stock = 'Stock must be a whole number ≥ 0.'
+  if (price === null) errors.price = 'Enter a whole amount in VND.'
+  else if (details.salePrice !== null && details.salePrice > price) {
+    errors.price = 'Price is lower than the sale price in book details.'
+  }
+  if (parseInteger(values.stock) === null) errors.stock = 'Stock must be a whole number ≥ 0.'
 
   return errors
 }
 
 // ---------- Thông tin bổ sung (dialog "Additional book details") ----------
 
-/** Phần dữ liệu được chỉnh trong dialog chi tiết. */
-export interface BookExtras {
-  details: BookDetails
-  lowStockThreshold: number
-}
-
 export type BookDetailsFormValues = {
-  isbn: string
-  publisher: string
-  publishedAt: string
+  publisherId: string
+  publishYear: string
   pageCount: string
   language: string
-  format: BookFormat
   salePrice: string
-  lowStockThreshold: string
   description: string
 }
 
-export const DEFAULT_BOOK_EXTRAS: BookExtras = {
-  details: {
-    isbn: '',
-    publisher: '',
-    publishedAt: '',
-    pageCount: null,
-    language: 'English',
-    format: 'paperback',
-    salePrice: null,
-    description: '',
-  },
-  lowStockThreshold: 10,
+export type BookDetailsFormErrors = Partial<Record<keyof BookDetailsFormValues, string>>
+
+export const DEFAULT_BOOK_DETAILS: BookDetails = {
+  publisherId: null,
+  publishYear: null,
+  pageCount: null,
+  language: 'vi',
+  salePrice: null,
+  description: '',
 }
 
-export function toDetailsFormValues({ details, lowStockThreshold }: BookExtras): BookDetailsFormValues {
+const numberText = (value: number | null) => (value === null ? '' : String(value))
+
+export function toDetailsFormValues(details: BookDetails): BookDetailsFormValues {
   return {
-    isbn: details.isbn,
-    publisher: details.publisher,
-    publishedAt: details.publishedAt,
-    pageCount: details.pageCount === null ? '' : String(details.pageCount),
+    publisherId: details.publisherId ?? '',
+    publishYear: numberText(details.publishYear),
+    pageCount: numberText(details.pageCount),
     language: details.language,
-    format: details.format,
-    salePrice: details.salePrice === null ? '' : details.salePrice.toFixed(2),
-    lowStockThreshold: String(lowStockThreshold),
+    salePrice: numberText(details.salePrice),
     description: details.description,
   }
 }
 
-export function fromDetailsFormValues(values: BookDetailsFormValues): BookExtras {
+export function validateDetailsForm(values: BookDetailsFormValues): BookDetailsFormErrors {
+  const errors: BookDetailsFormErrors = {}
+  const year = parseInteger(values.publishYear, 1000)
+  if (values.publishYear.trim() && (year === null || year > 3000)) errors.publishYear = 'Enter a 4-digit year.'
+  if (values.pageCount.trim() && parseInteger(values.pageCount, 1) === null) {
+    errors.pageCount = 'Enter a whole number ≥ 1.'
+  }
+  if (values.salePrice.trim() && parseInteger(values.salePrice) === null) {
+    errors.salePrice = 'Enter a whole amount in VND.'
+  }
+  return errors
+}
+
+export function fromDetailsFormValues(values: BookDetailsFormValues): BookDetails {
   return {
-    details: {
-      isbn: values.isbn.trim(),
-      publisher: values.publisher.trim(),
-      publishedAt: values.publishedAt,
-      pageCount: parseNumber(values.pageCount),
-      language: values.language,
-      format: values.format,
-      salePrice: parseNumber(values.salePrice),
-      description: values.description.trim(),
-    },
-    lowStockThreshold: parseNumber(values.lowStockThreshold) ?? DEFAULT_BOOK_EXTRAS.lowStockThreshold,
+    publisherId: values.publisherId || null,
+    publishYear: parseInteger(values.publishYear, 1000),
+    pageCount: parseInteger(values.pageCount, 1),
+    language: values.language,
+    salePrice: parseInteger(values.salePrice),
+    description: values.description.trim(),
   }
 }
 
 // ---------- Gộp lại thành dữ liệu gửi API ----------
 
-export function toBookInput(values: BookFormValues, extras: BookExtras, coverUrl: string | null): BookInput {
+/** Thay phần tử đầu, giữ nguyên các phần tử còn lại. */
+function replaceFirst(current: readonly string[], first: string): string[] {
+  return [first, ...current.slice(1).filter((id) => id !== first)]
+}
+
+export function toBookInput(
+  values: BookFormValues,
+  details: BookDetails,
+  coverUrl: string | null,
+  book?: Book,
+): BookInput {
   return {
-    id: values.sku.trim(),
     title: values.title.trim(),
-    categoryId: values.categoryId,
-    authorId: values.authorId,
+    categoryIds: replaceFirst(book?.categoryIds ?? [], values.categoryId),
+    authorIds: replaceFirst(book?.authorIds ?? [], values.authorId),
     price: Number(values.price),
     stock: Number(values.stock),
     status: values.status,
     coverUrl,
-    ...extras,
+    details,
   }
 }

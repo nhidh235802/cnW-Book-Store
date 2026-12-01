@@ -7,16 +7,17 @@ import { ButtonLink } from '@/components/ui/button'
 import { CellTitle, type Column } from '@/components/ui/data-table'
 import { PageHeader } from '@/components/ui/page-header'
 import { formatCurrency, formatDate } from '@/lib/format'
-import { ACTIVE_STATUS } from '@/lib/status'
+import { CUSTOMER_STATUS } from '../constants'
 import type { customersListLoader } from '../loaders'
 import type { CustomerRow } from '../types'
 
 const LIST_CONFIG: ListViewConfig<CustomerRow> = {
-  searchText: (customer) => `${customer.name} ${customer.email} ${customer.phone ?? ''} ${customer.id}`,
+  searchText: (customer) => `${customer.name} ${customer.email} ${customer.phone ?? ''}`,
   tabs: [
     { value: 'all', label: 'All customers' },
     { value: 'active', label: 'Active', predicate: (customer) => customer.status === 'active' },
-    { value: 'inactive', label: 'Inactive', predicate: (customer) => customer.status === 'inactive' },
+    { value: 'unverified', label: 'Unverified', predicate: (customer) => customer.status === 'unverified' },
+    { value: 'locked', label: 'Locked', predicate: (customer) => customer.status === 'locked' },
   ],
   sorts: [
     { value: 'registered', label: 'Recently registered', compare: byDesc((customer) => customer.registeredAt) },
@@ -39,7 +40,7 @@ const COLUMNS: Column<CustomerRow>[] = [
   {
     key: 'status',
     header: 'Status',
-    render: (customer) => <StatusBadge status={customer.status} config={ACTIVE_STATUS} />,
+    render: (customer) => <StatusBadge status={customer.status} config={CUSTOMER_STATUS} />,
   },
   {
     key: 'actions',

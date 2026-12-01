@@ -22,8 +22,13 @@ type DashboardTab = (typeof TABS)[number]['value']
 
 const RECENT_ORDER_COLUMNS = pickOrderColumns(['id', 'customerName', 'date', 'total', 'payment', 'status', 'actions'])
 
+/** null = kỳ trước bằng 0 nên không có gì để so sánh. */
+function changeHint(changePct: number | null): string | undefined {
+  return changePct === null ? undefined : `${changePct > 0 ? '+' : ''}${changePct}% vs previous period`
+}
+
 export function DashboardPage() {
-  const { stats, sales, recentOrders, topBooks, lowStockBooks } = useLoaderData<typeof dashboardLoader>()
+  const { periodLabel, stats, sales, recentOrders, topBooks, lowStockBooks } = useLoaderData<typeof dashboardLoader>()
   const [tab, setTab] = useState<DashboardTab>('overview')
 
   return (
@@ -32,7 +37,7 @@ export function DashboardPage() {
         title="Dashboard"
         actions={
           <div className="flex items-center gap-10 rounded-md border border-line bg-surface px-3 py-2 text-[13px]">
-            <span>{stats.periodLabel}</span>
+            <span>{periodLabel}</span>
             <span className="text-ink-muted">Last 30 days</span>
           </div>
         }
@@ -40,24 +45,20 @@ export function DashboardPage() {
 
       <StatGrid>
         <StatCard
-          label="Total revenue"
-          value={formatCurrency(stats.totalRevenue)}
-          hint={`+${stats.revenueChange}% vs previous period`}
+          label="Revenue"
+          value={formatCurrency(stats.revenue.value)}
+          hint={changeHint(stats.revenue.changePct)}
+        />
+        <StatCard label="Orders" value={formatNumber(stats.orders.value)} hint={changeHint(stats.orders.changePct)} />
+        <StatCard
+          label="Books sold"
+          value={formatNumber(stats.booksSold.value)}
+          hint={changeHint(stats.booksSold.changePct)}
         />
         <StatCard
-          label="Total orders"
-          value={formatNumber(stats.totalOrders)}
-          hint={`+${stats.ordersChange}% vs previous period`}
-        />
-        <StatCard
-          label="Total books"
-          value={formatNumber(stats.totalBooks)}
-          hint={`+${stats.booksAddedThisMonth} added this month`}
-        />
-        <StatCard
-          label="Total customers"
-          value={formatNumber(stats.totalCustomers)}
-          hint={`+${stats.customersChange}% vs previous period`}
+          label="New customers"
+          value={formatNumber(stats.newCustomers.value)}
+          hint={changeHint(stats.newCustomers.changePct)}
         />
       </StatGrid>
 

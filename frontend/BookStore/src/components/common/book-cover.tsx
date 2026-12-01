@@ -26,7 +26,7 @@ export function BookCover({
     return (
       <div className={cn("relative aspect-2/3 w-full overflow-hidden bg-cream", className)}>
         {/* Covers are served by the backend/CDN, whose host is not known at build time. */}
-        <Image src={image} alt={`${title} by ${authorName}`} fill sizes={sizes} unoptimized className="object-cover" />
+        <Image src={image} alt={authorName ? `${title} by ${authorName}` : title} fill sizes={sizes} unoptimized className="object-cover" />
       </div>
     );
   }

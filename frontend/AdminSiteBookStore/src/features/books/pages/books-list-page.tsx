@@ -15,16 +15,17 @@ import type { booksListLoader } from '../loaders'
 import type { BookRow } from '../types'
 
 const LIST_CONFIG: ListViewConfig<BookRow> = {
-  searchText: (book) => `${book.title} ${book.authorName} ${book.id} ${book.categoryName}`,
+  searchText: (book) => `${book.title} ${book.authorName} ${book.slug} ${book.categoryName}`,
   filters: [
     { value: 'all', label: 'All statuses' },
-    { value: 'published', label: 'Published', predicate: (book) => book.status === 'published' },
-    { value: 'draft', label: 'Draft', predicate: (book) => book.status === 'draft' },
+    { value: 'active', label: 'On sale', predicate: (book) => book.status === 'active' },
+    { value: 'hidden', label: 'Hidden', predicate: (book) => book.status === 'hidden' },
+    { value: 'discontinued', label: 'Discontinued', predicate: (book) => book.status === 'discontinued' },
   ],
   sorts: [
     { value: 'updated', label: 'Recently updated', compare: byDesc((book) => book.updatedAt) },
     { value: 'title', label: 'Title A–Z', compare: byText((book) => book.title) },
-    { value: 'price', label: 'Price: low to high', compare: byAsc((book) => book.price) },
+    { value: 'price', label: 'Price: low to high', compare: byAsc((book) => book.salePrice ?? book.price) },
     { value: 'stock', label: 'Stock: low to high', compare: byAsc((book) => book.stock) },
   ],
 }
@@ -38,15 +39,25 @@ const COLUMNS: Column<BookRow>[] = [
         <BookCover src={book.coverUrl} title={book.title} />
         <div>
           <div className="font-medium">{book.title}</div>
-          <div className="mt-0.5 text-xs text-ink-muted">
-            {book.authorName} · {book.id}
-          </div>
+          <div className="mt-0.5 text-xs text-ink-muted">{book.authorName}</div>
         </div>
       </div>
     ),
   },
   { key: 'category', header: 'Category', render: (book) => book.categoryName },
-  { key: 'price', header: 'Price', align: 'right', render: (book) => formatCurrency(book.price) },
+  {
+    key: 'price',
+    header: 'Price',
+    align: 'right',
+    render: (book) => (
+      <>
+        {formatCurrency(book.salePrice ?? book.price)}
+        {book.salePrice !== null && (
+          <div className="text-xs text-ink-muted line-through">{formatCurrency(book.price)}</div>
+        )}
+      </>
+    ),
+  },
   {
     key: 'stock',
     header: 'Stock',

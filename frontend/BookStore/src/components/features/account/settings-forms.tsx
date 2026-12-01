@@ -4,8 +4,10 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/common/button";
 import { Field } from "@/components/common/input";
+import { changePassword } from "@/lib/api/auth";
 import { errorMessage } from "@/lib/api/client";
-import { changePassword, updateProfile } from "@/lib/api/me";
+import { leaveTo } from "@/lib/auth/session";
+import { updateProfile } from "@/lib/api/me";
 import type { User } from "@/types/order";
 
 function useSubmit(action: (form: HTMLFormElement) => Promise<string | void>) {
@@ -36,15 +38,14 @@ function Status({ ok, error }: { ok?: string; error?: string }): ReactNode {
   return null;
 }
 
-/** PATCH /me. Email changes go through a separate verification flow, so it is read-only here. */
+/** PATCH /users/me. The email cannot be changed. */
 export function ProfileForm({ user }: { user: User }) {
   const router = useRouter();
   const { onSubmit, submitting, status } = useSubmit(async (form) => {
     const data = new FormData(form);
     await updateProfile({
       fullName: String(data.get("fullName") ?? "").trim(),
-      displayName: String(data.get("displayName") ?? "").trim(),
-      phone: String(data.get("phone") ?? "").trim(),
+      phone: String(data.get("phone") ?? "").trim() || null,
     });
     router.refresh();
     return "Profile updated.";
@@ -53,10 +54,7 @@ export function ProfileForm({ user }: { user: User }) {
   return (
     <form onSubmit={onSubmit} className="space-y-4 rounded-sm border border-line bg-surface p-6">
       <h2 className="font-serif text-xl">Profile</h2>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Full name" name="fullName" defaultValue={user.fullName} required />
-        <Field label="Display name" name="displayName" defaultValue={user.displayName} />
-      </div>
+      <Field label="Full name" name="fullName" defaultValue={user.fullName} maxLength={100} required />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Phone" name="phone" type="tel" defaultValue={user.phone} />
         <Field label="Email" name="email" type="email" defaultValue={user.email} readOnly className="opacity-70" />
@@ -69,16 +67,16 @@ export function ProfileForm({ user }: { user: User }) {
   );
 }
 
-/** POST /me/change-password */
+/** POST /auth/change-password. Every session is revoked, so the user signs in again. */
 export function PasswordForm() {
   const { onSubmit, submitting, status } = useSubmit(async (form) => {
     const data = new FormData(form);
     const newPassword = String(data.get("newPassword") ?? "");
     const confirmPassword = String(data.get("confirmPassword") ?? "");
     if (newPassword !== confirmPassword) throw new Error("Passwords do not match.");
-    await changePassword(String(data.get("currentPassword") ?? ""), newPassword, confirmPassword);
-    form.reset();
-    return "Password updated.";
+    await changePassword(String(data.get("currentPassword") ?? ""), newPassword);
+    leaveTo("/login");
+    return "Password updated. Please sign in again.";
   });
 
   return (

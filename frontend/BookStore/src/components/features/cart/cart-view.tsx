@@ -1,9 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
 import { Button, ButtonLink } from "@/components/common/button";
 import { Icon } from "@/components/common/icon";
-import { inputStyles } from "@/components/common/input";
 import { useCart } from "@/lib/hooks/use-cart";
 import { formatPrice } from "@/lib/utils/format-price";
 import { CartItemRow } from "./cart-item-row";
@@ -13,13 +11,11 @@ export function OrderSummaryRows({
   shipping,
   total,
   discount = 0,
-  tax = 0,
 }: {
   subtotal: number;
   shipping: number;
   total: number;
   discount?: number;
-  tax?: number;
 }) {
   return (
     <dl className="space-y-3 text-sm">
@@ -28,7 +24,7 @@ export function OrderSummaryRows({
         <dd>{formatPrice(subtotal)}</dd>
       </div>
       <div className="flex justify-between">
-        <dt className="text-muted">Archival shipping</dt>
+        <dt className="text-muted">Shipping</dt>
         <dd>{shipping === 0 ? "Free" : formatPrice(shipping)}</dd>
       </div>
       {discount > 0 && (
@@ -37,56 +33,11 @@ export function OrderSummaryRows({
           <dd>−{formatPrice(discount)}</dd>
         </div>
       )}
-      {tax > 0 && (
-        <div className="flex justify-between">
-          <dt className="text-muted">Tax</dt>
-          <dd>{formatPrice(tax)}</dd>
-        </div>
-      )}
       <div className="flex justify-between border-t border-line pt-3 text-base font-semibold">
         <dt>Total</dt>
         <dd>{formatPrice(total)}</dd>
       </div>
     </dl>
-  );
-}
-
-function PromoCode() {
-  const cart = useCart();
-  const [code, setCode] = useState("");
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (code.trim() && (await cart.applyPromo(code.trim()))) setCode("");
-  }
-
-  if (cart.promo) {
-    return (
-      <p className="mt-5 flex items-center justify-between text-xs">
-        <span>
-          Code <span className="font-semibold">{cart.promo.code}</span> applied
-        </span>
-        <button type="button" onClick={cart.removePromo} className="text-muted underline-offset-4 hover:underline">
-          Remove
-        </button>
-      </p>
-    );
-  }
-
-  return (
-    <form onSubmit={handleSubmit} className="mt-5 flex gap-2">
-      <input
-        name="promo"
-        value={code}
-        onChange={(event) => setCode(event.target.value)}
-        placeholder="Promo code"
-        aria-label="Promo code"
-        className={inputStyles}
-      />
-      <Button type="submit" variant="outline" size="sm" className="h-11" disabled={cart.pending || !code.trim()}>
-        Apply
-      </Button>
-    </form>
   );
 }
 
@@ -113,8 +64,9 @@ export function CartView() {
     );
   }
 
-  const { summary } = cart;
-  const remaining = summary.qualifiesFreeShipping ? 0 : summary.freeShippingThreshold - summary.subtotal;
+  const selected = cart.items.filter((item) => item.selected);
+  // A changed price only needs to be seen; the other warnings would make the order fail.
+  const blocked = selected.some((item) => item.warning && item.warning !== "price_changed");
 
   return (
     <div className="grid gap-10 lg:grid-cols-[1fr_340px]">
@@ -126,6 +78,7 @@ export function CartView() {
               item={item}
               disabled={cart.pending}
               onQuantityChange={(quantity) => cart.updateQuantity(item.id, quantity)}
+              onSelectedChange={(value) => cart.setSelected(item.id, value)}
               onRemove={() => cart.removeItem(item.id)}
             />
           ))}
@@ -142,25 +95,28 @@ export function CartView() {
 
       <aside className="h-fit rounded-sm border border-line bg-surface p-6">
         <h2 className="font-serif text-xl">Order summary</h2>
-        {remaining > 0 && (
-          <p className="mt-3 rounded-[3px] bg-cream px-3 py-2 text-xs text-muted">
-            Add {formatPrice(remaining)} more for complimentary shipping.
-          </p>
-        )}
-        <PromoCode />
-        <div className="mt-5">
-          <OrderSummaryRows
-            subtotal={summary.subtotal}
-            shipping={summary.shipping}
-            discount={summary.discount}
-            tax={summary.tax}
-            total={summary.total}
-          />
-        </div>
+        <dl className="mt-5 flex justify-between text-base font-semibold">
+          <dt>
+            Subtotal <span className="text-xs font-normal text-muted">({selected.length} of {cart.items.length} titles)</span>
+          </dt>
+          <dd>{formatPrice(cart.selectedSubtotal)}</dd>
+        </dl>
+        <p className="mt-2 text-xs text-muted">Shipping and promo codes are applied at checkout.</p>
         {cart.error && <p className="mt-3 text-xs text-[#9a3a2a]">{cart.error}</p>}
-        <ButtonLink href="/checkout" size="lg" className="mt-6 w-full">
-          Proceed to checkout
-        </ButtonLink>
+        {selected.length === 0 || blocked ? (
+          <>
+            <Button size="lg" className="mt-6 w-full" disabled>
+              Proceed to checkout
+            </Button>
+            <p className="mt-2 text-center text-xs text-muted">
+              {blocked ? "Please fix the books marked in red first." : "Tick at least one book to check out."}
+            </p>
+          </>
+        ) : (
+          <ButtonLink href="/checkout" size="lg" className="mt-6 w-full">
+            Proceed to checkout
+          </ButtonLink>
+        )}
         <ButtonLink href="/books" variant="ghost" size="sm" className="mt-2 w-full">
           Continue shopping
         </ButtonLink>

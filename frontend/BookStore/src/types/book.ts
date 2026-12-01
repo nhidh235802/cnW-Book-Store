@@ -43,6 +43,7 @@ export interface Book {
   authorName: string;
   categoryId?: string;
   categoryName?: string;
+  categorySlug?: string;
   format: string;
   price: number;
   originalPrice?: number;
@@ -78,6 +79,24 @@ export interface Review {
   content: string;
   date: string;
   verifiedPurchase: boolean;
+}
+
+/** Catalogue filters, as kept in the URL. */
+export interface BookFilters {
+  /** Category slug; the API filters by one category at a time. */
+  category?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  minRating?: number;
+  inStock?: boolean;
+}
+
+/** Options and counts for the filter panel. */
+export interface BookFacets {
+  categories: { id: string; slug: string; name: string; count: number }[];
+  /** Absent when no book matches the other filters. */
+  priceRange?: { min: number; max: number };
+  inStockCount: number;
 }
 
 export type BookSort = "featured" | "newest" | "price-asc" | "price-desc" | "rating";

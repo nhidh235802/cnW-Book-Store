@@ -11,11 +11,3 @@ export type StatusConfig<S extends string> = Record<S, { label: string; tone: To
 export function statusOptions<S extends string>(config: StatusConfig<S>) {
   return (Object.keys(config) as S[]).map((value) => ({ value, label: config[value].label }))
 }
-
-/** Trạng thái bật/tắt dùng chung cho Category, Author, Customer. */
-export type ActiveStatus = 'active' | 'inactive'
-
-export const ACTIVE_STATUS: StatusConfig<ActiveStatus> = {
-  active: { label: 'Active', tone: 'success' },
-  inactive: { label: 'Inactive', tone: 'neutral' },
-}

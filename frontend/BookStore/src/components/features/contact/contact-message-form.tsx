@@ -15,7 +15,6 @@ export function ContactMessageForm() {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     const text = (key: string) => String(data.get(key) ?? "").trim();
-    const subject = text("subject");
     setSubmitting(true);
     setError(undefined);
     try {
@@ -23,8 +22,8 @@ export function ContactMessageForm() {
         name: text("name"),
         email: text("email"),
         phone: text("phone") || undefined,
-        // The API has no subject field, so it leads the message.
-        message: subject ? `[${subject}] ${text("message")}` : text("message"),
+        subject: text("subject"),
+        message: text("message"),
       });
       setSent(true);
     } catch (err) {
@@ -46,14 +45,14 @@ export function ContactMessageForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-4 rounded-sm border border-line bg-surface p-6 sm:p-8">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Name" name="name" autoComplete="name" required />
+        <Field label="Name" name="name" autoComplete="name" maxLength={100} required />
         <Field label="Email" name="email" type="email" autoComplete="email" required />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Phone (optional)" name="phone" type="tel" autoComplete="tel" />
-        <Field label="Subject" name="subject" placeholder="Order enquiry, rare book request…" />
+        <Field label="Phone (optional)" name="phone" type="tel" autoComplete="tel" maxLength={15} />
+        <Field label="Subject" name="subject" placeholder="Order enquiry, rare book request…" maxLength={200} required />
       </div>
-      <TextAreaField label="Message" name="message" required />
+      <TextAreaField label="Message" name="message" maxLength={5000} required />
       {error && <p className="text-xs text-[#9a3a2a]">{error}</p>}
       <Button type="submit" size="lg" disabled={submitting}>
         {submitting ? "Sending…" : "Send message"}

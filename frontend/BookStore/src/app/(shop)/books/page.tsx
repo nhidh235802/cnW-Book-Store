@@ -1,81 +1,48 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 import { PageHeader } from "@/components/common/section-header";
 import { BookGrid } from "@/components/features/book/book-card";
+import { BookFiltersPanel } from "@/components/features/book/book-filters";
 import { Pagination } from "@/components/features/book/pagination";
 import { SortSelect } from "@/components/features/book/sort-select";
-import { getBooks, getCategories, isBookSort } from "@/lib/api/catalog";
-import { cn } from "@/lib/utils/cn";
+import { getBookFacets, getBooks, isBookSort } from "@/lib/api/catalog";
+import { bookFilterParams, firstParam, parseBookFilters } from "@/lib/utils/book-filters";
 
 export const metadata: Metadata = { title: "All Books" };
 
 type SearchParams = PageProps<"/books">["searchParams"];
 
-function param(value: string | string[] | undefined) {
-  return Array.isArray(value) ? value[0] : value;
-}
-
 async function Catalogue({ searchParams }: { searchParams: SearchParams }) {
   const params = await searchParams;
-  const category = param(params.category);
-  const rawSort = param(params.sort);
+  const filters = parseBookFilters(params);
+  const rawSort = firstParam(params.sort);
   const sort = isBookSort(rawSort) ? rawSort : "featured";
-  const page = Number(param(params.page)) || 1;
+  const page = Math.max(1, Math.trunc(Number(firstParam(params.page))) || 1);
 
-  const [result, categories] = await Promise.all([
-    getBooks({ category, sort, page }),
-    getCategories(),
-  ]);
-
-  const filterLink = (slug?: string) => {
-    const query = new URLSearchParams();
-    if (slug) query.set("category", slug);
-    if (sort !== "featured") query.set("sort", sort);
-    const qs = query.toString();
-    return qs ? `/books?${qs}` : "/books";
-  };
+  const [result, facets] = await Promise.all([getBooks({ ...filters, sort, page }), getBookFacets(filters)]);
+  const urlParams = bookFilterParams(filters, sort);
 
   return (
-    <div className="grid gap-10 lg:grid-cols-[200px_1fr]">
-      <aside>
-        <p className="eyebrow mb-4">Shelves</p>
-        <ul className="flex flex-wrap gap-2 lg:flex-col lg:gap-1">
-          {[{ id: "all", slug: undefined, name: "All books" }, ...categories].map((item) => (
-            <li key={item.id}>
-              <Link
-                href={filterLink(item.slug)}
-                className={cn(
-                  "block rounded-[3px] px-3 py-1.5 text-sm transition-colors",
-                  item.slug === category
-                    ? "bg-foreground text-white"
-                    : "text-muted hover:bg-cream hover:text-foreground",
-                )}
-              >
-                {item.name}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </aside>
+    <div className="grid gap-8 lg:grid-cols-[260px_1fr] lg:gap-10">
+      <BookFiltersPanel filters={filters} facets={facets} sort={sort} />
 
       <div>
         <div className="mb-6 flex items-center justify-between gap-4">
           <p className="text-sm text-muted">
             {result.total} {result.total === 1 ? "title" : "titles"}
           </p>
-          <SortSelect value={sort} params={{ category }} />
+          <SortSelect value={sort} params={urlParams} />
         </div>
         {result.items.length > 0 ? (
           <BookGrid books={result.items} />
         ) : (
-          <p className="py-16 text-center text-sm text-muted">No books on this shelf yet.</p>
+          <p className="py-16 text-center text-sm text-muted">No books match these filters.</p>
         )}
         <Pagination
           page={result.page}
           totalPages={result.totalPages}
           basePath="/books"
-          params={{ category, sort: sort === "featured" ? undefined : sort }}
+          params={urlParams}
         />
       </div>
     </div>

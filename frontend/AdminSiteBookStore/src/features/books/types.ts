@@ -1,42 +1,46 @@
-export type PublicationStatus = 'published' | 'draft'
-
-export type BookFormat = 'paperback' | 'hardcover' | 'ebook'
+export type PublicationStatus = 'active' | 'hidden' | 'discontinued'
 
 /** Thông tin bổ sung – nhập trong dialog "Additional book details". */
 export interface BookDetails {
-  isbn: string
-  publisher: string
-  /** ISO date "YYYY-MM-DD" hoặc "" nếu chưa có */
-  publishedAt: string
+  publisherId: string | null
+  publishYear: number | null
   pageCount: number | null
+  /** Mã ngôn ngữ, vd. "vi" */
   language: string
-  format: BookFormat
   salePrice: number | null
   description: string
 }
 
-export interface Book {
-  /** Mã SKU, vd. "BK-001" – cũng là id. */
+/** Một dòng trong bảng Books / Inventory. */
+export interface BookRow {
   id: string
+  slug: string
   title: string
-  authorId: string
-  categoryId: string
+  authorName: string
+  categoryName: string
   price: number
+  salePrice: number | null
   stock: number
-  /** Dưới hoặc bằng mức này thì coi là "Low stock". */
+  /** Ngưỡng chung của cửa hàng (Settings → Store): dưới hoặc bằng mức này là "Low stock". */
   lowStockThreshold: number
   status: PublicationStatus
   coverUrl: string | null
-  details: BookDetails
-  /** ISO date "YYYY-MM-DD" */
   updatedAt: string
 }
 
-/** Book đã kèm tên tác giả / danh mục để hiển thị trong bảng. */
-export interface BookRow extends Book {
-  authorName: string
-  categoryName: string
+/** Sách đầy đủ cho form chỉnh sửa. */
+export interface Book {
+  id: string
+  title: string
+  /** Form chỉ sửa tác giả/danh mục đầu tiên; các mục còn lại được giữ nguyên khi lưu. */
+  authorIds: string[]
+  categoryIds: string[]
+  price: number
+  stock: number
+  status: PublicationStatus
+  coverUrl: string | null
+  details: BookDetails
 }
 
-/** Dữ liệu form tạo/sửa sách (id chính là SKU người dùng nhập). */
-export type BookInput = Omit<Book, 'updatedAt'>
+/** Dữ liệu form tạo/sửa sách. `stock` chỉ có tác dụng khi tạo mới. */
+export type BookInput = Omit<Book, 'id'>

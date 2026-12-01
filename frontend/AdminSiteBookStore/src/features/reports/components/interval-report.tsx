@@ -10,7 +10,7 @@ export type ReportMetric = 'revenue' | 'orders'
 const METRIC = {
   revenue: {
     title: 'Revenue Over Time',
-    legend: 'Gross ($USD)',
+    legend: 'Revenue (₫)',
     formatAxis: formatCompactCurrency,
     formatValue: formatCurrency,
   },
@@ -60,7 +60,7 @@ export function IntervalReport({ metric, intervals }: IntervalReportProps) {
       </Card>
 
       <Card>
-        <CardHeader title="Revenue breakdown" description="Volume and settlement per interval" />
+        <CardHeader title="Revenue breakdown" description="Orders placed and revenue from completed orders" />
         <CardBody>
           <table className="w-full text-left text-[13px]">
             <thead className="bg-surface-muted text-xs text-ink-muted">
@@ -87,7 +87,7 @@ export function IntervalReport({ metric, intervals }: IntervalReportProps) {
               </tr>
             </tfoot>
           </table>
-          <p className="mt-1 text-xs text-ink-muted">Currency: USD · Audited &amp; settled</p>
+          <p className="mt-1 text-xs text-ink-muted">Currency: VND · Revenue counts completed orders only</p>
         </CardBody>
       </Card>
     </div>

@@ -1,13 +1,14 @@
+import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { DetailItem } from '@/components/ui/detail-item'
-import { FormError } from '@/components/ui/form'
+import { Field, FormError, Textarea } from '@/components/ui/form'
 import { TONE_TEXT_CLASSES } from '@/components/ui/styles'
 import { useAction } from '@/hooks/use-action'
 import { formatDate } from '@/lib/format'
 import { reviewsApi } from '../api'
 import { REVIEW_STATUS } from '../constants'
-import type { Review, ReviewStatus } from '../types'
+import type { Review } from '../types'
 
 interface ReviewDialogProps {
   /** null = đóng */
@@ -15,7 +16,7 @@ interface ReviewDialogProps {
   onClose: () => void
 }
 
-/** "Review details" – xem nội dung và kiểm duyệt (Publish / Hide). */
+/** "Review details" – xem nội dung và kiểm duyệt (Approve / Reject). */
 export function ReviewDialog({ review, onClose }: ReviewDialogProps) {
   return (
     <Dialog open={review !== null} title="Review details" size="sm" onClose={onClose}>
@@ -25,11 +26,26 @@ export function ReviewDialog({ review, onClose }: ReviewDialogProps) {
 }
 
 function ReviewModeration({ review, onClose }: { review: Review; onClose: () => void }) {
-  const moderate = useAction(reviewsApi.setStatus)
+  const approve = useAction(reviewsApi.approve)
+  const reject = useAction(reviewsApi.reject)
+  const [reason, setReason] = useState('')
+  const [reasonError, setReasonError] = useState<string>()
+  const pending = approve.pending || reject.pending
   const status = REVIEW_STATUS[review.status]
 
-  async function setStatus(next: ReviewStatus) {
-    if (await moderate.run(review.id, next)) onClose()
+  async function handleApprove() {
+    reject.resetError()
+    if (await approve.run(review.id)) onClose()
+  }
+
+  async function handleReject() {
+    if (!reason.trim()) {
+      setReasonError('Enter a reason to reject this review.')
+      return
+    }
+    setReasonError(undefined)
+    approve.resetError()
+    if (await reject.run(review.id, reason.trim())) onClose()
   }
 
   return (
@@ -40,11 +56,11 @@ function ReviewModeration({ review, onClose }: { review: Review; onClose: () => 
       </div>
 
       <dl className="space-y-4">
-        <DetailItem label="Book">
-          {review.bookTitle} · SKU: {review.bookId}
-        </DetailItem>
+        <DetailItem label="Book">{review.bookTitle}</DetailItem>
         <div className="grid grid-cols-2 items-end gap-4">
-          <DetailItem label="Customer">{review.customerName}</DetailItem>
+          <DetailItem label={review.isVerifiedPurchase ? 'Customer · Verified purchase' : 'Customer'}>
+            {review.customerName}
+          </DetailItem>
           <dd className="font-semibold text-brand-600">{review.rating} / 5</dd>
         </div>
         <div className="grid grid-cols-2 gap-4 text-[13px]">
@@ -53,23 +69,27 @@ function ReviewModeration({ review, onClose }: { review: Review; onClose: () => 
         </div>
       </dl>
 
-      <FormError message={moderate.error} />
+      {review.status === 'rejected' ? (
+        <DetailItem label="Reject reason">{review.rejectReason ?? '—'}</DetailItem>
+      ) : (
+        <Field label="Reject reason" error={reasonError} hint="Required to reject. Emailed to the customer.">
+          <Textarea rows={2} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} />
+        </Field>
+      )}
+
+      <FormError message={approve.error ?? reject.error} />
 
       <div className="flex justify-end gap-3 pb-6">
         <Button
           variant="secondary"
           className="min-w-28"
-          disabled={moderate.pending || review.status === 'hidden'}
-          onClick={() => setStatus('hidden')}
+          disabled={pending || review.status === 'rejected'}
+          onClick={handleReject}
         >
-          Hide
+          Reject
         </Button>
-        <Button
-          className="min-w-36"
-          disabled={moderate.pending || review.status === 'published'}
-          onClick={() => setStatus('published')}
-        >
-          Publish
+        <Button className="min-w-36" disabled={pending || review.status === 'approved'} onClick={handleApprove}>
+          Approve
         </Button>
       </div>
     </div>

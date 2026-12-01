@@ -3,14 +3,14 @@ import { cn } from "@/lib/utils/cn";
 import { formatDate } from "@/lib/utils/format-date";
 import type { OrderTimelineStep } from "@/types/order";
 
-/** Shipment progress from the API timeline (order_placed → … → delivered). */
+/** Status history of an order, oldest first. */
 export function OrderTimeline({ steps, className }: { steps: OrderTimelineStep[]; className?: string }) {
   if (steps.length === 0) return null;
 
   return (
     <ol className={cn("space-y-5", className)}>
       {steps.map((step, i) => (
-        <li key={step.step} className="relative flex gap-4">
+        <li key={`${step.step}-${step.at ?? i}`} className="relative flex gap-4">
           {i < steps.length - 1 && (
             <span
               aria-hidden="true"

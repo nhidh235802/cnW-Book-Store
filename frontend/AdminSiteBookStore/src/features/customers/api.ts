@@ -1,36 +1,62 @@
-import { orderTotal } from '@/features/orders/constants'
+import { http } from '@/lib/http'
+import { ordersApi } from '@/features/orders/api'
 import type { Order } from '@/features/orders/types'
-import { db } from '@/mocks/db'
-import type { Customer, CustomerDetail, CustomerRow } from './types'
+import type { Customer, CustomerDetail, CustomerRow, CustomerStatus } from './types'
 
-/** Đơn của một khách, mới nhất trước. */
-function ordersOf(customerId: string, orders: Order[]): Order[] {
-  return orders.filter((order) => order.customerId === customerId).sort((a, b) => b.placedAt.localeCompare(a.placedAt))
+interface UserDto {
+  id: string
+  email: string
+  fullName: string
+  phone: string | null
+  status: CustomerStatus
+  createdAt: string
 }
 
-/** Gộp số liệu đơn hàng vào khách hàng (tổng chi tiêu bỏ qua đơn đã hủy). */
-function toRow(customer: Customer, customerOrders: Order[]): CustomerRow {
-  const spent = customerOrders
-    .filter((order) => order.status !== 'cancelled')
-    .reduce((sum, order) => sum + orderTotal(order), 0)
+type CustomerStats = Pick<CustomerRow, 'orderCount' | 'completedCount' | 'totalSpent' | 'lastOrderAt'>
 
+function toCustomer(dto: UserDto): Customer {
   return {
-    ...customer,
-    orderCount: customerOrders.length,
-    totalSpent: spent,
-    lastOrderAt: customerOrders[0]?.placedAt ?? null,
+    id: dto.id,
+    name: dto.fullName,
+    email: dto.email,
+    phone: dto.phone,
+    registeredAt: dto.createdAt,
+    status: dto.status,
+  }
+}
+
+/** Cùng cách tính với GET /admin/users/:id/stats (chi tiêu chỉ tính đơn completed). */
+function statsOf(orders: Order[]): CustomerStats {
+  const completed = orders.filter((order) => order.status === 'completed')
+  return {
+    orderCount: orders.length,
+    completedCount: completed.length,
+    totalSpent: completed.reduce((sum, order) => sum + order.total, 0),
+    lastOrderAt: orders.reduce<string | null>(
+      (latest, order) => (latest === null || order.placedAt > latest ? order.placedAt : latest),
+      null,
+    ),
   }
 }
 
 export const customersApi = {
+  /** Danh sách khách không kèm số liệu, nên gộp từ danh sách đơn thay vì gọi /stats cho từng khách. */
   async list(): Promise<CustomerRow[]> {
-    const [customers, orders] = await Promise.all([db.customers.list(), db.orders.list()])
-    return customers.map((customer) => toRow(customer, ordersOf(customer.id, orders)))
+    const [customers, orders] = await Promise.all([http.all<UserDto>('/admin/customers'), ordersApi.list()])
+    const byCustomer = new Map<string, Order[]>()
+    for (const order of orders) {
+      if (order.customerId === null) continue // khách vãng lai
+      byCustomer.set(order.customerId, [...(byCustomer.get(order.customerId) ?? []), order])
+    }
+    return customers.map((dto) => ({ ...toCustomer(dto), ...statsOf(byCustomer.get(dto.id) ?? []) }))
   },
 
   async get(id: string): Promise<CustomerDetail> {
-    const [customer, orders] = await Promise.all([db.customers.get(id), db.orders.list()])
-    const customerOrders = ordersOf(id, orders)
-    return { ...toRow(customer, customerOrders), orders: customerOrders }
+    const [dto, stats, orders] = await Promise.all([
+      http.get<UserDto>(`/admin/customers/${id}`),
+      http.get<CustomerStats>(`/admin/users/${id}/stats`),
+      ordersApi.ofCustomer(id),
+    ])
+    return { ...toCustomer(dto), ...stats, orders }
   },
 }

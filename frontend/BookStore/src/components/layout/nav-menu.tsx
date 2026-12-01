@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Icon } from "@/components/common/icon";
 import { cn } from "@/lib/utils/cn";
 import { NAV_ITEMS, TRACK_ORDER_ITEM, isActive } from "./nav-items";
+import { SignInLink } from "./sign-in-link";
 
 /** Desktop nav row; also rendered without a pathname as the Suspense fallback. */
 export function NavLinks({ pathname = "" }: { pathname?: string }) {
@@ -77,10 +78,11 @@ export function MobileNav() {
                 </Link>
               </li>
             ))}
-            <li className="mt-2 border-t border-line pt-2 sm:hidden">
-              <Link href="/login" onClick={() => setOpen(false)} className="block py-2.5 text-ui font-semibold">
-                Sign In
-              </Link>
+            <li className="sm:hidden">
+              <SignInLink
+                onClick={() => setOpen(false)}
+                className="mt-2 block border-t border-line pt-4 pb-2.5 text-ui font-semibold"
+              />
             </li>
           </ul>
         </nav>

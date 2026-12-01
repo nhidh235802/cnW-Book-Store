@@ -1,25 +1,40 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { FormError } from '@/components/ui/form'
+import { booksApi } from '../api'
 import { BookCover } from './book-cover'
 
-const ACCEPTED_TYPES = 'image/jpeg,image/png,image/webp'
+const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const MAX_BYTES = 5 * 1024 * 1024
 
 interface CoverPickerProps {
   value: string | null
   title: string
   onChange: (url: string | null) => void
+  uploading: boolean
+  onUploadingChange: (uploading: boolean) => void
 }
 
-/**
- * Chọn ảnh bìa. Hiện tại chỉ tạo URL xem trước trên trình duyệt;
- * khi có backend, upload file tại đây và lưu URL trả về.
- */
-export function CoverPicker({ value, title, onChange }: CoverPickerProps) {
+/** Chọn ảnh bìa: upload ngay, URL trả về chỉ được gắn vào sách khi bấm lưu form. */
+export function CoverPicker({ value, title, onChange, uploading, onUploadingChange }: CoverPickerProps) {
   const inputRef = useRef<HTMLInputElement>(null)
+  const [error, setError] = useState<string | null>(null)
 
-  function handleFile(file: File | undefined) {
-    if (file) onChange(URL.createObjectURL(file))
+  async function handleFile(file: File) {
+    if (!ACCEPTED_TYPES.includes(file.type) || file.size > MAX_BYTES) {
+      setError('Choose a JPG, PNG or WebP image up to 5 MB.')
+      return
+    }
+    setError(null)
+    onUploadingChange(true)
+    try {
+      onChange(await booksApi.uploadCover(file))
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Your session has expired. Sign in again.')
+    } finally {
+      onUploadingChange(false)
+    }
   }
 
   return (
@@ -29,20 +44,26 @@ export function CoverPicker({ value, title, onChange }: CoverPickerProps) {
       <input
         ref={inputRef}
         type="file"
-        accept={ACCEPTED_TYPES}
+        accept={ACCEPTED_TYPES.join(',')}
         className="hidden"
-        onChange={(event) => handleFile(event.target.files?.[0])}
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          // Xóa giá trị để chọn lại đúng file đó vẫn kích hoạt onChange.
+          event.target.value = ''
+          if (file) void handleFile(file)
+        }}
       />
-      <Button variant="secondary" className="w-full" onClick={() => inputRef.current?.click()}>
+      <Button variant="secondary" className="w-full" disabled={uploading} onClick={() => inputRef.current?.click()}>
         <Upload className="size-4" />
-        {value ? 'Replace cover' : 'Upload cover'}
+        {uploading ? 'Uploading…' : value ? 'Replace cover' : 'Upload cover'}
       </Button>
+      <FormError message={error} />
       {value ? (
         <button type="button" className="text-xs text-danger-fg hover:underline" onClick={() => onChange(null)}>
           Remove cover
         </button>
       ) : (
-        <p className="text-xs text-ink-muted">JPG, PNG or WebP</p>
+        <p className="text-xs text-ink-muted">JPG, PNG or WebP, up to 5 MB</p>
       )}
     </div>
   )

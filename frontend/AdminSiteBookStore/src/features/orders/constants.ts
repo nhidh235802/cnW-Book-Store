@@ -1,28 +1,39 @@
 import type { StatusConfig } from '@/lib/status'
-import type { FulfillmentStatus, Order, PaymentStatus } from './types'
+import type { AdminTargetStatus, FulfillmentStatus, PaymentMethod, PaymentStatus } from './types'
 
 export const FULFILLMENT_STATUS: StatusConfig<FulfillmentStatus> = {
-  pending: { label: 'Pending', tone: 'warning' },
+  pending_payment: { label: 'Awaiting payment', tone: 'warning' },
+  pending_confirmation: { label: 'Awaiting confirmation', tone: 'warning' },
   confirmed: { label: 'Confirmed', tone: 'success' },
-  processing: { label: 'Processing', tone: 'warning' },
-  shipped: { label: 'Shipped', tone: 'neutral' },
+  shipping: { label: 'Shipping', tone: 'neutral' },
+  delivery_refused: { label: 'Delivery refused', tone: 'danger' },
   delivered: { label: 'Delivered', tone: 'success' },
+  completed: { label: 'Completed', tone: 'success' },
   cancelled: { label: 'Cancelled', tone: 'danger' },
+  returned: { label: 'Returned', tone: 'neutral' },
 }
 
 export const PAYMENT_STATUS: StatusConfig<PaymentStatus> = {
-  paid: { label: 'Paid', tone: 'success' },
   pending: { label: 'Pending', tone: 'warning' },
+  success: { label: 'Paid', tone: 'success' },
   failed: { label: 'Failed', tone: 'danger' },
+  expired: { label: 'Expired', tone: 'neutral' },
   refunded: { label: 'Refunded', tone: 'neutral' },
 }
 
-/** Tổng số cuốn trong đơn. */
-export function orderItemCount(order: Pick<Order, 'items'>): number {
-  return order.items.reduce((sum, item) => sum + item.quantity, 0)
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  cod: 'Cash on delivery',
+  banking: 'Bank transfer',
 }
 
-/** Tổng tiền đơn hàng. */
-export function orderTotal(order: Pick<Order, 'items'>): number {
-  return order.items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0)
+/** Bước tiếp theo admin được phép chuyển (khớp luồng trạng thái của backend). */
+const NEXT_STATUSES: Partial<Record<FulfillmentStatus, AdminTargetStatus[]>> = {
+  pending_confirmation: ['confirmed'],
+  confirmed: ['shipping'],
+  shipping: ['delivered', 'delivery_refused'],
+  delivered: ['completed'],
+}
+
+export function nextStatuses(status: FulfillmentStatus): AdminTargetStatus[] {
+  return NEXT_STATUSES[status] ?? []
 }

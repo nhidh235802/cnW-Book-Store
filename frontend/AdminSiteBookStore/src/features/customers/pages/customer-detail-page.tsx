@@ -7,7 +7,7 @@ import { Pagination } from '@/components/ui/pagination'
 import { StatCard, StatGrid } from '@/components/ui/stat-card'
 import { pickOrderColumns } from '@/features/orders/components/order-columns'
 import { formatCurrency, formatDate } from '@/lib/format'
-import { ACTIVE_STATUS } from '@/lib/status'
+import { CUSTOMER_STATUS } from '../constants'
 import type { customerDetailLoader } from '../loaders'
 
 const ORDER_COLUMNS = pickOrderColumns(['id', 'date', 'items', 'total', 'payment', 'status', 'actions'])
@@ -19,9 +19,8 @@ export function CustomerDetailPage() {
   const [pageSize, setPageSize] = useState(5)
 
   const orders = customer.orders.slice((page - 1) * pageSize, page * pageSize)
-  // Tổng chi tiêu đã bỏ đơn hủy → chia cho số đơn không bị hủy.
-  const countedOrders = customer.orders.filter((order) => order.status !== 'cancelled').length
-  const averageOrder = countedOrders ? customer.totalSpent / countedOrders : 0
+  // Tổng chi tiêu chỉ tính đơn hoàn tất → chia cho số đơn hoàn tất.
+  const averageOrder = customer.completedCount ? customer.totalSpent / customer.completedCount : 0
   const contact = [customer.email, customer.phone].filter(Boolean).join(' · ')
 
   return (
@@ -31,9 +30,7 @@ export function CustomerDetailPage() {
       <Card className="mb-6">
         <CardHeader title={customer.name} className="pb-2" />
         <CardBody className="space-y-2 text-[13px]">
-          <p className="font-medium text-brand-600">
-            {customer.id} · {ACTIVE_STATUS[customer.status].label}
-          </p>
+          <p className="font-medium text-brand-600">{CUSTOMER_STATUS[customer.status].label}</p>
           <p>{contact}</p>
           <p className="text-xs text-ink-muted">Registered {formatDate(customer.registeredAt)}</p>
         </CardBody>
@@ -51,7 +48,7 @@ export function CustomerDetailPage() {
       </StatGrid>
 
       <Card>
-        <CardHeader title="Order history" aside={`${orders.length} of ${customer.orderCount} recorded`} />
+        <CardHeader title="Order history" aside={`${orders.length} of ${customer.orders.length} recorded`} />
         <DataTable
           columns={ORDER_COLUMNS}
           rows={orders}

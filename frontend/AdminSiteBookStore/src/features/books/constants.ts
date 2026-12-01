@@ -1,23 +1,27 @@
 import type { StatusConfig } from '@/lib/status'
-import type { Book, BookFormat, PublicationStatus } from './types'
+import type { BookRow, PublicationStatus } from './types'
 
 export const PUBLICATION_STATUS: StatusConfig<PublicationStatus> = {
-  published: { label: 'Published', tone: 'success' },
-  draft: { label: 'Draft', tone: 'neutral' },
+  active: { label: 'On sale', tone: 'success' },
+  hidden: { label: 'Hidden', tone: 'neutral' },
+  discontinued: { label: 'Discontinued', tone: 'danger' },
 }
 
-export const BOOK_FORMAT_OPTIONS: { value: BookFormat; label: string }[] = [
-  { value: 'paperback', label: 'Paperback' },
-  { value: 'hardcover', label: 'Hardcover' },
-  { value: 'ebook', label: 'E-book' },
+const LANGUAGES = [
+  { value: 'vi', label: 'Vietnamese' },
+  { value: 'en', label: 'English' },
+  { value: 'fr', label: 'French' },
+  { value: 'de', label: 'German' },
+  { value: 'ja', label: 'Japanese' },
 ]
 
-export const LANGUAGE_OPTIONS = ['English', 'Vietnamese', 'French', 'German', 'Japanese'].map((language) => ({
-  value: language,
-  label: language,
-}))
+/** Luôn kèm giá trị đang lưu, để mở form không làm đổi ngôn ngữ ngoài danh sách. */
+export function languageOptions(current: string) {
+  const known = LANGUAGES.some((language) => language.value === current)
+  return known ? LANGUAGES : [...LANGUAGES, { value: current, label: current }]
+}
 
-// ---- Mức tồn kho (dùng ở Books và Inventory) ----
+// ---- Mức tồn kho (dùng ở Books, Inventory và Dashboard) ----
 
 export type StockLevel = 'in_stock' | 'low_stock' | 'out_of_stock'
 
@@ -27,7 +31,7 @@ export const STOCK_LEVEL: StatusConfig<StockLevel> = {
   out_of_stock: { label: 'Out of Stock', tone: 'danger' },
 }
 
-export function stockLevel(book: Pick<Book, 'stock' | 'lowStockThreshold'>): StockLevel {
+export function stockLevel(book: Pick<BookRow, 'stock' | 'lowStockThreshold'>): StockLevel {
   if (book.stock <= 0) return 'out_of_stock'
   if (book.stock <= book.lowStockThreshold) return 'low_stock'
   return 'in_stock'

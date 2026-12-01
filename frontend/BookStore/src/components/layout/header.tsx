@@ -9,6 +9,7 @@ import { CartLink } from "./cart-link";
 import { TRACK_ORDER_ITEM } from "./nav-items";
 import { MobileNav, NavLinks, NavMenu } from "./nav-menu";
 import { SearchBox } from "./search-box";
+import { SignInLink } from "./sign-in-link";
 
 export function Logo({ size = "lg" }: { size?: "md" | "lg" }) {
   return (
@@ -32,7 +33,7 @@ export function Header() {
       <div className="bg-sand">
         <div className="container-page flex h-8 items-center justify-center sm:justify-start">
           <p className="text-label font-medium tracking-[0.55px] text-muted uppercase">
-            Free shipping on orders over $50
+            Cash on delivery for members · Bank transfer for everyone
           </p>
         </div>
       </div>
@@ -51,12 +52,7 @@ export function Header() {
             <Image src={heartIcon} alt="" />
           </Link>
           <CartLink />
-          <Link
-            href="/login"
-            className="hidden text-ui font-semibold text-foreground hover:underline sm:block"
-          >
-            Sign In
-          </Link>
+          <SignInLink className="hidden text-ui font-semibold text-foreground hover:underline sm:block" />
           <Link
             href="/account"
             aria-label="Account"

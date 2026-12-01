@@ -4,31 +4,24 @@ import Link from "next/link";
 import { useState } from "react";
 import { BookCover } from "@/components/common/book-cover";
 import { Button, ButtonLink } from "@/components/common/button";
-import { errorMessage } from "@/lib/api/client";
-import { moveWishlistItemToCart, type WishlistEntry } from "@/lib/api/me";
 import { useCart } from "@/lib/hooks/use-cart";
 import { useWishlist } from "@/lib/hooks/use-wishlist";
 import { formatPrice } from "@/lib/utils/format-price";
+import type { Book } from "@/types/book";
 
-function WishlistItem({ entry, onRemove }: { entry: WishlistEntry; onRemove: () => void }) {
-  const { book } = entry;
+function WishlistItem({ book, onRemove }: { book: Book; onRemove: () => void }) {
   const cart = useCart();
-  const wishlist = useWishlist();
   const [moving, setMoving] = useState(false);
-  const [error, setError] = useState<string>();
+  const [failed, setFailed] = useState(false);
   const soldOut = book.stockStatus === "out_of_stock";
 
   async function handleMoveToCart() {
     setMoving(true);
-    setError(undefined);
-    try {
-      cart.setCart(await moveWishlistItemToCart(book.id));
-      wishlist.reload();
-    } catch (err) {
-      setError(errorMessage(err));
-    } finally {
-      setMoving(false);
-    }
+    const added = await cart.addItem(book.id);
+    setFailed(!added);
+    setMoving(false);
+    // Only leaves the wishlist once it is safely in the cart.
+    if (added) onRemove();
   }
 
   return (
@@ -40,9 +33,7 @@ function WishlistItem({ entry, onRemove }: { entry: WishlistEntry; onRemove: () 
         <Link href={`/books/${book.slug}`} className="font-serif text-lg leading-tight hover:underline">
           {book.title}
         </Link>
-        <p className="mt-0.5 text-xs text-muted">{book.authorName}</p>
         <p className="mt-2 text-sm font-semibold">{formatPrice(book.price)}</p>
-        {entry.note && <p className="mt-1 text-xs text-muted italic">“{entry.note}”</p>}
         <div className="mt-auto flex items-center gap-3 pt-3">
           <Button size="sm" onClick={handleMoveToCart} disabled={soldOut || moving}>
             {soldOut ? "Sold out" : moving ? "Moving…" : "Move to cart"}
@@ -51,13 +42,13 @@ function WishlistItem({ entry, onRemove }: { entry: WishlistEntry; onRemove: () 
             Remove
           </button>
         </div>
-        {error && <p className="mt-2 text-xs text-[#9a3a2a]">{error}</p>}
+        {failed && <p className="mt-2 text-xs text-[#9a3a2a]">{cart.error ?? "Could not add this book to the cart."}</p>}
       </div>
     </li>
   );
 }
 
-/** The signed-in user's wishlist, loaded from GET /me/wishlist. */
+/** The signed-in user's wishlist, loaded from GET /users/me/favorites. */
 export function WishlistList() {
   const wishlist = useWishlist();
 
@@ -65,7 +56,7 @@ export function WishlistList() {
     return <p className="text-sm text-muted">Loading your wishlist…</p>;
   }
 
-  if (wishlist.entries.length === 0) {
+  if (wishlist.books.length === 0) {
     return (
       <div className="rounded-sm border border-dashed border-line bg-surface px-6 py-14 text-center">
         <p className="font-serif text-xl">No saved books yet</p>
@@ -80,8 +71,8 @@ export function WishlistList() {
 
   return (
     <ul className="grid gap-4 md:grid-cols-2">
-      {wishlist.entries.map((entry) => (
-        <WishlistItem key={entry.book.id} entry={entry} onRemove={() => wishlist.remove(entry.book.id)} />
+      {wishlist.books.map((book) => (
+        <WishlistItem key={book.id} book={book} onRemove={() => wishlist.remove(book.id)} />
       ))}
     </ul>
   );

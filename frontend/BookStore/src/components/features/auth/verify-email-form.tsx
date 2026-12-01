@@ -1,14 +1,13 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/common/button";
 import { Field } from "@/components/common/input";
 import { resendEmailOtp, verifyEmail } from "@/lib/api/auth";
 import { errorMessage } from "@/lib/api/client";
+import { leaveTo } from "@/lib/auth/session";
 
 export function VerifyEmailForm({ initialEmail }: { initialEmail: string }) {
-  const router = useRouter();
   const [email, setEmail] = useState(initialEmail);
   const [error, setError] = useState<string>();
   const [notice, setNotice] = useState<string>();
@@ -24,7 +23,8 @@ export function VerifyEmailForm({ initialEmail }: { initialEmail: string }) {
     setNotice(undefined);
     try {
       await verifyEmail(submittedEmail, otp);
-      router.push("/login?verified=1");
+      // Verifying also signs the user in.
+      leaveTo("/account");
     } catch (err) {
       setError(errorMessage(err, "That verification code is not valid."));
       setSubmitting(false);

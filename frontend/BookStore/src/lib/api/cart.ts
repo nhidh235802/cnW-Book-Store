@@ -1,46 +1,48 @@
 // Cart module, called from client components. Guests are identified by the X-Cart-Token the
 // server returns when it creates their cart; signed-in users by their Bearer token.
+import { isSignedIn } from "@/lib/auth/session";
 import type { Cart } from "@/types/order";
-import { api, setCartToken } from "./browser";
+import { api, getCartToken, setCartToken } from "./browser";
+import { ApiError } from "./client";
 import type { CartDto } from "./dto";
 import { toCart } from "./mappers";
 
-function receive(dto: CartDto): Cart {
+/** Runs a cart request and keeps the guest token. An expired guest cart (410) is dropped and started over. */
+async function call(request: () => Promise<CartDto>): Promise<Cart> {
+  let dto: CartDto;
+  try {
+    dto = await request();
+  } catch (error) {
+    const expired = error instanceof ApiError && error.status === 410 && !isSignedIn() && getCartToken();
+    if (!expired) throw error;
+    setCartToken(undefined);
+    dto = await request();
+  }
   if (dto.cartToken) setCartToken(dto.cartToken);
   return toCart(dto);
 }
 
 /** GET /cart */
-export async function fetchCart() {
-  return receive(await api.get<CartDto>("/cart"));
+export function fetchCart() {
+  return call(() => api.get<CartDto>("/cart"));
 }
 
-/** POST /cart/items */
-export async function addCartItem(bookId: string, quantity = 1) {
-  return receive(await api.post<CartDto>("/cart/items", { bookId, quantity }));
+/** POST /cart/items — adds to the quantity already in the cart. */
+export function addCartItem(bookId: string, quantity = 1) {
+  return call(() => api.post<CartDto>("/cart/items", { bookId, quantity }));
 }
 
 /** PATCH /cart/items/{itemId} */
-export async function updateCartItem(itemId: string, quantity: number) {
-  return receive(await api.patch<CartDto>(`/cart/items/${itemId}`, { quantity }));
+export function updateCartItem(itemId: string, change: { quantity?: number; selected?: boolean }) {
+  return call(() => api.patch<CartDto>(`/cart/items/${itemId}`, change));
 }
 
 /** DELETE /cart/items/{itemId} */
-export async function removeCartItem(itemId: string) {
-  return receive(await api.delete<CartDto>(`/cart/items/${itemId}`));
+export function removeCartItem(itemId: string) {
+  return call(() => api.delete<CartDto>(`/cart/items/${itemId}`));
 }
 
 /** DELETE /cart */
-export async function clearCart() {
-  return receive(await api.delete<CartDto>("/cart"));
-}
-
-/** POST /cart/promo */
-export async function applyPromo(code: string) {
-  return receive(await api.post<CartDto>("/cart/promo", { code }));
-}
-
-/** DELETE /cart/promo */
-export async function removePromo() {
-  return receive(await api.delete<CartDto>("/cart/promo"));
+export function clearCart() {
+  return call(() => api.delete<CartDto>("/cart"));
 }

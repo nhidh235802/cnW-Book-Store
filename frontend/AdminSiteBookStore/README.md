@@ -6,19 +6,20 @@ Trang quản trị cửa hàng sách, code theo Figma **BookStore-Design** (ph�
 
 ```bash
 npm install
+cp .env.example .env    # rồi điền API_URL=http://localhost:5000/api/v1
 npm run dev           # chạy dev server
 npm run build         # type-check + build
 npm run lint          # ESLint
 npm run format        # Prettier (format:check để kiểm tra)
 ```
 
-> Dữ liệu hiện là **mock trong bộ nhớ** (`src/mocks/`), nên tải lại trang sẽ reset về dữ liệu mẫu.
-> Khi có backend, xem mục [Nối backend](#nối-backend).
+> Cần chạy `backend/` và có tài khoản `role = admin` (cách tạo: `backend/docs/API.md` mục 3).
 
 ## Màn hình
 
 | Route | Màn hình (Figma) | Ghi chú |
 | --- | --- | --- |
+| `/login` | – | Chỉ tài khoản admin; các route khác tự chuyển về đây khi chưa đăng nhập |
 | `/` | 01 Dashboard | Tab Overview / Product insights |
 | `/books` | 02 Books · List | Tab Books / Categories / Authors |
 | `/books/new`, `/books/:id/edit` | 02a Add / 02b Edit | Dùng chung `BookForm` và dialog 02c Book details |
@@ -27,7 +28,7 @@ npm run format        # Prettier (format:check để kiểm tra)
 | `/orders`, `/orders/:id` | 04 Orders → 04a Detail | Dialog 04b Update fulfillment |
 | `/customers`, `/customers/:id` | 05 Customers → 05a Detail | Trang chi tiết chỉ đọc |
 | `/inventory` | 06 Inventory | Dialog 06a Adjust stock |
-| `/reviews` | 07 Reviews | Dialog 07a duyệt review (Publish / Hide) |
+| `/reviews` | 07 Reviews | Dialog 07a duyệt review (Approve / Reject) |
 | `/promotions` | 08 Promotions | Dùng chung editor 08a |
 | `/reports` | 01 Reports | Tab Revenue / Orders / Best sellers |
 | `/settings` | 01 Settings | Tab My account / Store |
@@ -50,11 +51,10 @@ src/
 │   ├── list/                # useListView + ListPanel: khung chung cho MỌI trang danh sách
 │   └── charts/              # TrendChart (SVG, không cần thư viện)
 ├── hooks/                   # useAction (gọi API + reload), useFormState, useEditorDialog
-├── lib/                     # format tiền/ngày, cn(), StatusConfig, mock-collection
-├── mocks/                   # dữ liệu mẫu – chỉ các file api.ts được import
+├── lib/                     # http (gọi API + phiên đăng nhập), format tiền/ngày, cn(), StatusConfig
 └── features/<tên>/          # mỗi nghiệp vụ một thư mục
     ├── types.ts             # kiểu dữ liệu
-    ├── api.ts               # lớp gọi dữ liệu (hiện là mock)
+    ├── api.ts               # lớp gọi API, đổi DTO của backend sang kiểu của app
     ├── loaders.ts           # loader cho route
     ├── constants.ts         # StatusConfig (nhãn + màu badge), helper nghiệp vụ
     ├── components/          # component riêng của feature (dialog, form...)
@@ -64,7 +64,7 @@ src/
 ### Luồng dữ liệu
 
 ```text
-router.tsx ── loader ──► features/x/loaders.ts ──► features/x/api.ts ──► mocks/db.ts (sau này: HTTP)
+router.tsx ── loader ──► features/x/loaders.ts ──► features/x/api.ts ──► lib/http.ts ──► /api/v1
                 │
                 ▼
           pages/x-page.tsx  ── useLoaderData()
@@ -88,12 +88,10 @@ router.tsx ── loader ──► features/x/loaders.ts ──► features/x/ap
 3. Thêm route vào `app/router.tsx`, gồm `loader`, `Component` và `handle: { crumb }`.
 4. Nếu trang cần xuất hiện ở sidebar, thêm mục vào `layouts/admin-layout/nav-items.ts`.
 
-## Nối backend
+## Kết nối backend
 
-1. Viết lại các file `features/*/api.ts` để gọi HTTP (vd. `fetch('/api/books')`), giữ nguyên tên hàm và kiểu trả về.
-2. Báo lỗi bằng cách `throw new Error(message)`. `useAction` sẽ hiển thị message này trong form.
-3. Khi API trả 404, ném `data(..., { status: 404 })` trong loader (xem `lib/loader-utils.ts`).
-4. Xóa thư mục `src/mocks/` và `lib/mock-collection.ts`.
-5. Nếu dữ liệu lớn, chuyển phần lọc và phân trang trong `components/list/use-list-view.ts` sang query phía server.
-
-Upload ảnh bìa (`features/books/components/cover-picker.tsx`) hiện chỉ tạo URL xem trước trên trình duyệt, cần nối API upload thật.
+- Trình duyệt luôn gọi `/api/v1` cùng origin. Khi dev, Vite chuyển tiếp tới `API_URL` trong `.env`; khi deploy, web server phải tự chuyển tiếp `/api/v1` tới backend.
+- `lib/http.ts` giữ access token trong bộ nhớ, tự refresh bằng cookie HttpOnly và ném redirect về `/login` khi hết phiên.
+- Báo lỗi bằng `throw new Error(message)`; `useAction` hiển thị message trong form. Trong loader, bọc `orNotFound(...)` để 404 ra trang "Not found".
+- `PUT` của backend ghi đè cả bản ghi: hàm `toBody` phải gửi đủ mọi trường, kể cả trường form không sửa.
+- `http.all` tải mọi trang (100 bản ghi mỗi lần) rồi lọc ở client. Khi dữ liệu lớn, chuyển `use-list-view.ts` sang query phía server.

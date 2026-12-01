@@ -4,11 +4,19 @@ import Link from "next/link";
 import { BookCover } from "@/components/common/book-cover";
 import { Icon } from "@/components/common/icon";
 import { formatPrice } from "@/lib/utils/format-price";
-import type { CartItem } from "@/types/order";
+import type { CartItem, CartWarning } from "@/types/order";
+
+export const CART_WARNINGS: Record<CartWarning, string> = {
+  price_changed: "The price has changed since you added this book.",
+  out_of_stock: "Out of stock. Untick or remove this book to check out.",
+  insufficient_stock: "Not enough copies left. Lower the quantity to check out.",
+  unavailable: "No longer for sale. Untick or remove this book to check out.",
+};
 
 interface CartItemRowProps {
   item: CartItem;
   onQuantityChange: (quantity: number) => void;
+  onSelectedChange: (selected: boolean) => void;
   onRemove: () => void;
   disabled?: boolean;
 }
@@ -49,26 +57,31 @@ export function QuantityStepper({
   );
 }
 
-export function CartItemRow({ item, onQuantityChange, onRemove, disabled }: CartItemRowProps) {
+export function CartItemRow({ item, onQuantityChange, onSelectedChange, onRemove, disabled }: CartItemRowProps) {
   return (
     <li className="flex gap-4 py-5">
+      <input
+        type="checkbox"
+        checked={item.selected}
+        disabled={disabled}
+        onChange={(event) => onSelectedChange(event.target.checked)}
+        aria-label={`Check out ${item.title}`}
+        className="mt-1 size-4 shrink-0 accent-foreground"
+      />
       <Link href={`/books/${item.slug}`} className="w-20 shrink-0">
-        <BookCover title={item.title} authorName={item.authorName} cover={item.cover} image={item.coverUrl} />
+        <BookCover title={item.title} authorName="" cover={item.cover} image={item.coverUrl} />
       </Link>
       <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <Link href={`/books/${item.slug}`} className="font-serif text-lg leading-tight hover:underline">
             {item.title}
           </Link>
-          <p className="mt-0.5 text-xs text-muted">
-            {item.authorName}
-            {item.format && ` · ${item.format}`}
-          </p>
           <p className="mt-2 text-sm">{formatPrice(item.price)}</p>
+          {item.warning && <p className="mt-1 text-xs text-[#9a3a2a]">{CART_WARNINGS[item.warning]}</p>}
         </div>
         <div className="flex items-center gap-4">
           <QuantityStepper value={item.quantity} onChange={onQuantityChange} disabled={disabled} />
-          <span className="w-16 text-right text-sm font-semibold">
+          <span className="w-24 text-right text-sm font-semibold">
             {formatPrice(item.lineSubtotal)}
           </span>
           <button
