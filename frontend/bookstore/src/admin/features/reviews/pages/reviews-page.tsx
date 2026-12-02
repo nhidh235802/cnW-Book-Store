@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { useLoaderData } from 'react-router'
-import { ListPanel } from '@/admin/components/list/list-panel'
-import { byAsc, byDesc, useListView, type ListViewConfig } from '@/admin/components/list/use-list-view'
+import { ServerListPanel } from '@/admin/components/list/server-list-panel'
 import { StatusBadge } from '@/admin/components/ui/badge'
 import { Button } from '@/admin/components/ui/button'
 import type { Column } from '@/admin/components/ui/data-table'
@@ -9,34 +8,12 @@ import { PageHeader } from '@/admin/components/ui/page-header'
 import { formatDate } from '@/admin/lib/format'
 import { ReviewDialog } from '../components/review-dialog'
 import { REVIEW_STATUS } from '../constants'
+import { RATING_OPTIONS, REVIEW_LIST, REVIEW_SORTS, REVIEW_TABS } from '../list'
 import type { reviewsLoader } from '../loaders'
 import type { Review } from '../types'
 
-const RATING_FILTERS = [5, 4, 3, 2, 1].map((stars) => ({
-  value: String(stars),
-  label: `${stars} star${stars > 1 ? 's' : ''}`,
-  predicate: (review: Review) => review.rating === stars,
-}))
-
-const LIST_CONFIG: ListViewConfig<Review> = {
-  searchText: (review) => `${review.title} ${review.bookTitle} ${review.customerName} ${review.customerEmail}`,
-  tabs: [
-    { value: 'all', label: 'All' },
-    { value: 'pending', label: 'Pending', predicate: (review) => review.status === 'pending' },
-    { value: 'approved', label: 'Approved', predicate: (review) => review.status === 'approved' },
-    { value: 'rejected', label: 'Rejected', predicate: (review) => review.status === 'rejected' },
-  ],
-  filters: [{ value: 'all', label: 'All ratings' }, ...RATING_FILTERS],
-  sorts: [
-    { value: 'newest', label: 'Newest first', compare: byDesc((review) => review.createdAt) },
-    { value: 'rating-desc', label: 'Highest rating', compare: byDesc((review) => review.rating) },
-    { value: 'rating-asc', label: 'Lowest rating', compare: byAsc((review) => review.rating) },
-  ],
-}
-
 export function ReviewsPage() {
-  const { reviews } = useLoaderData<typeof reviewsLoader>()
-  const view = useListView(reviews, LIST_CONFIG)
+  const { rows, meta, state, counts } = useLoaderData<typeof reviewsLoader>()
   const [selected, setSelected] = useState<Review | null>(null)
 
   const columns: Column<Review>[] = [
@@ -64,13 +41,18 @@ export function ReviewsPage() {
   return (
     <>
       <PageHeader title="Reviews" />
-      <ListPanel
-        view={view}
-        showTabCounts
+      <ServerListPanel
+        state={state}
+        spec={REVIEW_LIST}
+        rows={rows}
+        total={meta.total}
+        tabs={REVIEW_TABS.map((tab) => ({ ...tab, count: counts[tab.value] }))}
         columns={columns}
         getRowKey={(review) => review.id}
         noun="reviews"
-        searchPlaceholder="Search reviews"
+        searchPlaceholder="Search by title, book, customer or email"
+        sorts={REVIEW_SORTS}
+        filters={[{ key: 'rating', label: 'Rating', options: RATING_OPTIONS }]}
       />
       <ReviewDialog review={selected} onClose={() => setSelected(null)} />
     </>

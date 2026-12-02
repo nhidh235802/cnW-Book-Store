@@ -48,7 +48,7 @@ export class ReportSummaryDto {
   @ApiProperty() completedOrders: number;
   @ApiProperty({ description: 'Đơn tạo trong range (mọi trạng thái)' }) totalOrders: number;
   @ApiProperty({ description: 'totalRevenue / completedOrders, 0 nếu chia 0' }) averageOrderValue: number;
-  @ApiProperty({ description: 'Users role=user tạo trong range' }) newCustomers: number;
+  @ApiProperty({ description: 'Users role=user tạo trong range, đã xác thực email, chưa xóa' }) newCustomers: number;
 
   @ApiProperty({
     nullable: true,

@@ -1,8 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import { IsString, MaxLength, MinLength } from 'class-validator';
 
 export class AdminSearchQueryDto {
   @ApiProperty({ minLength: 2, maxLength: 100 })
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MinLength(2)
   @MaxLength(100)
@@ -15,6 +17,7 @@ class SearchBookDto {
   @ApiProperty() slug: string;
   @ApiProperty({ nullable: true }) coverUrl: string | null;
   @ApiProperty() stock: number;
+  @ApiProperty({ type: [String] }) authors: string[];
 }
 
 class SearchOrderDto {
@@ -22,6 +25,7 @@ class SearchOrderDto {
   @ApiProperty() code: string;
   @ApiProperty() status: string;
   @ApiProperty() totalAmount: number;
+  @ApiProperty() recipientName: string;
 }
 
 class SearchUserDto {

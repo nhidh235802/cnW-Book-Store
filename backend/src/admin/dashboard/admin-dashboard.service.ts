@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { SettingsService } from '../../settings/settings.service';
-import { parseDateRange } from '../admin.util';
+import { lowStockSql, NEW_CUSTOMERS_SQL, parseDateRange } from '../admin.util';
 import { AdminReportsService } from '../reports/admin-reports.service';
-import { DashboardRangeQueryDto } from './admin-dashboard.dto';
+import { DashboardRangeQueryDto, DashboardTopSellingQueryDto } from './admin-dashboard.dto';
 
 const changePct = (curr: number, prev: number): number | null => {
   if (prev <= 0) return null;
@@ -29,10 +29,7 @@ export class AdminDashboardService {
        from orders`,
       [from, to],
     )) as { revenue: string; orders: number; books_sold: number }[];
-    const [{ n: newCustomers }] = (await this.db.query(
-      `select count(*)::int as n from users where role = 'user' and created_at >= $1 and created_at < $2`,
-      [from, to],
-    )) as { n: number }[];
+    const [{ n: newCustomers }] = (await this.db.query(NEW_CUSTOMERS_SQL, [from, to])) as { n: number }[];
     return {
       revenue: Number(row.revenue),
       orders: row.orders,
@@ -76,10 +73,10 @@ export class AdminDashboardService {
   async lowStock(limit: number) {
     const threshold = await this.settings.lowStockThreshold();
     return (await this.db.query(
-      `select id, title, slug, cover_url, stock
-       from books
-       where deleted_at is null and status = 'active' and stock <= $1
-       order by stock asc limit $2`,
+      `select b.id, b.title, b.slug, b.cover_url, b.stock
+       from books b
+       where ${lowStockSql('b', '$1')}
+       order by b.stock asc, b.id asc limit $2`,
       [threshold, limit],
     )).map((r: Record<string, unknown>) => ({
       bookId: r.id,
@@ -91,7 +88,8 @@ export class AdminDashboardService {
     }));
   }
 
-  topSelling(limit: number) {
-    return this.reports.bestSellers({ limit });
+  /** Cùng khoảng ngày với `summary` (mặc định 30 ngày) để hai số liệu khớp nhau. */
+  topSelling(q: DashboardTopSellingQueryDto) {
+    return this.reports.bestSellers({ from: q.from, to: q.to, limit: q.limit ?? 5 });
   }
 }

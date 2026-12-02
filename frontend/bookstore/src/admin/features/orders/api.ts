@@ -1,8 +1,12 @@
+import { pagingQuery, type ListState } from '@/admin/components/list/server-list'
 import { http } from '@/admin/lib/http'
+import { addDays, today } from '@/admin/lib/format'
+import { ORDER_DATE_DAYS } from './list'
 import type {
   FulfillmentStatus,
   FulfillmentUpdate,
   Order,
+  OrderCounts,
   OrderDetail,
   OrderItem,
   PaymentMethod,
@@ -46,12 +50,21 @@ interface OrderHistoryDto {
 
 const ACTOR_LABELS = { user: 'Customer', admin: 'Admin', system: 'System' } as const
 
+/**
+ * Đơn guest không có tên khách (chỉ có tên người nhận, hiện ở mục giao hàng) → ghi "Guest".
+ * `/admin/users/:id/orders` không trả `customer`; ở đó cột khách hàng không được dùng.
+ */
+function customerName({ customer, recipientName }: OrderRowDto): string {
+  if (!customer) return recipientName
+  return customer.userId === null ? 'Guest' : (customer.fullName ?? recipientName)
+}
+
 function toOrder(dto: OrderRowDto): Order {
   return {
     id: dto.id,
     code: dto.code,
     customerId: dto.customer?.userId ?? null,
-    customerName: dto.customer?.fullName ?? dto.recipientName,
+    customerName: customerName(dto),
     customerEmail: dto.customer?.email ?? '',
     placedAt: dto.createdAt,
     itemCount: dto.itemCount,
@@ -63,16 +76,36 @@ function toOrder(dto: OrderRowDto): Order {
 }
 
 export const ordersApi = {
-  async list(): Promise<Order[]> {
-    return (await http.all<OrderRowDto>('/admin/orders')).map(toOrder)
+  /** Một trang đơn: backend tìm kiếm, lọc trạng thái/thanh toán/ngày, sắp xếp và phân trang. */
+  async page(state: ListState) {
+    const days = ORDER_DATE_DAYS[state.filters.date]
+    const { data, meta } = await http.getPage<OrderRowDto>('/admin/orders', {
+      ...pagingQuery(state),
+      sort: state.sort,
+      status: state.tab === 'all' ? undefined : state.tab,
+      paymentMethod: state.filters.method === 'cod' || state.filters.method === 'banking' ? state.filters.method : undefined,
+      // "Last N days" tính cả hôm nay (giờ VN), giống khoảng ngày của Dashboard.
+      from: days ? addDays(today(), 1 - days) : undefined,
+    })
+    return { data: data.map(toOrder), meta }
+  },
+
+  /** Số đơn theo từng trạng thái (đủ 9) cho các tab. */
+  async statusCounts(): Promise<OrderCounts> {
+    const { counts, total } = await http.get<{ counts: Record<FulfillmentStatus, number>; total: number }>(
+      '/admin/orders/status-counts',
+    )
+    return { ...counts, all: total }
   },
 
   async recent(limit: number): Promise<Order[]> {
     return (await http.get<OrderRowDto[]>('/admin/orders', { limit, sort: 'created_desc' })).map(toOrder)
   },
 
-  async ofCustomer(userId: string): Promise<Order[]> {
-    return (await http.all<OrderRowDto>(`/admin/users/${userId}/orders`)).map(toOrder)
+  /** Một trang lịch sử đơn của khách, mới nhất trước. */
+  async pageOfCustomer(userId: string, page: number, limit: number) {
+    const { data, meta } = await http.getPage<OrderRowDto>(`/admin/users/${userId}/orders`, { page, limit })
+    return { data: data.map(toOrder), meta }
   },
 
   async get(id: string): Promise<OrderDetail> {

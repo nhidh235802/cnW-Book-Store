@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Field } from "@/components/common/input";
 import { requestPasswordReset, resetPassword } from "@/lib/api/auth";
+import { PASSWORD_HINT, PASSWORD_MAX_LENGTH, passwordProblem } from "@/lib/utils/password";
 import { SimpleRequestForm } from "./simple-request-form";
 
 /** POST /auth/forgot-password, then on to the code form. */
@@ -32,6 +33,8 @@ export function ResetPasswordForm() {
       successMessage="Your password has been updated. You can now sign in."
       onSubmit={async (data) => {
         const text = (name: string) => String(data.get(name) ?? "");
+        const problem = passwordProblem(text("password"));
+        if (problem) return problem;
         if (text("password") !== text("confirm")) return "Passwords do not match.";
         await resetPassword(text("email").trim(), text("otp").trim(), text("password"));
       }}
@@ -53,10 +56,19 @@ export function ResetPasswordForm() {
         type="password"
         autoComplete="new-password"
         minLength={8}
-        hint="At least 8 characters, with at least one letter and one number."
+        maxLength={PASSWORD_MAX_LENGTH}
+        hint={PASSWORD_HINT}
         required
       />
-      <Field label="Confirm password" name="confirm" type="password" autoComplete="new-password" minLength={8} required />
+      <Field
+        label="Confirm password"
+        name="confirm"
+        type="password"
+        autoComplete="new-password"
+        minLength={8}
+        maxLength={PASSWORD_MAX_LENGTH}
+        required
+      />
     </SimpleRequestForm>
   );
 }

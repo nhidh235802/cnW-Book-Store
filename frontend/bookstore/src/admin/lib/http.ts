@@ -24,7 +24,7 @@ export class ApiError extends Error {
   }
 }
 
-interface PageMeta {
+export interface PageMeta {
   page: number
   limit: number
   total: number
@@ -39,7 +39,7 @@ interface Envelope<T> {
 export type Query = Record<string, string | number | boolean | null | undefined>
 
 interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PUT' | 'PATCH'
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   query?: Query
   /** Object → JSON, FormData → multipart. */
   body?: unknown
@@ -175,7 +175,9 @@ async function send<T>(path: string, { method = 'GET', query, body }: RequestOpt
     )
   }
   if (!response.ok) throw await toApiError(response)
-  return (await response.json()) as Envelope<T>
+  // DELETE có thể trả 204 / thân rỗng.
+  const text = await response.text()
+  return (text ? JSON.parse(text) : { data: undefined }) as Envelope<T>
 }
 
 async function request<T>(path: string, options?: RequestOptions): Promise<Envelope<T>> {
@@ -184,7 +186,13 @@ async function request<T>(path: string, options?: RequestOptions): Promise<Envel
   try {
     return await send<T>(path, options)
   } catch (error) {
-    if (!(error instanceof ApiError) || error.status !== 401) throw error
+    if (!(error instanceof ApiError)) throw error
+    // 403 giữa phiên = tài khoản không còn quyền admin (bị hạ quyền/khóa) → coi như hết phiên.
+    if (error.status === 403) {
+      accessToken = null
+      throw redirectToLogin()
+    }
+    if (error.status !== 401) throw error
     // Request khác vừa refresh xong thì dùng luôn token mới.
     const alreadyRenewed = accessToken !== null && accessToken !== usedToken
     if (!alreadyRenewed && !(await refreshSession())) throw redirectToLogin()
@@ -192,20 +200,22 @@ async function request<T>(path: string, options?: RequestOptions): Promise<Envel
   }
 }
 
-const MAX_PAGE_SIZE = 100
+/** Một trang kết quả từ danh sách phân trang của backend. */
+export interface Page<T> {
+  data: T[]
+  meta: PageMeta
+}
 
 export const http = {
   get: async <T>(path: string, query?: Query) => (await request<T>(path, { query })).data,
+
+  /** Một trang của danh sách (backend lọc/sắp xếp/phân trang). Dùng cho mọi bảng dữ liệu. */
+  async getPage<T>(path: string, query?: Query): Promise<Page<T>> {
+    const { data, meta } = await request<T[]>(path, { query })
+    return { data, meta: meta ?? { page: 1, limit: data.length, total: data.length, totalPages: 1 } }
+  },
+  delete: async <T = void>(path: string) => (await request<T>(path, { method: 'DELETE' })).data,
   post: async <T>(path: string, body?: unknown) => (await request<T>(path, { method: 'POST', body })).data,
   put: async <T>(path: string, body: unknown) => (await request<T>(path, { method: 'PUT', body })).data,
   patch: async <T>(path: string, body: unknown) => (await request<T>(path, { method: 'PATCH', body })).data,
-
-  /** Tải mọi trang – các bảng lọc/sắp xếp ở phía client nên cần đủ dữ liệu. */
-  async all<T>(path: string, query?: Query): Promise<T[]> {
-    const load = (page: number) => request<T[]>(path, { query: { ...query, page, limit: MAX_PAGE_SIZE } })
-    const first = await load(1)
-    const pageCount = first.meta?.totalPages ?? 1
-    const rest = await Promise.all(Array.from({ length: Math.max(0, pageCount - 1) }, (_, index) => load(index + 2)))
-    return [first, ...rest].flatMap((page) => page.data)
-  },
 }

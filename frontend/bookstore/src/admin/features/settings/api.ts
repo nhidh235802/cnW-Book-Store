@@ -1,4 +1,4 @@
-import { http, session, type AdminProfile } from '@/admin/lib/http'
+import { http, session } from '@/admin/lib/http'
 import type { PasswordChange, StoreSettings } from './types'
 
 interface StoreSettingsDto {
@@ -10,12 +10,9 @@ interface StoreSettingsDto {
 }
 
 export const settingsApi = {
+  /** Hồ sơ admin lấy từ loader của layout (đã gọi /admin/auth/me), nên ở đây chỉ tải cấu hình cửa hàng. */
   async get() {
-    const [{ fullName, email }, store] = await Promise.all([
-      http.get<AdminProfile>('/admin/auth/me'),
-      settingsApi.getStore(),
-    ])
-    return { account: { fullName, email }, store }
+    return { store: await settingsApi.getStore() }
   },
 
   async getStore(): Promise<StoreSettings> {

@@ -17,7 +17,7 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: PageProps<"/categories/[slug]">): Promise<Metadata> {
   const category = await getCategoryBySlug((await params).slug);
-  return category ? { title: category.name, description: category.description } : {};
+  return category ? { title: category.name, description: category.childNames.join(" · ") } : {};
 }
 
 // Reads URL params, so it streams in behind <Suspense> (keeps navigation instant).
@@ -29,7 +29,7 @@ async function CategoryPageContent({ params }: { params: PageProps<"/categories/
 
   return (
     <>
-      <PageHeader eyebrow="Shelf" title={category.name} description={category.description} />
+      <PageHeader eyebrow="Shelf" title={category.name} description={category.childNames.join(" · ")} />
       <div className="container-page py-12">
         {items.length > 0 ? (
           <BookGrid books={items} />

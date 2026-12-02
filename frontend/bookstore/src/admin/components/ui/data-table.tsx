@@ -11,23 +11,74 @@ export interface Column<T> {
   className?: string
 }
 
+/** Chọn nhiều dòng (thao tác hàng loạt). `selected` chứa khóa dòng (getRowKey). */
+export interface RowSelection {
+  selected: ReadonlySet<string>
+  onChange: (next: Set<string>) => void
+}
+
 interface DataTableProps<T> {
   columns: readonly Column<T>[]
   rows: readonly T[]
   getRowKey: (row: T) => string
   emptyMessage?: string
+  selection?: RowSelection
 }
+
+const CHECKBOX_CLASSES = 'size-4 rounded border-line accent-brand-600'
 
 /**
  * Bảng dữ liệu dùng chung. Mỗi trang chỉ cần khai báo mảng `columns`
  * thay vì tự viết <table>.
  */
-export function DataTable<T>({ columns, rows, getRowKey, emptyMessage = 'No results found.' }: DataTableProps<T>) {
+export function DataTable<T>({
+  columns,
+  rows,
+  getRowKey,
+  emptyMessage = 'No results found.',
+  selection,
+}: DataTableProps<T>) {
+  const keys = rows.map(getRowKey)
+  const selectedOnPage = selection ? keys.filter((key) => selection.selected.has(key)).length : 0
+  const allSelected = keys.length > 0 && selectedOnPage === keys.length
+
+  function toggleAll() {
+    if (!selection) return
+    const next = new Set(selection.selected)
+    for (const key of keys) {
+      if (allSelected) next.delete(key)
+      else next.add(key)
+    }
+    selection.onChange(next)
+  }
+
+  function toggleRow(key: string) {
+    if (!selection) return
+    const next = new Set(selection.selected)
+    if (next.has(key)) next.delete(key)
+    else next.add(key)
+    selection.onChange(next)
+  }
+
   return (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-left">
         <thead className="bg-surface-muted">
           <tr>
+            {selection && (
+              <th scope="col" className="w-10 py-3 pr-0 pl-6">
+                <input
+                  type="checkbox"
+                  aria-label="Select all rows on this page"
+                  className={CHECKBOX_CLASSES}
+                  checked={allSelected}
+                  ref={(input) => {
+                    if (input) input.indeterminate = selectedOnPage > 0 && !allSelected
+                  }}
+                  onChange={toggleAll}
+                />
+              </th>
+            )}
             {columns.map((column) => (
               <th
                 key={column.key}
@@ -46,13 +97,24 @@ export function DataTable<T>({ columns, rows, getRowKey, emptyMessage = 'No resu
         <tbody>
           {rows.length === 0 ? (
             <tr>
-              <td colSpan={columns.length} className="px-6 py-12 text-center text-ink-muted">
+              <td colSpan={columns.length + (selection ? 1 : 0)} className="px-6 py-12 text-center text-ink-muted">
                 {emptyMessage}
               </td>
             </tr>
           ) : (
             rows.map((row) => (
               <tr key={getRowKey(row)} className="border-t border-line hover:bg-surface-muted/60">
+                {selection && (
+                  <td className="w-10 py-3 pr-0 pl-6">
+                    <input
+                      type="checkbox"
+                      aria-label="Select row"
+                      className={CHECKBOX_CLASSES}
+                      checked={selection.selected.has(getRowKey(row))}
+                      onChange={() => toggleRow(getRowKey(row))}
+                    />
+                  </td>
+                )}
                 {columns.map((column) => (
                   <td
                     key={column.key}

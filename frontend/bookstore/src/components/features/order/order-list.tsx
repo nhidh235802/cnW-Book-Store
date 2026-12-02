@@ -34,8 +34,8 @@ export function OrderList({ initialOrders, initialTotal }: OrderListProps) {
     try {
       const page = Math.floor(orders.length / ORDER_PAGE_SIZE) + 1;
       const next = await fetchOrders(page, ORDER_PAGE_SIZE);
-      const known = new Set(orders.map((order) => order.id));
-      if (next.orders.length > 0 && !next.orders.some((order) => known.has(order.id))) {
+      const known = new Set(orders.map((order) => order.orderNumber));
+      if (next.orders.length > 0 && !next.orders.some((order) => known.has(order.orderNumber))) {
         setOrders([...orders, ...next.orders]);
         setTotal(next.total);
       } else {
@@ -93,7 +93,7 @@ export function OrderList({ initialOrders, initialTotal }: OrderListProps) {
   return (
     <div className="space-y-3">
       {orders.map((order) => (
-        <OrderCard key={order.id} order={order} />
+        <OrderCard key={order.orderNumber} order={order} />
       ))}
       <div ref={sentinel} aria-live="polite">
         {loading && <p className="py-4 text-center text-sm text-muted">Loading more orders…</p>}

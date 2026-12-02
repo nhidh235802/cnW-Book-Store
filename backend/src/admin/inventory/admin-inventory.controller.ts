@@ -58,7 +58,7 @@ export class AdminInventoryController {
   @Get()
   @ApiOperation({
     summary: 'Danh sách tồn kho',
-    description: 'Lọc `q` (tên sách), `stockState` (in/low/out); sort `stock`/`title`/`updated`.',
+    description: 'Lọc `q` (tên sách/tác giả), `categoryId`, `stockState` (in/low/out); sort `stock`/`title`/`updated`.',
   })
   @ApiPaged(InventoryRowDto, 'Trang tồn kho')
   @ApiErrors(E.unauthorized(), E.forbidden(), E.validation({}))
@@ -123,13 +123,14 @@ export class AdminInventoryController {
     @Body() dto: AdjustStockDto,
     @Req() req: Request,
   ) {
-    const result = await this.service.adjust(bookId, dto, admin.id);
+    const { previousStock, ...result } = await this.service.adjust(bookId, dto, admin.id);
     await this.audit.log({
       adminId: admin.id,
       action: 'inventory.adjust',
       entityType: 'book',
       entityId: bookId,
-      newValues: { type: dto.type, quantity: dto.quantity, note: dto.note ?? null, stockAfter: result.stock },
+      oldValues: { stock: previousStock },
+      newValues: { stock: result.stock, type: dto.type, quantity: dto.quantity, note: dto.note ?? null },
       req,
     });
     return result;

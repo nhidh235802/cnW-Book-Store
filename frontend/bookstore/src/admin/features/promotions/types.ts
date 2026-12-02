@@ -5,6 +5,9 @@ export type PromotionStatus = 'active' | 'scheduled' | 'expired' | 'disabled'
 
 export type DiscountType = 'percent' | 'fixed'
 
+/** Số mã theo trạng thái, cho nhãn tab. */
+export type PromotionCounts = Record<PromotionStatus | 'all', number>
+
 /** Mã giảm giá (backend: coupon). */
 export interface Promotion {
   id: string

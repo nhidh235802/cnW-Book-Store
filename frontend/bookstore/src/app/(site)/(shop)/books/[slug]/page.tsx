@@ -6,6 +6,7 @@ import { BookCover } from "@/components/common/book-cover";
 import { SectionHeader } from "@/components/common/section-header";
 import { Stars } from "@/components/common/rating";
 import { BookGrid } from "@/components/features/book/book-card";
+import { FavoriteCount } from "@/components/features/book/favorite-count";
 import { PurchasePanel } from "@/components/features/book/purchase-panel";
 import { ReviewSummary } from "@/components/features/review/review-summary";
 import {
@@ -43,12 +44,10 @@ async function BookDetailPageContent({ params }: { params: PageProps<"/books/[sl
   const category = book.categorySlug ? { slug: book.categorySlug, name: book.categoryName } : undefined;
 
   const details = [
-    ["Format", book.format || "—"],
     ["Pages", book.pages || "—"],
     ["Publisher", book.publisher || "—"],
     ["Published", book.publishedYear ?? "—"],
     ["Language", book.language || "—"],
-    ["ISBN", book.isbn || "—"],
   ];
 
   return (
@@ -76,7 +75,6 @@ async function BookDetailPageContent({ params }: { params: PageProps<"/books/[sl
           <div>
             {book.badge && <p className="eyebrow mb-3 text-accent">{book.badge}</p>}
             <h1 className="font-serif text-4xl leading-tight sm:text-5xl">{book.title}</h1>
-            {book.subtitle && <p className="mt-2 font-serif text-xl text-muted">{book.subtitle}</p>}
             <p className="mt-3 text-sm text-muted">
               by{" "}
               {book.authorId ? (
@@ -91,6 +89,7 @@ async function BookDetailPageContent({ params }: { params: PageProps<"/books/[sl
               <Stars value={book.rating} />
               <span className="font-medium text-foreground">{book.rating.toFixed(1)}</span>
               <span>({book.reviewCount.toLocaleString("en-US")} ratings)</span>
+              {book.favoriteCount !== undefined && <FavoriteCount count={book.favoriteCount} />}
             </div>
 
             <div className="mt-6 flex items-baseline gap-3">
@@ -125,13 +124,7 @@ async function BookDetailPageContent({ params }: { params: PageProps<"/books/[sl
       <section className="border-t border-line bg-cream py-16">
         <div className="container-page">
           <SectionHeader eyebrow="Reader appraisals" title="Reviews" />
-          <ReviewSummary
-            rating={book.rating}
-            reviewCount={book.reviewCount}
-            breakdown={book.ratingBreakdown}
-            recommendPercent={book.recommendPercent}
-            reviews={reviews}
-          />
+          <ReviewSummary rating={book.rating} reviewCount={book.reviewCount} reviews={reviews} />
         </div>
       </section>
 

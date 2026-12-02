@@ -17,11 +17,12 @@ export class AdminSearchController {
   @Get()
   @ApiOperation({
     summary: 'Tìm nhanh toàn cục',
-    description: '`q` tối thiểu 2 ký tự. Mỗi nhóm (sách/đơn hàng/người dùng) tối đa 5 kết quả.',
+    description:
+      '`q` tối thiểu 2 ký tự sau khi bỏ khoảng trắng đầu/cuối. Sách: tên, slug, tác giả. Đơn: mã, người nhận, SĐT, email guest, tên/email tài khoản. Khách hàng (không gồm admin): tên, email, SĐT. Mỗi nhóm tối đa 5 kết quả.',
   })
   @ApiData(AdminSearchResultDto, { description: 'Kết quả tìm nhanh theo 3 nhóm' })
   @ApiErrors(E.unauthorized(), E.forbidden(), E.validation({}))
   search(@Query() query: AdminSearchQueryDto) {
-    return this.service.search(query.q.trim());
+    return this.service.search(query.q);
   }
 }

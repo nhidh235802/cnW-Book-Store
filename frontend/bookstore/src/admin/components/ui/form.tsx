@@ -41,6 +41,8 @@ interface FieldProps {
   hint?: ReactNode
   error?: string
   className?: string
+  /** Bọc nhiều điều khiển (vd. MultiSelect) bằng <div role="group"> thay vì <label>, để click không bị chuyển hướng. */
+  group?: boolean
   children: ReactNode
 }
 
@@ -48,9 +50,10 @@ interface FieldProps {
  * Nhãn + ô nhập + gợi ý/lỗi. Dùng thẻ <label> bọc ngoài nên
  * click vào nhãn sẽ focus ô nhập mà không cần id.
  */
-export function Field({ label, required, hint, error, className, children }: FieldProps) {
+export function Field({ label, required, hint, error, className, group, children }: FieldProps) {
+  const Wrapper = group ? 'div' : 'label'
   return (
-    <label className={cn('block', className)}>
+    <Wrapper className={cn('block', className)} {...(group ? { role: 'group', 'aria-label': label } : {})}>
       <span className="mb-1.5 block text-[13px] font-medium text-ink-soft">
         {label}
         {required && ' *'}
@@ -61,7 +64,7 @@ export function Field({ label, required, hint, error, className, children }: Fie
       ) : (
         hint && <span className="mt-1 block text-xs text-ink-muted">{hint}</span>
       )}
-    </label>
+    </Wrapper>
   )
 }
 

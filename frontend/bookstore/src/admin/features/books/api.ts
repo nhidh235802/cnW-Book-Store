@@ -1,6 +1,6 @@
+import { pagingQuery, type ListState } from '@/admin/components/list/server-list'
 import type { SelectOption } from '@/admin/components/ui/form'
 import { http } from '@/admin/lib/http'
-import { settingsApi } from '@/admin/features/settings/api'
 import type { Book, BookInput, BookRow, PublicationStatus } from './types'
 
 interface Brief {
@@ -35,6 +35,9 @@ interface LookupsDto {
   authors: Brief[]
   publishers: Brief[]
 }
+
+/** Giá trị bộ lọc "stock" trên URL → tham số `inStock` của backend. */
+const STOCK_FILTER: Record<string, boolean | undefined> = { in: true, out: false }
 
 const names = (items: Brief[]) => items.map((item) => item.name).join(', ') || '—'
 const ids = (items: Brief[]) => items.map((item) => item.id)
@@ -80,10 +83,25 @@ export interface BookFormOptions {
   publishers: SelectOption[]
 }
 
+export type BulkBookAction = 'activate' | 'hide' | 'discontinue' | 'delete'
+
+export interface BulkResult {
+  succeeded: number
+  failed: { id: string; reason: string }[]
+}
+
 export const booksApi = {
-  async list(): Promise<BookRow[]> {
-    const [books, store] = await Promise.all([http.all<BookRowDto>('/admin/books'), settingsApi.getStore()])
-    return books.map((book) => toRow(book, store.lowStockThreshold))
+  /** Một trang sách: backend tìm kiếm (tên, slug, tác giả), lọc, sắp xếp và phân trang. */
+  async page(state: ListState, lowStockThreshold: number) {
+    const { data, meta } = await http.getPage<BookRowDto>('/admin/books', {
+      ...pagingQuery(state),
+      sort: state.sort,
+      status: state.filters.status,
+      categoryId: state.filters.categoryId,
+      authorId: state.filters.authorId,
+      inStock: STOCK_FILTER[state.filters.stock],
+    })
+    return { data: data.map((book) => toRow(book, lowStockThreshold)), meta }
   },
 
   async get(id: string): Promise<Book> {
@@ -119,14 +137,17 @@ export const booksApi = {
     }
   },
 
+  /** Xóa mềm; 404 nếu sách đã bị xóa. */
+  remove: (id: string) => http.delete(`/admin/books/${id}`),
+
+  /** 200 kể cả khi một số id lỗi — xem `failed`. */
+  bulk: (action: BulkBookAction, ids: string[]) =>
+    http.post<BulkResult>('/admin/books/bulk-action', { action, ids }),
+
   create: (input: BookInput) => http.post('/admin/books', { ...toBody(input), initialStock: input.stock }),
 
-  /** Tồn kho không đổi ở đây – dùng adjustStock. */
+  /** Tồn kho không đổi ở đây – chỉnh ở trang Inventory. */
   update: (id: string, input: BookInput) => http.put(`/admin/books/${id}`, toBody(input)),
-
-  /** Đặt lại số lượng tồn kho; `reason` được ghi vào lịch sử kho. */
-  adjustStock: (id: string, quantity: number, reason: string) =>
-    http.post(`/admin/inventory/${id}/adjustments`, { type: 'set', quantity, note: reason }),
 
   /** Upload ảnh bìa, trả về URL để gửi kèm khi lưu sách. */
   async uploadCover(file: File): Promise<string> {

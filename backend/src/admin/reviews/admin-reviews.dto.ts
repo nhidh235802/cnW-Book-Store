@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsEnum,
   IsIn,
@@ -37,13 +38,13 @@ export class AdminReviewQueryDto extends PageQueryDto {
   @IsUUID()
   bookId?: string;
 
-  @ApiPropertyOptional({ description: 'Tìm theo tên sách (không phân biệt dấu) hoặc email người viết' })
+  @ApiPropertyOptional({ description: 'Tìm theo tên sách, tiêu đề review, tên người viết (không phân biệt dấu) hoặc email' })
   @IsOptional()
   @IsString()
   @MaxLength(100)
   q?: string;
 
-  @ApiPropertyOptional({ example: 'created_desc', description: 'Tên: created' })
+  @ApiPropertyOptional({ example: 'created_desc', description: 'Tên: created, rating' })
   @IsOptional()
   @Matches(/^[a-z_]+_(asc|desc)$/, { message: 'sort phải dạng <tên>_<asc|desc>' })
   sort?: string;
@@ -68,6 +69,7 @@ export class BulkReviewActionDto {
 
   @ApiProperty({ type: [String] })
   @IsArray()
+  @ArrayMinSize(1)
   @ArrayMaxSize(100)
   @IsUUID(undefined, { each: true })
   ids: string[];

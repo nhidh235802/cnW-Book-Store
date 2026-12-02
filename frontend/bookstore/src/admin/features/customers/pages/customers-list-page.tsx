@@ -1,31 +1,15 @@
 import { useLoaderData } from 'react-router'
 import { paths } from '@/admin/app/paths'
-import { ListPanel } from '@/admin/components/list/list-panel'
-import { byDesc, byText, useListView, type ListViewConfig } from '@/admin/components/list/use-list-view'
+import { ServerListPanel } from '@/admin/components/list/server-list-panel'
 import { StatusBadge } from '@/admin/components/ui/badge'
 import { ButtonLink } from '@/admin/components/ui/button'
 import { CellTitle, type Column } from '@/admin/components/ui/data-table'
 import { PageHeader } from '@/admin/components/ui/page-header'
 import { formatCurrency, formatDate } from '@/admin/lib/format'
 import { CUSTOMER_STATUS } from '../constants'
+import { CUSTOMER_LIST, CUSTOMER_SORTS, CUSTOMER_TABS } from '../list'
 import type { customersListLoader } from '../loaders'
 import type { CustomerRow } from '../types'
-
-const LIST_CONFIG: ListViewConfig<CustomerRow> = {
-  searchText: (customer) => `${customer.name} ${customer.email} ${customer.phone ?? ''}`,
-  tabs: [
-    { value: 'all', label: 'All customers' },
-    { value: 'active', label: 'Active', predicate: (customer) => customer.status === 'active' },
-    { value: 'unverified', label: 'Unverified', predicate: (customer) => customer.status === 'unverified' },
-    { value: 'locked', label: 'Locked', predicate: (customer) => customer.status === 'locked' },
-  ],
-  sorts: [
-    { value: 'registered', label: 'Recently registered', compare: byDesc((customer) => customer.registeredAt) },
-    { value: 'name', label: 'Name A–Z', compare: byText((customer) => customer.name) },
-    { value: 'spent', label: 'Top spenders', compare: byDesc((customer) => customer.totalSpent) },
-    { value: 'orders', label: 'Most orders', compare: byDesc((customer) => customer.orderCount) },
-  ],
-}
 
 const COLUMNS: Column<CustomerRow>[] = [
   {
@@ -54,18 +38,22 @@ const COLUMNS: Column<CustomerRow>[] = [
 ]
 
 export function CustomersListPage() {
-  const { customers } = useLoaderData<typeof customersListLoader>()
-  const view = useListView(customers, LIST_CONFIG)
+  const { rows, meta, state, counts } = useLoaderData<typeof customersListLoader>()
 
   return (
     <>
       <PageHeader title="Customers" />
-      <ListPanel
-        view={view}
+      <ServerListPanel
+        state={state}
+        spec={CUSTOMER_LIST}
+        rows={rows}
+        total={meta.total}
+        tabs={CUSTOMER_TABS.map((tab) => ({ ...tab, count: counts[tab.value] }))}
         columns={COLUMNS}
         getRowKey={(customer) => customer.id}
         noun="customers"
-        searchPlaceholder="Search customers"
+        searchPlaceholder="Search by name, email or phone"
+        sorts={CUSTOMER_SORTS}
       />
     </>
   )

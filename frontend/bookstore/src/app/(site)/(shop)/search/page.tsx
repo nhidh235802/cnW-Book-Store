@@ -18,7 +18,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/search">["s
   const tab = TABS.find((t) => t === params.tab) ?? "all";
 
   if (!q) {
-    return <p className="py-10 text-center text-sm text-muted">Type a title, author, or ISBN to begin.</p>;
+    return <p className="py-10 text-center text-sm text-muted">Type a title, author, or publisher to begin.</p>;
   }
 
   const results = await search(q);

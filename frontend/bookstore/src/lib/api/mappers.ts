@@ -77,11 +77,11 @@ export function toBook(dto: BookSummaryDto): Book {
     title: dto.title,
     authorId: authors[0]?.id,
     authorName: authors.map((author) => author.name).join(", ") || (dto.authors ? "Unknown author" : ""),
-    format: "",
     price,
     originalPrice: onSale ? dto.price : undefined,
     rating: Number(dto.ratingAvg ?? 0),
     reviewCount: dto.ratingCount ?? 0,
+    favoriteCount: dto.favoriteCount,
     badge: onSale ? `-${Math.round((1 - price / dto.price) * 100)}%` : undefined,
     stockStatus: dto.stock > 0 ? "in_stock" : "out_of_stock",
     coverUrl: dto.coverUrl ?? undefined,
@@ -103,10 +103,6 @@ export function toBookDetail(dto: BookDetailDto): BookDetail {
     publisher: dto.publisher?.name ?? "",
     publishedYear: dto.publishYear ?? undefined,
     language: LANGUAGES[dto.language] ?? dto.language,
-    // Not exposed by the backend; the UI hides or dashes them.
-    isbn: "",
-    ratingBreakdown: {},
-    recommendPercent: 0,
   };
 }
 
@@ -119,6 +115,8 @@ export function toReview(dto: ReviewDto): Review {
     content: dto.content ?? "",
     date: dto.createdAt,
     verifiedPurchase: dto.isVerifiedPurchase,
+    // Writers supply these URLs, so only web addresses may become links.
+    imageUrls: (dto.imageUrls ?? []).filter((url) => /^https?:\/\//i.test(url)),
   };
 }
 
@@ -127,7 +125,7 @@ export function toCategory(dto: CategoryDto, bookCount = 0): Category {
     id: dto.id,
     slug: dto.slug,
     name: dto.name,
-    description: (dto.children ?? []).map((child) => child.name).join(" · "),
+    childNames: (dto.children ?? []).map((child) => child.name),
     bookCount,
   };
 }
@@ -136,7 +134,6 @@ export function toAuthor(dto: AuthorDto, bookCount = 0): Author {
   return {
     id: dto.id,
     name: dto.name,
-    meta: "",
     bio: dto.bio ?? "",
     bookCount,
     photoUrl: dto.avatarUrl ?? undefined,
@@ -200,6 +197,7 @@ export function toUser(dto: UserProfileDto): User {
     fullName: dto.fullName,
     email: dto.email,
     phone: dto.phone ?? "",
+    birthDate: dto.birthDate ?? "",
     memberSince: dto.createdAt,
     avatarUrl: dto.avatarUrl ?? undefined,
   };
@@ -232,8 +230,6 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
 
 export function toOrder(dto: MemberOrderDto): Order {
   return {
-    // The API looks orders up by number.
-    id: dto.orderNumber,
     orderNumber: dto.orderNumber,
     date: dto.createdAt,
     status: dto.status,

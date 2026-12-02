@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository } from 'typeorm';
 import { validationError } from '../../common/errors';
@@ -56,6 +56,7 @@ export class AdminComplaintsService {
   private baseQuery() {
     return this.complaints
       .createQueryBuilder('c')
+      .withDeleted()
       .leftJoinAndSelect('c.user', 'u')
       .leftJoinAndSelect('c.order', 'o');
   }
@@ -93,8 +94,9 @@ export class AdminComplaintsService {
     };
   }
 
+  /** UPDATE có điều kiện `status = <cũ>`: hai admin xử lý cùng lúc thì người sau nhận 409. */
   async setStatus(id: string, dto: UpdateComplaintStatusDto) {
-    const c = await this.complaints.findOne({ where: { id }, relations: { user: true } });
+    const c = await this.complaints.findOne({ where: { id }, relations: { user: true }, withDeleted: true });
     if (!c) throw new NotFoundException('Không tìm thấy khiếu nại');
     if (!ALLOWED_FROM[c.status].includes(dto.status)) {
       throw validationError('status', `Không thể chuyển từ ${c.status} sang ${dto.status}`);
@@ -103,11 +105,17 @@ export class AdminComplaintsService {
       throw validationError('resolutionNote', 'Bắt buộc nhập phản hồi khi hoàn tất hoặc từ chối');
     }
     const isFinal = dto.status === ComplaintStatus.Resolved || dto.status === ComplaintStatus.Rejected;
-    await this.complaints.update(id, {
-      status: dto.status,
-      resolutionNote: dto.resolutionNote ?? c.resolutionNote,
-      resolvedAt: isFinal ? new Date() : c.resolvedAt,
-    });
+    const result = await this.complaints.update(
+      { id, status: c.status },
+      {
+        status: dto.status,
+        resolutionNote: dto.resolutionNote ?? c.resolutionNote,
+        resolvedAt: isFinal ? new Date() : c.resolvedAt,
+      },
+    );
+    if (!result.affected) {
+      throw new ConflictException('Khiếu nại vừa được người khác xử lý, tải lại và thử lại');
+    }
     if (isFinal && dto.resolutionNote) {
       try {
         await this.mail.send('complaint-reply', c.user.email, {
@@ -119,7 +127,7 @@ export class AdminComplaintsService {
         // Email lỗi không làm hỏng thao tác.
       }
     }
-    return this.detail(id);
+    return { previousStatus: c.status, complaint: await this.detail(id) };
   }
 
   private toRow(c: Complaint) {

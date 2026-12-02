@@ -16,6 +16,9 @@ export type PaymentStatus = 'pending' | 'success' | 'failed' | 'expired' | 'refu
 
 export type PaymentMethod = 'cod' | 'banking'
 
+/** Số đơn theo từng trạng thái, thêm tổng ở `all`. */
+export type OrderCounts = Record<FulfillmentStatus | 'all', number>
+
 /** Một dòng trong bảng đơn hàng. */
 export interface Order {
   id: string

@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils/cn";
 import { formatPrice } from "@/lib/utils/format-price";
 import type { Book } from "@/types/book";
 import { AddToCartButton } from "./add-to-cart-button";
+import { FavoriteCount } from "./favorite-count";
 
 interface BookCardProps {
   book: Book;
@@ -51,7 +52,10 @@ export function BookCard({ book, variant = "compact" }: BookCardProps) {
       </div>
 
       <div className="flex flex-1 flex-col pt-4">
-        <RatingBadge value={book.rating} suffix={isFeature && book.isNewArrival ? "(New)" : "/ 5.0"} />
+        <div className="flex items-center justify-between gap-2">
+          <RatingBadge value={book.rating} suffix={isFeature && book.isNewArrival ? "(New)" : "/ 5.0"} />
+          {book.favoriteCount !== undefined && <FavoriteCount count={book.favoriteCount} />}
+        </div>
         <h3
           className={cn(
             "mt-1 font-serif text-card-title font-semibold text-black",

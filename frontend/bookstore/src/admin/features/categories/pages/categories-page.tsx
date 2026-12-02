@@ -1,34 +1,22 @@
 import { useLoaderData } from 'react-router'
-import { ListPanel } from '@/admin/components/list/list-panel'
-import { byAsc, byDesc, byText, useListView, type ListViewConfig } from '@/admin/components/list/use-list-view'
+import { ServerListPanel } from '@/admin/components/list/server-list-panel'
 import { Button } from '@/admin/components/ui/button'
+import { ConfirmDialog } from '@/admin/components/ui/confirm-dialog'
 import type { Column } from '@/admin/components/ui/data-table'
 import { PageHeader } from '@/admin/components/ui/page-header'
 import { CatalogTabs } from '@/admin/features/books/components/catalog-tabs'
+import { useDeleteConfirm } from '@/admin/hooks/use-delete-confirm'
 import { useEditorDialog } from '@/admin/hooks/use-editor-dialog'
+import { categoriesApi } from '../api'
 import { CategoryEditor } from '../components/category-editor'
+import { CATEGORY_LEVELS, CATEGORY_LIST, CATEGORY_SORTS } from '../list'
 import type { categoriesLoader } from '../loaders'
 import type { CategoryRow } from '../types'
 
-const LIST_CONFIG: ListViewConfig<CategoryRow> = {
-  searchText: (category) => `${category.name} ${category.slug}`,
-  filters: [
-    { value: 'all', label: 'All levels' },
-    { value: 'top', label: 'Top level', predicate: (category) => category.parentId === null },
-    { value: 'sub', label: 'Subcategories', predicate: (category) => category.parentId !== null },
-  ],
-  sorts: [
-    { value: 'updated', label: 'Recently updated', compare: byDesc((category) => category.updatedAt) },
-    { value: 'name', label: 'Name A–Z', compare: byText((category) => category.name) },
-    { value: 'books', label: 'Most books', compare: byDesc((category) => category.bookCount) },
-    { value: 'books-asc', label: 'Fewest books', compare: byAsc((category) => category.bookCount) },
-  ],
-}
-
 export function CategoriesPage() {
-  const { categories } = useLoaderData<typeof categoriesLoader>()
-  const view = useListView(categories, LIST_CONFIG)
+  const { rows, meta, state, lookups } = useLoaderData<typeof categoriesLoader>()
   const editor = useEditorDialog<CategoryRow>()
+  const del = useDeleteConfirm<CategoryRow>(categoriesApi.remove)
 
   const columns: Column<CategoryRow>[] = [
     { key: 'name', header: 'Category', render: (category) => category.name },
@@ -37,11 +25,16 @@ export function CategoriesPage() {
     {
       key: 'actions',
       header: 'Actions',
-      className: 'w-32',
+      className: 'w-44',
       render: (category) => (
-        <Button variant="subtle" size="sm" onClick={() => editor.openEdit(category)}>
-          Edit
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="subtle" size="sm" onClick={() => editor.openEdit(category)}>
+            Edit
+          </Button>
+          <Button variant="danger" size="sm" onClick={() => del.ask(category)}>
+            Delete
+          </Button>
+        </div>
       ),
     },
   ]
@@ -49,15 +42,25 @@ export function CategoriesPage() {
   return (
     <>
       <PageHeader title="Categories" actions={<Button onClick={editor.openCreate}>+ Add Category</Button>} />
-      <ListPanel
-        view={view}
+      <ServerListPanel
+        state={state}
+        spec={CATEGORY_LIST}
+        rows={rows}
+        total={meta.total}
         header={<CatalogTabs />}
         columns={columns}
         getRowKey={(category) => category.id}
         noun="categories"
         searchPlaceholder="Search categories"
+        sorts={CATEGORY_SORTS}
+        filters={[{ key: 'level', label: 'Level', options: CATEGORY_LEVELS }]}
       />
-      <CategoryEditor open={editor.isOpen} category={editor.item} categories={categories} onClose={editor.close} />
+      <CategoryEditor open={editor.isOpen} category={editor.item} lookups={lookups} onClose={editor.close} />
+      <ConfirmDialog
+        {...del.dialogProps}
+        title="Delete category"
+        message={`Delete “${del.target?.name ?? ''}”? This cannot be undone. Categories that still have books or subcategories can't be deleted.`}
+      />
     </>
   )
 }

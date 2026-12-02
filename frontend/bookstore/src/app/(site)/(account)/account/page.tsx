@@ -42,7 +42,7 @@ export default async function AccountPage() {
       </div>
       <div className="mt-4 space-y-3">
         {orders.slice(0, 2).map((order) => (
-          <OrderCard key={order.id} order={order} />
+          <OrderCard key={order.orderNumber} order={order} />
         ))}
       </div>
 

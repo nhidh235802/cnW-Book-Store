@@ -51,9 +51,13 @@ export class AdminStoreSettingsController {
   @ApiErrors(E.unauthorized(), E.forbidden(), E.validation({}))
   async update(@CurrentUser() admin: AuthUser, @Body() dto: UpdateStoreSettingsDto, @Req() req: Request) {
     const before = await this.current();
-    for (const [field, key] of Object.entries(KEY_MAP) as [keyof UpdateStoreSettingsDto, string][]) {
-      if (dto[field] !== undefined) await this.settings.update(key, dto[field]);
-    }
+    const changes = Object.fromEntries(
+      (Object.entries(KEY_MAP) as [keyof UpdateStoreSettingsDto, string][])
+        .filter(([field]) => dto[field] !== undefined)
+        .map(([field, key]) => [key, dto[field]]),
+    );
+    // Một transaction: hoặc cập nhật hết các field gửi lên, hoặc không field nào.
+    await this.settings.updateMany(changes);
     const after = await this.current();
     await this.audit.log({
       adminId: admin.id,

@@ -8,6 +8,7 @@ import {
   DashboardLimitQueryDto,
   DashboardRangeQueryDto,
   DashboardSummaryDto,
+  DashboardTopSellingQueryDto,
   LowStockRowDto,
   RecentOrderRowDto,
 } from './admin-dashboard.dto';
@@ -25,7 +26,7 @@ export class AdminDashboardController {
   @ApiOperation({
     summary: '4 thẻ KPI (doanh thu, đơn hàng, khách mới, sách đã bán)',
     description:
-      'Doanh thu/sách đã bán tính theo đơn `completed`; đơn hàng tính theo đơn tạo trong range. `changePct` so với kỳ liền trước cùng độ dài, null nếu kỳ trước = 0.',
+      'Doanh thu/sách đã bán tính theo đơn `completed`; đơn hàng tính theo đơn tạo trong range; khách mới là tài khoản đã xác thực email, chưa xóa. `changePct` so với kỳ liền trước cùng độ dài, null nếu kỳ trước = 0.',
   })
   @ApiData(DashboardSummaryDto, { description: '4 thẻ KPI' })
   @ApiErrors(E.unauthorized(), E.forbidden(), E.validation({}))
@@ -50,7 +51,7 @@ export class AdminDashboardController {
   }
 
   @Get('low-stock')
-  @ApiOperation({ summary: 'Sách tồn thấp (còn bán, chưa xóa)' })
+  @ApiOperation({ summary: 'Sách tồn thấp (chưa xóa, chưa ngừng kinh doanh, tồn ≤ ngưỡng; cùng quy tắc với Inventory)' })
   @ApiData(LowStockRowDto, { isArray: true, description: 'Sách tồn thấp' })
   @ApiErrors(E.unauthorized(), E.forbidden(), E.validation({}))
   lowStock(@Query() query: DashboardLimitQueryDto) {
@@ -58,10 +59,10 @@ export class AdminDashboardController {
   }
 
   @Get('top-selling')
-  @ApiOperation({ summary: 'Top sách bán chạy 30 ngày gần nhất' })
+  @ApiOperation({ summary: 'Top sách bán chạy trong khoảng `from`/`to` (mặc định 30 ngày, như summary)' })
   @ApiData(BestSellerRowDto, { isArray: true, description: 'Top sách bán chạy' })
   @ApiErrors(E.unauthorized(), E.forbidden(), E.validation({}))
-  topSelling(@Query() query: DashboardLimitQueryDto) {
-    return this.service.topSelling(query.limit ?? 5);
+  topSelling(@Query() query: DashboardTopSellingQueryDto) {
+    return this.service.topSelling(query);
   }
 }

@@ -54,7 +54,7 @@ export function BankAccounts({ accounts }: { accounts: BankAccount[] }) {
         <form onSubmit={handleSubmit} className="mb-6 space-y-4 rounded-sm border border-line bg-surface p-6">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Bank" name="bankName" maxLength={100} required />
-            <Field label="Account number" name="accountNumber" inputMode="numeric" maxLength={40} required />
+            <Field label="Account number" name="accountNumber" inputMode="numeric" maxLength={30} required />
           </div>
           <Field label="Account holder" name="accountName" maxLength={100} required />
           <label className="flex items-center gap-2 text-xs text-muted">

@@ -36,7 +36,7 @@ export function OrderCard({ order }: { order: Order }) {
 
   return (
     <Link
-      href={`/account/orders/${order.id}`}
+      href={`/account/orders/${order.orderNumber}`}
       className="flex flex-col gap-4 rounded-sm border border-line bg-surface p-5 transition-colors hover:border-foreground/40 sm:flex-row sm:items-center"
     >
       <div className="flex -space-x-4">

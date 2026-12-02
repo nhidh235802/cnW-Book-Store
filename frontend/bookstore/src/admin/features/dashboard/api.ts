@@ -31,7 +31,7 @@ export const dashboardApi = {
       http.get<SummaryDto>('/admin/dashboard/summary', { from, to }),
       dailyIntervals(from, to, 3),
       ordersApi.recent(5),
-      http.get<BestSeller[]>('/admin/dashboard/top-selling', { limit: 5 }),
+      http.get<BestSeller[]>('/admin/dashboard/top-selling', { from, to, limit: 5 }),
       http.get<LowStockDto[]>('/admin/dashboard/low-stock', { limit: 20 }),
     ])
 

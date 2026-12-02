@@ -1,7 +1,6 @@
+import { pagingQuery, type ListState } from '@/admin/components/list/server-list'
 import { http } from '@/admin/lib/http'
-import { ordersApi } from '@/admin/features/orders/api'
-import type { Order } from '@/admin/features/orders/types'
-import type { Customer, CustomerDetail, CustomerRow, CustomerStatus } from './types'
+import type { Customer, CustomerCounts, CustomerRow, CustomerStatus } from './types'
 
 interface UserDto {
   id: string
@@ -12,7 +11,9 @@ interface UserDto {
   createdAt: string
 }
 
-type CustomerStats = Pick<CustomerRow, 'orderCount' | 'completedCount' | 'totalSpent' | 'lastOrderAt'>
+type PurchaseStats = Pick<CustomerRow, 'orderCount' | 'completedCount' | 'totalSpent' | 'lastOrderAt'>
+
+type CustomerRowDto = UserDto & PurchaseStats
 
 function toCustomer(dto: UserDto): Customer {
   return {
@@ -25,38 +26,39 @@ function toCustomer(dto: UserDto): Customer {
   }
 }
 
-/** Cùng cách tính với GET /admin/users/:id/stats (chi tiêu chỉ tính đơn completed). */
-function statsOf(orders: Order[]): CustomerStats {
-  const completed = orders.filter((order) => order.status === 'completed')
-  return {
-    orderCount: orders.length,
-    completedCount: completed.length,
-    totalSpent: completed.reduce((sum, order) => sum + order.total, 0),
-    lastOrderAt: orders.reduce<string | null>(
-      (latest, order) => (latest === null || order.placedAt > latest ? order.placedAt : latest),
-      null,
-    ),
-  }
-}
+const toRow = (dto: CustomerRowDto): CustomerRow => ({
+  ...toCustomer(dto),
+  orderCount: dto.orderCount,
+  completedCount: dto.completedCount,
+  totalSpent: dto.totalSpent,
+  lastOrderAt: dto.lastOrderAt,
+})
 
 export const customersApi = {
-  /** Danh sách khách không kèm số liệu, nên gộp từ danh sách đơn thay vì gọi /stats cho từng khách. */
-  async list(): Promise<CustomerRow[]> {
-    const [customers, orders] = await Promise.all([http.all<UserDto>('/admin/customers'), ordersApi.list()])
-    const byCustomer = new Map<string, Order[]>()
-    for (const order of orders) {
-      if (order.customerId === null) continue // khách vãng lai
-      byCustomer.set(order.customerId, [...(byCustomer.get(order.customerId) ?? []), order])
-    }
-    return customers.map((dto) => ({ ...toCustomer(dto), ...statsOf(byCustomer.get(dto.id) ?? []) }))
+  /** Một trang khách hàng kèm số liệu mua hàng: backend tìm kiếm, lọc, sắp xếp và phân trang. */
+  async page(state: ListState) {
+    const { q, ...paging } = pagingQuery(state)
+    const { data, meta } = await http.getPage<CustomerRowDto>('/admin/customers', {
+      ...paging,
+      // Backend của danh sách người dùng gọi từ khóa là `keyword`.
+      keyword: q,
+      sort: state.sort,
+      status: state.tab === 'all' ? undefined : state.tab,
+    })
+    return { data: data.map(toRow), meta }
   },
 
-  async get(id: string): Promise<CustomerDetail> {
-    const [dto, stats, orders] = await Promise.all([
+  async counts(): Promise<CustomerCounts> {
+    const { total, ...byStatus } = await http.get<Record<CustomerStatus | 'total', number>>('/admin/customers/stats')
+    return { ...byStatus, all: total }
+  },
+
+  /** Hồ sơ + số liệu mua hàng của một khách. */
+  async get(id: string): Promise<CustomerRow> {
+    const [dto, stats] = await Promise.all([
       http.get<UserDto>(`/admin/customers/${id}`),
-      http.get<CustomerStats>(`/admin/users/${id}/stats`),
-      ordersApi.ofCustomer(id),
+      http.get<PurchaseStats>(`/admin/users/${id}/stats`),
     ])
-    return { ...toCustomer(dto), ...stats, orders }
+    return { ...toCustomer(dto), ...stats }
   },
 }

@@ -76,7 +76,7 @@ export interface OrderTimelineStep {
 }
 
 export interface Order {
-  id: string;
+  /** Orders are looked up by number everywhere in the storefront. */
   orderNumber: string;
   date: string;
   status: OrderStatus;
@@ -115,6 +115,8 @@ export interface User {
   fullName: string;
   email: string;
   phone: string;
+  /** YYYY-MM-DD, "" when not set. */
+  birthDate: string;
   memberSince: string;
   avatarUrl?: string;
 }

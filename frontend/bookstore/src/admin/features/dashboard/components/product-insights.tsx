@@ -41,6 +41,7 @@ export function ProductInsights({ topBooks, lowStockBooks }: ProductInsightsProp
       <Card>
         <CardHeader
           title="Needs restocking"
+          description="Low or out of stock, fewest first (up to 20)"
           aside={
             <ButtonLink to={paths.inventory} variant="ghost" size="sm">
               Open inventory →

@@ -463,7 +463,7 @@ Ghi qua `record_payment_webhook_event(gateway_transaction_id, transfer_ref, amou
 | author_id | uuid | FK users, NN; tác giả biên tập |
 | title, slug | varchar(200), varchar(220) | NN; slug UQ |
 | excerpt | text | Tóm tắt, tùy chọn |
-| content | text | Nội dung bài |
+| content | text | NN; nội dung bài |
 | cover_image_url | text | Ảnh bìa, tùy chọn |
 | topic | varchar(100) | Chủ đề blog; độc lập với `categories` của sách |
 | tags | text[] | Thẻ tìm kiếm, mặc định rỗng |

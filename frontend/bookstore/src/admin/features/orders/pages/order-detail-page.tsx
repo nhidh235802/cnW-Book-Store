@@ -79,7 +79,7 @@ export function OrderDetailPage() {
                   View customer <ArrowRight className="size-3" />
                 </Link>
               ) : (
-                <p className="text-xs text-ink-muted">Guest order</p>
+                <p className="text-xs text-ink-muted">Guest order · no customer account</p>
               )}
             </CardBody>
           </Card>

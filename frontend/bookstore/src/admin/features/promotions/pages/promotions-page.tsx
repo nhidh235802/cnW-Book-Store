@@ -1,45 +1,24 @@
 import { useLoaderData } from 'react-router'
-import { ListPanel } from '@/admin/components/list/list-panel'
-import { byAsc, byDesc, byText, useListView, type ListViewConfig } from '@/admin/components/list/use-list-view'
+import { ServerListPanel } from '@/admin/components/list/server-list-panel'
 import { StatusBadge } from '@/admin/components/ui/badge'
 import { Button } from '@/admin/components/ui/button'
+import { ConfirmDialog } from '@/admin/components/ui/confirm-dialog'
 import { CellTitle, type Column } from '@/admin/components/ui/data-table'
 import { PageHeader } from '@/admin/components/ui/page-header'
+import { useDeleteConfirm } from '@/admin/hooks/use-delete-confirm'
 import { useEditorDialog } from '@/admin/hooks/use-editor-dialog'
 import { formatDate } from '@/admin/lib/format'
+import { promotionsApi } from '../api'
 import { PromotionEditor } from '../components/promotion-editor'
 import { PROMOTION_STATUS, formatDiscount, formatUsage } from '../constants'
+import { PROMOTION_LIST, PROMOTION_SORTS, PROMOTION_TABS, TYPE_FILTER_OPTIONS } from '../list'
 import type { promotionsLoader } from '../loaders'
-import type { Promotion, PromotionStatus } from '../types'
-
-const byStatus = (status: PromotionStatus) => (promotion: Promotion) => promotion.status === status
-
-const LIST_CONFIG: ListViewConfig<Promotion> = {
-  searchText: (promotion) => `${promotion.code} ${promotion.description}`,
-  tabs: [
-    { value: 'all', label: 'All' },
-    { value: 'active', label: 'Active', predicate: byStatus('active') },
-    { value: 'scheduled', label: 'Scheduled', predicate: byStatus('scheduled') },
-    { value: 'expired', label: 'Expired', predicate: byStatus('expired') },
-    { value: 'disabled', label: 'Disabled', predicate: byStatus('disabled') },
-  ],
-  filters: [
-    { value: 'all', label: 'All types' },
-    { value: 'percent', label: 'Percentage', predicate: (promotion) => promotion.discountType === 'percent' },
-    { value: 'fixed', label: 'Fixed amount', predicate: (promotion) => promotion.discountType === 'fixed' },
-  ],
-  sorts: [
-    { value: 'updated', label: 'Recently updated', compare: byDesc((promotion) => promotion.updatedAt) },
-    { value: 'starts', label: 'Start date', compare: byAsc((promotion) => promotion.startsAt) },
-    { value: 'code', label: 'Code A–Z', compare: byText((promotion) => promotion.code) },
-    { value: 'usage', label: 'Most used', compare: byDesc((promotion) => promotion.usedCount) },
-  ],
-}
+import type { Promotion } from '../types'
 
 export function PromotionsPage() {
-  const { promotions } = useLoaderData<typeof promotionsLoader>()
-  const view = useListView(promotions, LIST_CONFIG)
+  const { rows, meta, state, counts } = useLoaderData<typeof promotionsLoader>()
   const editor = useEditorDialog<Promotion>()
+  const del = useDeleteConfirm<Promotion>(promotionsApi.remove)
 
   const columns: Column<Promotion>[] = [
     {
@@ -72,9 +51,14 @@ export function PromotionsPage() {
       key: 'actions',
       header: 'Actions',
       render: (promotion) => (
-        <Button variant="subtle" size="sm" onClick={() => editor.openEdit(promotion)}>
-          Edit
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="subtle" size="sm" onClick={() => editor.openEdit(promotion)}>
+            Edit
+          </Button>
+          <Button variant="danger" size="sm" onClick={() => del.ask(promotion)}>
+            Delete
+          </Button>
+        </div>
       ),
     },
   ]
@@ -82,15 +66,25 @@ export function PromotionsPage() {
   return (
     <>
       <PageHeader title="Promotions" actions={<Button onClick={editor.openCreate}>+ Create Promotion</Button>} />
-      <ListPanel
-        view={view}
-        showTabCounts
+      <ServerListPanel
+        state={state}
+        spec={PROMOTION_LIST}
+        rows={rows}
+        total={meta.total}
+        tabs={PROMOTION_TABS.map((tab) => ({ ...tab, count: counts[tab.value] }))}
         columns={columns}
         getRowKey={(promotion) => promotion.id}
         noun="promotions"
-        searchPlaceholder="Search promotions"
+        searchPlaceholder="Search by code or description"
+        sorts={PROMOTION_SORTS}
+        filters={[{ key: 'type', label: 'Discount type', options: TYPE_FILTER_OPTIONS }]}
       />
       <PromotionEditor open={editor.isOpen} promotion={editor.item} onClose={editor.close} />
+      <ConfirmDialog
+        {...del.dialogProps}
+        title="Delete promotion"
+        message={`Delete “${del.target?.code ?? ''}”? This cannot be undone. A code that has been used can't be deleted — disable it instead.`}
+      />
     </>
   )
 }

@@ -1,16 +1,20 @@
+import { pagingQuery, type ListState } from '@/admin/components/list/server-list'
 import { http } from '@/admin/lib/http'
-import type { Review, ReviewStatus } from './types'
+import type { Review, ReviewCounts, ReviewStatus } from './types'
 
 interface ReviewDto {
   id: string
   rating: number
   title: string | null
   content: string | null
+  imageUrls: string[] | null
   isVerifiedPurchase: boolean
   status: ReviewStatus
   rejectReason: string | null
   book: { title: string }
   user: { fullName: string; email: string }
+  reviewedByName: string | null
+  reviewedAt: string | null
   createdAt: string
 }
 
@@ -27,12 +31,28 @@ function toReview(dto: ReviewDto): Review {
     createdAt: dto.createdAt,
     status: dto.status,
     rejectReason: dto.rejectReason,
+    imageUrls: dto.imageUrls ?? [],
+    reviewedByName: dto.reviewedByName,
+    reviewedAt: dto.reviewedAt,
   }
 }
 
 export const reviewsApi = {
-  async list(): Promise<Review[]> {
-    return (await http.all<ReviewDto>('/admin/reviews')).map(toReview)
+  /** Một trang đánh giá: backend tìm kiếm, lọc trạng thái/số sao, sắp xếp và phân trang. */
+  async page(state: ListState) {
+    const rating = Number(state.filters.rating)
+    const { data, meta } = await http.getPage<ReviewDto>('/admin/reviews', {
+      ...pagingQuery(state),
+      sort: state.sort,
+      status: state.tab === 'all' ? undefined : state.tab,
+      rating: Number.isInteger(rating) && rating >= 1 && rating <= 5 ? rating : undefined,
+    })
+    return { data: data.map(toReview), meta }
+  },
+
+  async counts(): Promise<ReviewCounts> {
+    const { total, ...byStatus } = await http.get<Record<ReviewStatus | 'total', number>>('/admin/reviews/stats')
+    return { ...byStatus, all: total }
   },
 
   approve: (id: string) => http.patch(`/admin/reviews/${id}/status`, { status: 'approved' }),

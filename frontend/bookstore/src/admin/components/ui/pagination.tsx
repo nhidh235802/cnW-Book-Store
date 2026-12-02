@@ -8,6 +8,14 @@ const PAGE_SIZE_OPTIONS = [5, 10, 20, 50].map((size) => ({
   label: String(size),
 }))
 
+/** Số trang cần hiển thị: đầu, cuối, trang hiện tại ±1; khoảng trống giữa các cụm là 'gap'. */
+function pageItems(page: number, count: number): (number | 'gap')[] {
+  const shown = [...new Set([1, count, page - 1, page, page + 1])]
+    .filter((number) => number >= 1 && number <= count)
+    .sort((a, b) => a - b)
+  return shown.flatMap((number, index) => (index > 0 && number - shown[index - 1] > 1 ? ['gap' as const, number] : [number]))
+}
+
 interface PaginationProps {
   page: number
   pageSize: number
@@ -44,16 +52,22 @@ export function Pagination({ page, pageSize, total, noun, onPageChange, onPageSi
           <PageButton label="Previous page" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>
             <ChevronLeft className="size-4" />
           </PageButton>
-          {Array.from({ length: pageCount }, (_, index) => index + 1).map((number) => (
-            <PageButton
-              key={number}
-              label={`Page ${number}`}
-              active={number === page}
-              onClick={() => onPageChange(number)}
-            >
-              {number}
-            </PageButton>
-          ))}
+          {pageItems(page, pageCount).map((item, index) =>
+            item === 'gap' ? (
+              <span key={`gap-${index}`} aria-hidden className="px-1 text-ink-muted">
+                …
+              </span>
+            ) : (
+              <PageButton
+                key={item}
+                label={`Page ${item}`}
+                active={item === page}
+                onClick={() => onPageChange(item)}
+              >
+                {item}
+              </PageButton>
+            ),
+          )}
           <PageButton label="Next page" disabled={page >= pageCount} onClick={() => onPageChange(page + 1)}>
             <ChevronRight className="size-4" />
           </PageButton>

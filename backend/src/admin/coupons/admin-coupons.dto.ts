@@ -9,6 +9,7 @@ import {
   IsOptional,
   IsString,
   Matches,
+  Max,
   MaxLength,
   Min,
   MinLength,
@@ -20,11 +21,19 @@ import { DiscountType, PaymentMethod } from '../../entities';
 export const COUPON_STATES = ['active', 'scheduled', 'expired', 'disabled'] as const;
 export type CouponState = (typeof COUPON_STATES)[number];
 
+/** Trần cho số tiền và số lượt: nằm trong `int`/`bigint` của DB, chặn gõ nhầm vài số 0. */
+export const COUPON_MAX_NUMBER = 1_000_000_000;
+export const COUPON_MAX_DESCRIPTION = 500;
+
+/** `YYYY-MM-DD`, có thể kèm giờ. Dạng tuần (`2026-W05`) hay ngày-trong-năm là ISO 8601 nhưng JS không đọc được. */
+const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}(T[0-9:.]+(Z|[+-]\d{2}:?\d{2})?)?$/;
+const DATE_MESSAGE = 'Ngày giờ phải dạng ISO YYYY-MM-DD[Thh:mm:ssZ] và là ngày có thật';
+
 export class AdminCouponQueryDto extends PageQueryDto {
-  @ApiPropertyOptional({ description: 'Tìm theo mã coupon' })
+  @ApiPropertyOptional({ description: 'Tìm theo mã hoặc mô tả' })
   @IsOptional()
   @IsString()
-  @MaxLength(30)
+  @MaxLength(100)
   q?: string;
 
   @ApiPropertyOptional({ enum: COUPON_STATES })
@@ -37,7 +46,7 @@ export class AdminCouponQueryDto extends PageQueryDto {
   @IsEnum(DiscountType)
   discountType?: DiscountType;
 
-  @ApiPropertyOptional({ example: 'created_desc', description: 'Tên: created, starts, ends, used' })
+  @ApiPropertyOptional({ example: 'created_desc', description: 'Tên: created, updated, code, starts, ends, used' })
   @IsOptional()
   @Matches(/^[a-z_]+_(asc|desc)$/, { message: 'sort phải dạng <tên>_<asc|desc>' })
   sort?: string;
@@ -51,9 +60,10 @@ export class SaveCouponDto {
   @MaxLength(30)
   code: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ maxLength: COUPON_MAX_DESCRIPTION })
   @IsOptional()
   @IsString()
+  @MaxLength(COUPON_MAX_DESCRIPTION)
   description?: string | null;
 
   @ApiProperty({ enum: DiscountType })
@@ -63,6 +73,7 @@ export class SaveCouponDto {
   @ApiProperty({ description: 'percent: 1-100; fixed: số tiền VND ≥1' })
   @IsInt()
   @Min(1)
+  @Max(COUPON_MAX_NUMBER)
   discountValue: number;
 
   @ApiPropertyOptional({ description: 'Chỉ dùng với discountType=percent' })
@@ -70,12 +81,14 @@ export class SaveCouponDto {
   @IsOptional()
   @IsInt()
   @Min(1)
+  @Max(COUPON_MAX_NUMBER)
   maxDiscount?: number | null;
 
   @ApiPropertyOptional({ default: 0 })
   @IsOptional()
   @IsInt()
   @Min(0)
+  @Max(COUPON_MAX_NUMBER)
   minOrderAmount?: number;
 
   @ApiPropertyOptional({ enum: PaymentMethod, nullable: true, description: 'null = mọi phương thức' })
@@ -84,23 +97,27 @@ export class SaveCouponDto {
   paymentMethod?: PaymentMethod | null;
 
   @ApiProperty({ type: String, format: 'date-time' })
-  @IsISO8601()
+  @Matches(CALENDAR_DATE, { message: DATE_MESSAGE })
+  @IsISO8601({ strict: true }, { message: DATE_MESSAGE })
   startsAt: string;
 
   @ApiProperty({ type: String, format: 'date-time' })
-  @IsISO8601()
+  @Matches(CALENDAR_DATE, { message: DATE_MESSAGE })
+  @IsISO8601({ strict: true }, { message: DATE_MESSAGE })
   endsAt: string;
 
   @ApiPropertyOptional({ nullable: true, description: 'null = không giới hạn' })
   @IsOptional()
   @IsInt()
   @Min(1)
+  @Max(COUPON_MAX_NUMBER)
   usageLimit?: number | null;
 
   @ApiPropertyOptional({ default: 1, minimum: 1 })
   @IsOptional()
   @IsInt()
   @Min(1)
+  @Max(COUPON_MAX_NUMBER)
   perUserLimit?: number;
 
   @ApiPropertyOptional({ default: true })

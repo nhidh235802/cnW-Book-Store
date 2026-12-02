@@ -7,6 +7,8 @@ import { PAYMENT_METHOD_LABELS } from '@/admin/features/orders/constants'
 import { promotionsApi } from '../api'
 import { DISCOUNT_TYPE_OPTIONS, formatUsage } from '../constants'
 import {
+  MAX_DESCRIPTION,
+  MAX_NUMBER,
   toPromotionFormValues,
   toPromotionInput,
   validatePromotionForm,
@@ -40,8 +42,10 @@ export function PromotionEditor({ open, promotion, onClose }: PromotionEditorPro
 function PromotionEditorForm({ promotion, onClose }: Omit<PromotionEditorProps, 'open'>) {
   const form = useFormState(toPromotionFormValues(promotion))
   const [errors, setErrors] = useState<PromotionFormErrors>({})
-  const save = useAction((input: PromotionInput) =>
-    promotion ? promotionsApi.update(promotion.id, input) : promotionsApi.create(input),
+  // Bị từ chối (vd. mã vừa có lượt dùng) thì tải lại danh sách để mở lại là thấy đúng trạng thái.
+  const save = useAction(
+    (input: PromotionInput) => (promotion ? promotionsApi.update(promotion.id, input) : promotionsApi.create(input)),
+    { refreshOnError: true },
   )
 
   async function handleSubmit() {
@@ -63,7 +67,7 @@ function PromotionEditorForm({ promotion, onClose }: Omit<PromotionEditorProps, 
     <Form onSubmit={handleSubmit} className="space-y-4">
       <FormGrid>
         <Field label="Code" error={errors.code} hint={locked ? 'Already used, cannot be changed.' : undefined}>
-          <Input autoFocus={!locked} className="uppercase" disabled={locked} {...control('code')} />
+          <Input autoFocus={!locked} className="uppercase" maxLength={30} disabled={locked} {...control('code')} />
         </Field>
         <Field label="Status">
           <Select options={ENABLED_OPTIONS} {...form.field('enabled')} />
@@ -81,6 +85,7 @@ function PromotionEditorForm({ promotion, onClose }: Omit<PromotionEditorProps, 
             <Input
               type="number"
               min={1}
+              max={isPercent ? 100 : MAX_NUMBER}
               step={1}
               placeholder={isPercent ? '10' : '50000'}
               disabled={locked}
@@ -93,11 +98,11 @@ function PromotionEditorForm({ promotion, onClose }: Omit<PromotionEditorProps, 
           error={errors.maxDiscount}
           hint={isPercent ? 'Leave blank for no cap.' : 'Only for percentage discounts.'}
         >
-          <Input prefix="₫" type="number" min={1} step={1} disabled={!isPercent} {...control('maxDiscount')} />
+          <Input prefix="₫" type="number" min={1} max={MAX_NUMBER} step={1} disabled={!isPercent} {...control('maxDiscount')} />
         </Field>
 
         <Field label="Minimum order" error={errors.minOrderAmount}>
-          <Input prefix="₫" type="number" min={0} step={1} {...control('minOrderAmount')} />
+          <Input prefix="₫" type="number" min={0} max={MAX_NUMBER} step={1} {...control('minOrderAmount')} />
         </Field>
         <Field label="Payment method">
           <Select placeholder="Any method" options={PAYMENT_METHOD_OPTIONS} {...form.field('paymentMethod')} />
@@ -115,15 +120,15 @@ function PromotionEditorForm({ promotion, onClose }: Omit<PromotionEditorProps, 
           error={errors.usageLimit}
           hint={promotion ? `Used ${formatUsage(promotion)}` : 'Leave blank for unlimited.'}
         >
-          <Input type="number" min={1} placeholder="Unlimited" {...control('usageLimit')} />
+          <Input type="number" min={1} max={MAX_NUMBER} placeholder="Unlimited" {...control('usageLimit')} />
         </Field>
         <Field label="Limit per customer" error={errors.perUserLimit}>
-          <Input type="number" min={1} {...control('perUserLimit')} />
+          <Input type="number" min={1} max={MAX_NUMBER} {...control('perUserLimit')} />
         </Field>
       </FormGrid>
 
-      <Field label="Description">
-        <Textarea {...form.field('description')} />
+      <Field label="Description" error={errors.description}>
+        <Textarea maxLength={MAX_DESCRIPTION} {...control('description')} />
       </Field>
 
       <FormError message={save.error} />

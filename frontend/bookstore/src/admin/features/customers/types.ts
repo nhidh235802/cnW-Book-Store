@@ -1,5 +1,3 @@
-import type { Order } from '@/admin/features/orders/types'
-
 export type CustomerStatus = 'active' | 'unverified' | 'locked'
 
 export interface Customer {
@@ -19,6 +17,5 @@ export interface CustomerRow extends Customer {
   lastOrderAt: string | null
 }
 
-export interface CustomerDetail extends CustomerRow {
-  orders: Order[]
-}
+/** Số khách theo trạng thái, thêm tổng ở `all` (cho các tab). */
+export type CustomerCounts = Record<CustomerStatus | 'all', number>

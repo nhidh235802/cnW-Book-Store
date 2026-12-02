@@ -11,7 +11,7 @@ export interface BookDetails {
   description: string
 }
 
-/** Một dòng trong bảng Books / Inventory. */
+/** Một dòng trong bảng Books. */
 export interface BookRow {
   id: string
   slug: string
@@ -32,7 +32,7 @@ export interface BookRow {
 export interface Book {
   id: string
   title: string
-  /** Form chỉ sửa tác giả/danh mục đầu tiên; các mục còn lại được giữ nguyên khi lưu. */
+  /** Thứ tự = thứ tự hiển thị; phần tử đầu là tác giả/danh mục chính. Tối đa 10 mỗi loại. */
   authorIds: string[]
   categoryIds: string[]
   price: number

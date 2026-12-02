@@ -1,5 +1,6 @@
+import { pagingQuery, type ListState } from '@/admin/components/list/server-list'
 import { http } from '@/admin/lib/http'
-import type { Promotion, PromotionInput, PromotionStatus } from './types'
+import type { Promotion, PromotionCounts, PromotionInput, PromotionStatus } from './types'
 
 interface CouponDto extends Omit<Promotion, 'status' | 'description'> {
   description: string | null
@@ -15,11 +16,27 @@ function toBody(input: PromotionInput) {
 }
 
 export const promotionsApi = {
-  async list(): Promise<Promotion[]> {
-    return (await http.all<CouponDto>('/admin/coupons')).map(toPromotion)
+  /** Một trang mã: backend tìm theo mã/mô tả, lọc trạng thái và loại giảm, sắp xếp, phân trang. */
+  async page(state: ListState) {
+    const type = state.filters.type
+    const { data, meta } = await http.getPage<CouponDto>('/admin/coupons', {
+      ...pagingQuery(state),
+      sort: state.sort,
+      state: state.tab === 'all' ? undefined : state.tab,
+      discountType: type === 'percent' || type === 'fixed' ? type : undefined,
+    })
+    return { data: data.map(toPromotion), meta }
+  },
+
+  async counts(): Promise<PromotionCounts> {
+    const { total, ...byState } = await http.get<Record<PromotionStatus | 'total', number>>('/admin/coupons/stats')
+    return { ...byState, all: total }
   },
 
   create: (input: PromotionInput) => http.post('/admin/coupons', toBody(input)),
 
   update: (id: string, input: PromotionInput) => http.put(`/admin/coupons/${id}`, toBody(input)),
+
+  /** Chỉ xóa được mã chưa từng dùng; ngược lại backend trả 409. */
+  remove: (id: string) => http.delete(`/admin/coupons/${id}`),
 }

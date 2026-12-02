@@ -10,15 +10,14 @@ export interface Category {
   id: string;
   slug: string;
   name: string;
-  description: string;
+  /** Names of the sub-shelves; categories have no description of their own. */
+  childNames: string[];
   bookCount: number;
 }
 
 export interface Author {
   id: string;
   name: string;
-  /** Short line under the name, e.g. "British · 1888–1947" or the author's genre. */
-  meta: string;
   bio: string;
   bookCount: number;
   photoUrl?: string;
@@ -38,17 +37,17 @@ export interface Book {
   id: string;
   slug: string;
   title: string;
-  subtitle?: string;
   authorId?: string;
   authorName: string;
   categoryId?: string;
   categoryName?: string;
   categorySlug?: string;
-  format: string;
   price: number;
   originalPrice?: number;
   rating: number;
   reviewCount: number;
+  /** How many readers saved the book; unknown for cart lines. */
+  favoriteCount?: number;
   badge?: string;
   isNewArrival?: boolean;
   stockStatus: StockStatus;
@@ -65,10 +64,6 @@ export interface BookDetail extends Book {
   publisher: string;
   publishedYear?: number;
   language: string;
-  isbn: string;
-  /** Percentage of ratings per star, keyed 1–5. */
-  ratingBreakdown: Record<number, number>;
-  recommendPercent: number;
 }
 
 export interface Review {
@@ -79,6 +74,7 @@ export interface Review {
   content: string;
   date: string;
   verifiedPurchase: boolean;
+  imageUrls: string[];
 }
 
 /** Catalogue filters, as kept in the URL. */

@@ -156,6 +156,16 @@ Mọi endpoint nằm sau `/api/v1`. **Role:** `Public` = không cần token · `
 | Admin / Users | Admin | PATCH | `/admin/users/{id}/status` | Khóa / mở khóa tài khoản | Path: `id` (uuid) | `{"status":"locked","reason":"Vi phạm điều khoản"}` (`status*`: `active\|locked`; `reason` ≤ 500 ký tự) | `200` `{"data":<AdminUserRow>}` (đã đổi trạng thái) | `401`<br>`403`<br>`404 NOT_FOUND`<br>`422 VALIDATION_ERROR` (tự khóa mình; đã ở trạng thái đó; `status` ngoài `active\|locked`) | Khóa: thu hồi mọi phiên ngay (token đang dùng → 401); đăng nhập → `403 ACCOUNT_LOCKED`. Mở khóa: về `active` nếu đã xác thực email, ngược lại `unverified`. Ghi `audit_logs` `user.lock` / `user.unlock` (kèm `reason`) |
 | Admin / Users | Admin | PATCH | `/admin/users/{id}/role` | Đổi vai trò user ↔ admin | Path: `id` (uuid) | `{"role":"admin"}` (`role*`: `user\|admin`) | `200` `{"data":<AdminUserRow>}` | `401`<br>`403`<br>`404 NOT_FOUND`<br>`422 VALIDATION_ERROR` (tự đổi vai trò mình; đã đúng vai trò; cấp admin cho tài khoản chưa `active`) | Thu hồi mọi phiên của người bị đổi để token mới mang vai trò mới. Ghi `audit_logs` `user.role_change` (trước/sau) |
 
+**Khách hàng (`/admin/customers`)** — chỉ tài khoản `role=user` chưa xóa; id của admin hoặc không tồn tại → `404`.
+
+| Method | Endpoint | Mô tả | Ghi chú |
+|---|---|---|---|
+| GET | `/admin/customers` | `page`, `limit`, `keyword` (họ tên không dấu / email / SĐT), `status`, `sort` = `created\|name\|spent\|orders\|email\|full_name\|last_login` + `_asc\|_desc` (mặc định `created_desc`) | Mỗi dòng: `AdminUserRow` + `orderCount`, `completedCount`, `totalSpent` (chỉ đơn `completed`), `lastOrderAt` |
+| GET | `/admin/customers/stats` | `{total,active,unverified,locked}` | — |
+| GET | `/admin/customers/{id}` | `AdminUserRow` | Số liệu mua hàng: `GET /admin/users/{id}/stats`; lịch sử đơn: `GET /admin/users/{id}/orders` |
+| PUT | `/admin/customers/{id}` | `{fullName, phone}` | `fullName` 1–100 (đã cắt khoảng trắng); `phone` 8–15 ký tự, chữ số, có thể bắt đầu `+`, hoặc `null`. Audit `customer.update` |
+| PATCH | `/admin/customers/{id}/status` | `{status:'active'\|'locked', reason?}` | Như `PATCH /admin/users/{id}/status`; audit `user.lock`/`user.unlock` kèm trạng thái cũ thật |
+
 ### 5.5 Admin — công cụ kiểm tra (mail, Storage)
 
 | Module | Role | Method | Endpoint | Mô tả | Path / Query params | Request body | Response thành công | Lỗi có thể trả về | Ghi chú nghiệp vụ |
@@ -277,22 +287,46 @@ Nguồn chuẩn: `docs/dbV2.md`. Đề xuất FE ở `docs/draft_admin.md` chỉ
 | Settings store | 2 | 5.17 |
 | Dashboard | 5 | 5.9 (dưới) |
 | Tìm nhanh | 1 | 5.9 (dưới) |
+| Books, Categories, Authors, Publishers, Lookups | 24 | 5.10 |
 | Upload ảnh sách | 1 | 5.10 |
 
 ### Admin — Dashboard & tìm nhanh
 
 | Module | Role | Method | Endpoint | Mô tả | Query | Ghi chú |
 |---|---|---|---|---|---|---|
-| Admin / Dashboard | Admin | GET | `/admin/dashboard/summary` | 4 thẻ KPI: doanh thu, đơn hàng, khách mới, sách đã bán | `from?`, `to?` (YYYY-MM-DD, giờ VN, mặc định 30 ngày) | Doanh thu/sách đã bán tính theo đơn `completed`; đơn hàng theo đơn tạo trong range. Mỗi KPI có `changePct` so với kỳ liền trước cùng độ dài (`null` nếu kỳ trước = 0) |
+| Admin / Dashboard | Admin | GET | `/admin/dashboard/summary` | 4 thẻ KPI: doanh thu, đơn hàng, khách mới, sách đã bán | `from?`, `to?` (YYYY-MM-DD, giờ VN, mặc định 30 ngày) | Doanh thu/sách đã bán tính theo đơn `completed`; đơn hàng theo đơn tạo trong range; khách mới = tài khoản `user` tạo trong range, đã xác thực email, chưa xóa. Mỗi KPI có `changePct` so với kỳ liền trước cùng độ dài (`null` nếu kỳ trước = 0) |
 | Admin / Dashboard | Admin | GET | `/admin/dashboard/sales-chart` | Doanh thu theo thời gian | như `/admin/reports/revenue` | Gọi lại `AdminReportsService.revenue` |
 | Admin / Dashboard | Admin | GET | `/admin/dashboard/recent-orders` | Đơn mới nhất | `limit?` (1–20, mặc định 5) | — |
-| Admin / Dashboard | Admin | GET | `/admin/dashboard/low-stock` | Sách tồn thấp | `limit?` (1–20, mặc định 10) | Sách `active`, chưa xóa, `stock ≤ low_stock_threshold`, sort stock tăng |
-| Admin / Dashboard | Admin | GET | `/admin/dashboard/top-selling` | Top sách bán chạy 30 ngày | `limit?` (1–20, mặc định 5) | Gọi lại best-sellers với range 30 ngày |
-| Admin / Search | Admin | GET | `/admin/search` | Tìm nhanh toàn cục | `q*` (≥ 2 ký tự sau trim, ≤ 100) | Trả `{books,orders,users}`, mỗi nhóm tối đa 5; books theo tên (không dấu), orders theo mã (ILIKE), users theo email/họ tên |
+| Admin / Dashboard | Admin | GET | `/admin/dashboard/low-stock` | Sách tồn thấp | `limit?` (1–20, mặc định 10) | Sách chưa xóa, `status ≠ discontinued`, `stock ≤ low_stock_threshold` (cùng quy tắc với `/admin/inventory/stats`), sort stock tăng |
+| Admin / Dashboard | Admin | GET | `/admin/dashboard/top-selling` | Top sách bán chạy | `from?`, `to?` (như summary, mặc định 30 ngày), `limit?` (1–20, mặc định 5) | Gọi lại best-sellers với cùng range |
+| Admin / Search | Admin | GET | `/admin/search` | Tìm nhanh toàn cục | `q*` (≥ 2 ký tự sau trim, ≤ 100) | Trả `{books,orders,users}`, mỗi nhóm tối đa 5. `books` (kèm `authors`): tên (không dấu), slug, tác giả; `orders` (kèm `recipientName`): mã, người nhận, SĐT, email guest, tên/email tài khoản; `users`: chỉ khách hàng (không gồm admin), theo họ tên/email/SĐT |
 
 ### 5.10 Admin — Catalog bổ sung (uploads)
 
-Books/Categories/Authors/Publishers/Lookups đã có từ trước (mục 5.4 trong code, chưa ghi doc) — xem Swagger tag `Admin / Books`, `Admin / Categories`, `Admin / Authors`, `Admin / Publishers`.
+Tồn kho không sửa qua nhóm Books (xem 5.13). Xóa sách là **xóa mềm**; sách đã xóa không xuất hiện trong danh sách, không tính vào `bookCount` và mọi thao tác trên nó trả `404`. Mọi thao tác ghi đều ghi `audit_logs`.
+
+**Sách**
+
+| Method | Endpoint | Query / Body | Quy tắc |
+|---|---|---|---|
+| GET | `/admin/books` | `q` (tên không dấu, slug, tên tác giả; ≤100), `status`, `categoryId`, `authorId`, `publisherId`, `inStock`; `sort` = `created\|updated\|title\|price\|stock\|sold` + `_asc\|_desc` (`price` = giá bán thực tế) | Dòng: `{id,title,slug,price,salePrice,coverUrl,status,stock,soldCount,ratingAvg,ratingCount,publisher,authors[],categories[],createdAt,updatedAt}` |
+| GET | `/admin/books/{id}` | | Thêm `description,pageCount,publishYear,language,favoriteCount,viewCount,imageUrls[]` |
+| POST | `/admin/books` | `title*` (≤255), `price*` (0–1.000.000.000), `slug?` (≤280, bỏ trống thì tự sinh), `salePrice?` (≤ `price`), `description?` (≤20.000), `coverUrl?`, `publisherId?`, `pageCount?` (1–100.000), `publishYear?` (1000–3000), `language?` (≤20), `status?`, `authorIds?`/`categoryIds?` (≤10, phần tử đầu là chính), `imageUrls?` (≤10), `initialStock?` (0–1.000.000, chỉ khi tạo) | Trùng `slug` → `409` |
+| PUT | `/admin/books/{id}` | Như POST, gửi đủ mọi trường (không có `initialStock`) | `imageUrls` thay toàn bộ gallery |
+| DELETE | `/admin/books/{id}` | | Xóa mềm |
+| POST | `/admin/books/bulk-action` | `{action:'activate'\|'hide'\|'discontinue'\|'delete', ids[1–100]}` | `200` kèm `{succeeded, failed:[{id,reason}]}` |
+
+**Danh mục, tác giả, nhà xuất bản** — cùng bộ route `GET`, `GET {id}`, `POST`, `PUT {id}`, `DELETE {id}` (categories và authors có thêm `POST bulk-action` với `{action:'delete', ids[1–100]}`).
+
+| Nhóm | Lọc / sort | Body | Quy tắc |
+|---|---|---|---|
+| `/admin/categories` | `q`, `level=top\|sub`; `sort` = `name\|created\|updated\|books` (mặc định `sortOrder`) | `name*` (≤100), `slug?` (≤120), `parentId?`, `sortOrder?` (0–10.000) | Tối đa 2 cấp; còn sách hoặc danh mục con → `409` |
+| `/admin/authors` | `q`; `sort` = `name\|created\|updated\|books` | `name*` (≤150), `slug?` (≤160), `bio?`, `avatarUrl?` | Còn sách → `409` |
+| `/admin/publishers` | `q`; `sort` như authors | `name*` (≤150), `slug?` (≤160) | Còn sách → `409` |
+
+Dòng trả về có `bookCount` (và `parentName` với danh mục). `GET /admin/lookups` trả danh sách rút gọn cho dropdown: `{categories:[{id,name,parentId}], authors:[{id,name}], publishers:[{id,name}], bookStatuses}`.
+
+**Upload**
 
 | Module | Role | Method | Endpoint | Mô tả | Ghi chú |
 |---|---|---|---|---|---|
@@ -300,17 +334,17 @@ Books/Categories/Authors/Publishers/Lookups đã có từ trước (mục 5.4 tr
 
 ### 5.11 Admin — Orders & Customers (đã có từ trước, bổ sung doc)
 
-Xem Swagger tag `Admin / Orders`, `Admin / Users`. Tóm tắt: `GET /admin/orders` (lọc status/paymentMethod/q/from/to), `GET /admin/orders/status-counts` (đủ 9 trạng thái), `GET /admin/orders/{id}`, `GET /admin/orders/{id}/history`, `PATCH /admin/orders/{id}/status` (luồng bảng 3.1 dbV2: `pending_confirmation→confirmed→shipping→delivered|delivery_refused→completed`; không hủy thủ công). `GET /admin/users/{id}/orders`, `GET /admin/users/{id}/stats` (`totalSpent` chỉ tính đơn `completed`).
+Xem Swagger tag `Admin / Orders`, `Admin / Users`. Tóm tắt: `GET /admin/orders` (lọc `status`, `paymentMethod`, `from`/`to` — mỗi đầu mút độc lập, giờ VN; `q` khớp mã đơn, tên/SĐT người nhận, tên tài khoản, email tài khoản hoặc guest; sort `created`/`total`), `GET /admin/orders/status-counts` (đủ 9 trạng thái), `GET /admin/orders/{id}`, `GET /admin/orders/{id}/history`, `PATCH /admin/orders/{id}/status` (luồng bảng 3.1 dbV2: `pending_confirmation→confirmed→shipping→delivered|delivery_refused→completed`; không hủy thủ công). `GET /admin/users/{id}/orders`, `GET /admin/users/{id}/stats` (`totalSpent` chỉ tính đơn `completed`).
 
 ### 5.12 Admin — Reviews (A05)
 
 | Method | Endpoint | Mô tả | Ghi chú |
 |---|---|---|---|
 | GET | `/admin/reviews/stats` | `{total,pending,approved,rejected}` | — |
-| GET | `/admin/reviews` | Lọc `status`, `rating` (1–5), `bookId`, `q` (tên sách không dấu / email); sort `created` | — |
+| GET | `/admin/reviews` | Lọc `status`, `rating` (1–5), `bookId`, `q` (tên sách, tiêu đề review, tên/email người viết); sort `created\|rating` | Mỗi dòng có `imageUrls`, `reviewedAt`, `reviewedByName`; gồm cả review của sách đã xóa |
 | GET | `/admin/reviews/{id}` | Chi tiết | — |
-| PATCH | `/admin/reviews/{id}/status` | `{status:'approved'\|'rejected', rejectReason?}` | `rejectReason` bắt buộc khi `rejected`; không cho đặt lại trạng thái đang có; set `reviewedBy`/`reviewedAt`; trigger DB tự tính lại `rating_avg`/`rating_count`; gửi mail `review-rejected`; audit `review.approve`/`review.reject` |
-| POST | `/admin/reviews/bulk-action` | `{action:'approve'\|'reject', ids[], rejectReason?}` | Trả `200 {succeeded, failed[]}` kể cả khi một số id lỗi; audit `review.bulk_action` |
+| PATCH | `/admin/reviews/{id}/status` | `{status:'approved'\|'rejected', rejectReason?}` | `rejectReason` bắt buộc khi `rejected`; không cho đặt lại trạng thái đang có; set `reviewedBy`/`reviewedAt`; trigger DB tự tính lại `rating_avg`/`rating_count`; gửi mail `review-rejected`; audit `review.approve`/`review.reject`. Người khác vừa đổi trạng thái → `409` |
+| POST | `/admin/reviews/bulk-action` | `{action:'approve'\|'reject', ids[], rejectReason?}` | `ids` 1–100. Trả `200 {succeeded, failed[]}` kể cả khi một số id lỗi, `failed[].reason` là lý do cụ thể; audit `review.bulk_action` |
 
 Khác draft_admin: trạng thái `approved/rejected` (không có `published/hidden`), không có `publish/hide` riêng.
 
@@ -318,11 +352,11 @@ Khác draft_admin: trạng thái `approved/rejected` (không có `published/hidd
 
 | Method | Endpoint | Mô tả | Ghi chú |
 |---|---|---|---|
-| GET | `/admin/inventory/stats` | `{totalBooks,lowStock,outOfStock,lowStockThreshold}` | `lowStock` = `0 < stock ≤ threshold` |
-| GET | `/admin/inventory` | Lọc `q`, `stockState=in\|low\|out`; sort `stock\|title\|updated` | — |
+| GET | `/admin/inventory/stats` | `{totalBooks,lowStock,outOfStock,lowStockThreshold}` | `totalBooks` = sách chưa xóa. `lowStock` = chưa xóa, `status ≠ discontinued`, `stock ≤ threshold` (gồm hết hàng). `outOfStock` = tập con `stock = 0` |
+| GET | `/admin/inventory` | Lọc `q` (tên sách/tác giả), `categoryId`, `stockState=in\|low\|out`; sort `stock\|title\|updated` | Dòng: `{bookId,title,slug,coverUrl,status,stock,soldCount,price,salePrice,authors[],categories[],lowStockThreshold,updatedAt}`. `low`/`out` theo quy tắc ở `stats`; `in` = `stock > threshold` |
 | POST | `/admin/inventory/{bookId}/adjustments` | `{type:'increase'\|'decrease'\|'set', quantity, note?}` | `increase/decrease` ≥1, `set` đặt tồn về đúng giá trị. Ghi `stock_movements` (`type=adjustment`), audit `inventory.adjust`. Trừ vượt tồn → `422` |
 | GET | `/admin/inventory/{bookId}/movements` | Lịch sử biến động tồn kho | Paged, mới nhất trước |
-| POST | `/admin/inventory/imports` | Phiếu nhập kho `{supplierName?, note?, items:[{bookId,quantity,unitCost}]}` | 1–100 dòng, `bookId` không lặp; cộng tồn + ghi `stock_movements` (`type=import`); audit `inventory.import` |
+| POST | `/admin/inventory/imports` | Phiếu nhập kho `{supplierName?, note?, items:[{bookId,quantity,unitCost}]}` | 1–100 dòng, `bookId` không lặp, `quantity` 1–1.000.000, `unitCost` 0–1.000.000.000; sách đã xóa → `422`; cộng tồn + ghi `stock_movements` (`type=import`); audit `inventory.import` |
 | GET | `/admin/inventory/imports` | Danh sách phiếu nhập | Paged |
 | GET | `/admin/inventory/imports/{id}` | Chi tiết phiếu nhập kèm items | — |
 
@@ -335,12 +369,12 @@ Route `/admin/coupons` (không phải `/admin/promotions` như draft). Field đ�
 | Method | Endpoint | Mô tả | Ghi chú |
 |---|---|---|---|
 | GET | `/admin/coupons/stats` | `{total,active,scheduled,expired,disabled}` | — |
-| GET | `/admin/coupons` | Lọc `q` (mã), `state`, `discountType`; sort `created\|starts\|ends\|used` | — |
+| GET | `/admin/coupons` | Lọc `q` (mã hoặc mô tả, không dấu, ≤100), `state`, `discountType`; sort `created\|updated\|code\|starts\|ends\|used` | — |
 | GET | `/admin/coupons/{id}` | Chi tiết | — |
-| POST | `/admin/coupons` | Tạo | `code` tự in hoa, 3–30 ký tự `[A-Z0-9_-]`; `percent` ≤100; `maxDiscount` chỉ dùng với `percent`; `endsAt` > `startsAt`; trùng `code` → 409; audit `coupon.create` |
-| PUT | `/admin/coupons/{id}` | Sửa (gửi đủ như POST) | Nếu `usedCount>0`: cấm đổi `code`/`discountType`/`discountValue` (409); `usageLimit` mới phải ≥ `usedCount`; audit `coupon.update` |
+| POST | `/admin/coupons` | Tạo | `code` tự in hoa, 3–30 ký tự `[A-Z0-9_-]`; `percent` ≤100; `maxDiscount` chỉ dùng với `percent`; `endsAt` > `startsAt`; trùng `code` → 409; số tiền/số lượt ≤ 1.000.000.000; `description` ≤ 500; `startsAt`/`endsAt` dạng `YYYY-MM-DD[Thh:mm:ssZ]`, ngày phải có thật; audit `coupon.create` |
+| PUT | `/admin/coupons/{id}` | Sửa (gửi đủ như POST) | Nếu `usedCount>0`: cấm đổi `code`/`discountType`/`discountValue` (409); `usageLimit` mới phải ≥ `usedCount`; kiểm tra trên dòng đã khóa (`FOR UPDATE`, cùng khóa với checkout); audit `coupon.update` (trước/sau) |
 | PATCH | `/admin/coupons/{id}/status` | `{isActive}` | audit `coupon.toggle` |
-| DELETE | `/admin/coupons/{id}` | Xóa | Chỉ khi `usedCount=0`, ngược lại 409; audit `coupon.delete` |
+| DELETE | `/admin/coupons/{id}` | Xóa | Chỉ khi `usedCount=0` và không đơn / `coupon_usages` nào tham chiếu, ngược lại 409; audit `coupon.delete` (kèm bản trước khi xóa) |
 
 ### 5.15 Admin — Reports (A08)
 
@@ -348,7 +382,7 @@ Query chung mọi endpoint: `from?`, `to?` (YYYY-MM-DD, giờ VN, mặc định 
 
 | Method | Endpoint | Mô tả | Ghi chú |
 |---|---|---|---|
-| GET | `/admin/reports/summary` | `{totalRevenue,completedOrders,totalOrders,averageOrderValue,newCustomers,bankingExpiredRate,pendingRefundAmount}` | Doanh thu **chỉ tính đơn `completed`** theo `completed_at` (khác draft "đã thanh toán"); `pendingRefundAmount` = Σ `refund_amount` của `return_requests.status='approved'` (chờ khách điền STK) |
+| GET | `/admin/reports/summary` | `{totalRevenue,completedOrders,totalOrders,averageOrderValue,newCustomers,bankingExpiredRate,pendingRefundAmount}` | Doanh thu **chỉ tính đơn `completed`** theo `completed_at` (khác draft "đã thanh toán"); `pendingRefundAmount` = Σ `refund_amount` của `return_requests.status='approved'` (chờ khách điền STK); `newCustomers` tính như KPI khách mới của dashboard |
 | GET | `/admin/reports/revenue` | `[{period,revenue,orderCount}]` | Đơn `completed` theo `completed_at` |
 | GET | `/admin/reports/orders-by-status` | Đủ 9 trạng thái kể cả 0 đơn | Đơn tạo trong range |
 | GET | `/admin/reports/orders-over-time` | `[{period,orderCount}]` | Mọi trạng thái, theo `created_at` |
@@ -365,7 +399,7 @@ Khác draft_admin: không làm report tồn kho riêng (đã có `/admin/invento
 | Admin / Complaints | GET | `/admin/complaints/stats` | `{total,new,inProgress,resolved,rejected}` | — |
 | Admin / Complaints | GET | `/admin/complaints` | Lọc `status`,`type`,`q` (mã/chủ đề/email); sort `created` | — |
 | Admin / Complaints | GET | `/admin/complaints/{id}` | Chi tiết | — |
-| Admin / Complaints | PATCH | `/admin/complaints/{id}/status` | `{status:'in_progress'\|'resolved'\|'rejected', resolutionNote?}` | Luồng `new→in_progress\|resolved\|rejected`, `in_progress→resolved\|rejected`; `resolved`/`rejected` là trạng thái cuối; `resolutionNote` bắt buộc khi vào trạng thái cuối; gửi mail `complaint-reply`; audit `complaint.status_change` |
+| Admin / Complaints | PATCH | `/admin/complaints/{id}/status` | `{status:'in_progress'\|'resolved'\|'rejected', resolutionNote?}` | Luồng `new→in_progress\|resolved\|rejected`, `in_progress→resolved\|rejected`; `resolved`/`rejected` là trạng thái cuối; `resolutionNote` bắt buộc khi vào trạng thái cuối; gửi mail `complaint-reply`; audit `complaint.status_change`. Người khác vừa đổi trạng thái → `409` |
 | Admin / Returns | GET | `/admin/return-requests` | Lọc `status`, `q` (mã đơn); sort `created` | — |
 | Admin / Returns | GET | `/admin/return-requests/{id}` | Chi tiết kèm items đơn | — |
 | Admin / Returns | PATCH | `/admin/return-requests/{id}/decision` | `{decision:'approve'\|'reject', adminNote?}` | Chỉ xử lý khi `status='requested'`. `approve`: đơn `delivered→returned`, cộng lại tồn kho (`stock_movements type=return`), `refundAmount = subtotal - discountAmount` (không hoàn ship). `reject`: `adminNote` bắt buộc. Gửi mail `return-decision`; audit `return.approve`/`return.reject` |

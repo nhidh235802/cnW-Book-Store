@@ -10,6 +10,8 @@ import { AdminCouponQueryDto, CouponState, SaveCouponDto } from './admin-coupons
 
 const COUPON_SORTS = {
   created: 'c.createdAt',
+  updated: 'c.updatedAt',
+  code: 'c.code',
   starts: 'c.startsAt',
   ends: 'c.endsAt',
   used: 'c.usedCount',
@@ -43,7 +45,11 @@ export class AdminCouponsService {
 
   async list(q: AdminCouponQueryDto) {
     const qb = this.coupons.createQueryBuilder('c');
-    if (q.q?.trim()) qb.andWhere('c.code ILIKE :kw', { kw: `%${escapeLike(q.q.trim().toUpperCase())}%` });
+    if (q.q?.trim()) {
+      qb.andWhere('(c.code ILIKE :kw OR public.f_unaccent(c.description) ILIKE public.f_unaccent(:kw))', {
+        kw: `%${escapeLike(q.q.trim())}%`,
+      });
+    }
     if (q.discountType) qb.andWhere('c.discountType = :dt', { dt: q.discountType });
     if (q.state) {
       const stateSql: Record<CouponState, string> = {
@@ -101,41 +107,57 @@ export class AdminCouponsService {
     return c.id;
   }
 
+  /**
+   * Chạy `work` trong một transaction đã khóa dòng coupon (cùng kiểu khóa checkout dùng khi trừ lượt), nên
+   * `usedCount` đọc được không thể đổi trước khi ghi xong.
+   */
+  private withLocked<T>(id: string, work: (c: Coupon, repo: Repository<Coupon>) => Promise<T>): Promise<T> {
+    return this.coupons.manager.transaction(async (em) => {
+      const repo = em.getRepository(Coupon);
+      const c = await repo.findOne({ where: { id }, lock: { mode: 'pessimistic_write' } });
+      if (!c) throw new NotFoundException('Không tìm thấy coupon');
+      return work(c, repo);
+    });
+  }
+
+  /** Trả bản trước khi sửa để ghi audit. */
   async update(id: string, dto: SaveCouponDto) {
     this.validate(dto);
-    const c = await this.coupons.findOneBy({ id });
-    if (!c) throw new NotFoundException('Không tìm thấy coupon');
-
-    if (c.usedCount > 0) {
-      if (dto.code !== c.code || dto.discountType !== c.discountType || dto.discountValue !== c.discountValue) {
-        throw new ConflictException('Coupon đã có lượt dùng, không đổi được code/loại/giá trị giảm');
+    return this.withLocked(id, async (c, repo) => {
+      if (c.usedCount > 0) {
+        if (dto.code !== c.code || dto.discountType !== c.discountType || dto.discountValue !== c.discountValue) {
+          throw new ConflictException('Coupon đã có lượt dùng, không đổi được code/loại/giá trị giảm');
+        }
+      } else if (dto.code !== c.code && (await repo.existsBy({ code: dto.code }))) {
+        throw new ConflictException('Mã coupon đã tồn tại');
       }
-    } else if (dto.code !== c.code && (await this.coupons.existsBy({ code: dto.code }))) {
-      throw new ConflictException('Mã coupon đã tồn tại');
-    }
-    if (dto.usageLimit != null && dto.usageLimit < c.usedCount) {
-      throw validationError('usageLimit', `usageLimit phải ≥ số lượt đã dùng (${c.usedCount})`);
-    }
+      if (dto.usageLimit != null && dto.usageLimit < c.usedCount) {
+        throw validationError('usageLimit', `usageLimit phải ≥ số lượt đã dùng (${c.usedCount})`);
+      }
 
-    await this.coupons.update(id, {
-      code: dto.code,
-      description: dto.description ?? null,
-      discountType: dto.discountType,
-      discountValue: dto.discountValue,
-      maxDiscount: dto.discountType === DiscountType.Percent ? dto.maxDiscount ?? null : null,
-      minOrderAmount: dto.minOrderAmount ?? 0,
-      paymentMethod: dto.paymentMethod ?? null,
-      startsAt: new Date(dto.startsAt),
-      endsAt: new Date(dto.endsAt),
-      usageLimit: dto.usageLimit ?? null,
-      perUserLimit: dto.perUserLimit ?? 1,
-      isActive: dto.isActive ?? c.isActive,
+      await repo.update(id, {
+        code: dto.code,
+        description: dto.description ?? null,
+        discountType: dto.discountType,
+        discountValue: dto.discountValue,
+        maxDiscount: dto.discountType === DiscountType.Percent ? dto.maxDiscount ?? null : null,
+        minOrderAmount: dto.minOrderAmount ?? 0,
+        paymentMethod: dto.paymentMethod ?? null,
+        startsAt: new Date(dto.startsAt),
+        endsAt: new Date(dto.endsAt),
+        usageLimit: dto.usageLimit ?? null,
+        perUserLimit: dto.perUserLimit ?? 1,
+        isActive: dto.isActive ?? c.isActive,
+      });
+      return this.toRow(c);
     });
   }
 
   async setStatus(id: string, isActive: boolean) {
-    const r = await this.coupons.update(id, { isActive });
-    if (!r.affected) throw new NotFoundException('Không tìm thấy coupon');
+    return this.withLocked(id, async (c, repo) => {
+      await repo.update(id, { isActive });
+      return { previousIsActive: c.isActive };
+    });
   }
 
   async remove(id: string) {
@@ -160,6 +182,7 @@ export class AdminCouponsService {
       }
       throw e;
     }
+    return this.toRow(c);
   }
 
   private toRow(c: Coupon) {

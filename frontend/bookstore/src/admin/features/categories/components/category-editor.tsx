@@ -5,27 +5,27 @@ import { useAction } from '@/admin/hooks/use-action'
 import { useFormState } from '@/admin/hooks/use-form-state'
 import { formatDate, slugify } from '@/admin/lib/format'
 import { categoriesApi } from '../api'
-import type { Category, CategoryInput } from '../types'
+import type { Category, CategoryInput, CategoryLookup } from '../types'
 
 interface CategoryEditorProps {
   open: boolean
   /** null = tạo mới */
   category: Category | null
-  /** Toàn bộ danh mục, để chọn danh mục cha. */
-  categories: readonly Category[]
+  /** Toàn bộ danh mục (rút gọn, từ /admin/lookups) để chọn danh mục cha — không phụ thuộc trang đang xem. */
+  lookups: readonly CategoryLookup[]
   onClose: () => void
 }
 
 /** "Category editor" – một dialog cho cả tạo mới và chỉnh sửa. */
-export function CategoryEditor({ open, category, categories, onClose }: CategoryEditorProps) {
+export function CategoryEditor({ open, category, lookups, onClose }: CategoryEditorProps) {
   return (
     <Dialog open={open} title="Category editor" onClose={onClose}>
-      <CategoryEditorForm category={category} categories={categories} onClose={onClose} />
+      <CategoryEditorForm category={category} lookups={lookups} onClose={onClose} />
     </Dialog>
   )
 }
 
-function CategoryEditorForm({ category, categories, onClose }: Omit<CategoryEditorProps, 'open'>) {
+function CategoryEditorForm({ category, lookups, onClose }: Omit<CategoryEditorProps, 'open'>) {
   const form = useFormState({
     name: category?.name ?? '',
     slug: category?.slug ?? '',
@@ -39,8 +39,8 @@ function CategoryEditorForm({ category, categories, onClose }: Omit<CategoryEdit
   )
 
   // Chỉ 2 cấp: danh mục đang có con thì không thể làm con của danh mục khác.
-  const hasChildren = category !== null && categories.some((entry) => entry.parentId === category.id)
-  const parentOptions = categories
+  const hasChildren = category !== null && lookups.some((entry) => entry.parentId === category.id)
+  const parentOptions = lookups
     .filter((entry) => entry.parentId === null && entry.id !== category?.id)
     .map((entry) => ({ value: entry.id, label: entry.name }))
 
@@ -57,7 +57,8 @@ function CategoryEditorForm({ category, categories, onClose }: Omit<CategoryEdit
     }
     const input: CategoryInput = {
       name,
-      slug: slugify(form.values.slug || name),
+      // Tên toàn ký tự không Latinh cho slug rỗng: bỏ trường để backend tự sinh (hoặc giữ slug cũ).
+      slug: slugify(form.values.slug || name) || undefined,
       parentId: form.values.parentId || null,
     }
     if (await save.run(input)) onClose()
@@ -69,6 +70,7 @@ function CategoryEditorForm({ category, categories, onClose }: Omit<CategoryEdit
         <Field label="Name" error={nameError}>
           <Input
             autoFocus
+            maxLength={100}
             value={form.values.name}
             onChange={(event) => handleNameChange(event.target.value)}
             aria-invalid={nameError ? true : undefined}
@@ -76,6 +78,7 @@ function CategoryEditorForm({ category, categories, onClose }: Omit<CategoryEdit
         </Field>
         <Field label="Slug">
           <Input
+            maxLength={120}
             value={form.values.slug}
             onChange={(event) => {
               setSlugTouched(true)

@@ -8,6 +8,12 @@ import type { bookEditLoader } from '../loaders'
 import type { BookInput } from '../types'
 
 export function BookEditPage() {
+  const { book } = useLoaderData<typeof bookEditLoader>()
+  // key: đổi thẳng sang sách khác (vd. từ ô tìm kiếm) thì form và thông báo lỗi khởi tạo lại từ đầu.
+  return <BookEditor key={book.id} />
+}
+
+function BookEditor() {
   const { book, options } = useLoaderData<typeof bookEditLoader>()
   const navigate = useNavigate()
   const update = useAction(booksApi.update)
@@ -19,9 +25,7 @@ export function BookEditPage() {
   return (
     <>
       <PageHeader title="Edit book" />
-      {/* key: đổi sang sách khác thì form khởi tạo lại từ đầu */}
       <BookForm
-        key={book.id}
         book={book}
         options={options}
         submitLabel="Save changes"

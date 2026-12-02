@@ -1,16 +1,19 @@
 import { useState } from 'react'
 import { Dialog, DialogActions } from '@/admin/components/ui/dialog'
 import { Field, Form, FormError, Input, Select } from '@/admin/components/ui/form'
-import { booksApi } from '@/admin/features/books/api'
-import type { BookRow } from '@/admin/features/books/types'
 import { useAction } from '@/admin/hooks/use-action'
 import { useFormState } from '@/admin/hooks/use-form-state'
 import { formatDate } from '@/admin/lib/format'
+import { inventoryApi } from '../api'
 import { STOCK_ADJUSTMENT_REASONS } from '../constants'
+import type { InventoryRow } from '../types'
+
+/** Giới hạn `quantity` của backend. */
+const MAX_STOCK = 1_000_000
 
 interface AdjustStockDialogProps {
   /** null = đóng */
-  book: BookRow | null
+  book: InventoryRow | null
   onClose: () => void
 }
 
@@ -22,17 +25,17 @@ export function AdjustStockDialog({ book, onClose }: AdjustStockDialogProps) {
   )
 }
 
-function AdjustStockForm({ book, onClose }: { book: BookRow; onClose: () => void }) {
+function AdjustStockForm({ book, onClose }: { book: InventoryRow; onClose: () => void }) {
   const form = useFormState({ quantity: String(book.stock), reason: '' })
   const [errors, setErrors] = useState<{ quantity?: string; reason?: string }>({})
-  const adjust = useAction(booksApi.adjustStock)
+  const adjust = useAction(inventoryApi.setStock)
 
   async function handleSubmit() {
     const quantity = Number(form.values.quantity)
     const nextErrors = {
       quantity:
-        form.values.quantity.trim() === '' || !Number.isInteger(quantity) || quantity < 0
-          ? 'Enter a whole number ≥ 0.'
+        form.values.quantity.trim() === '' || !Number.isInteger(quantity) || quantity < 0 || quantity > MAX_STOCK
+          ? `Enter a whole number from 0 to ${MAX_STOCK.toLocaleString('en-US')}.`
           : quantity === book.stock
             ? 'Stock is already at this quantity.'
             : undefined,
@@ -56,7 +59,7 @@ function AdjustStockForm({ book, onClose }: { book: BookRow; onClose: () => void
           <p className="mt-2 text-2xl font-semibold">{book.stock}</p>
         </div>
         <Field label="New quantity" error={errors.quantity}>
-          <Input type="number" min={0} step={1} autoFocus {...form.field('quantity')} />
+          <Input type="number" min={0} max={MAX_STOCK} step={1} autoFocus {...form.field('quantity')} />
         </Field>
       </div>
 

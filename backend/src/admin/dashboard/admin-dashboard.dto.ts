@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, Matches, Max, Min } from 'class-validator';
 
@@ -25,6 +25,8 @@ export class DashboardLimitQueryDto {
   @Max(20)
   limit?: number;
 }
+
+export class DashboardTopSellingQueryDto extends IntersectionType(DashboardRangeQueryDto, DashboardLimitQueryDto) {}
 
 // ---------- Response DTOs ----------
 

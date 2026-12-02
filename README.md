@@ -1,64 +1,92 @@
-# 📚 CNW Book Store - Nền Tảng Thương Mại Điện Tử Bán Sách
+# 📚 CNW Book Store
 
-Hệ sinh thái ứng dụng thương mại điện tử phục vụ mua bán sách trực tuyến, bao gồm cổng thông tin khách hàng, trang quản trị (Admin Dashboard) và hệ thống Backend RESTful API tập trung.
+Website bán sách trực tuyến gồm trang mua sắm cho khách, trang quản trị và REST API.
 
-## 🛠️ Công Nghệ Sử Dụng (Tech Stack)
+## Tính năng chính
 
-| Phân hệ | Vai trò | Công nghệ chính | Cổng (Port) |
-| :--- | :--- | :--- | :---: |
-| **Backend** | API Server & Nghiệp vụ | **NestJS 12**, TypeScript, Supabase PostgreSQL, Supabase Storage, Multer, Sharp | `5000` |
-| **Bookstore** | Trang mua sắm (Khách) | **Next.js 16** (App Router), React 19, Tailwind CSS 4, React Compiler | `3000` |
-| **Admin Site** | Trang quản trị (Admin) | **Vite**, React 19, TypeScript | `5173` |
-| **Database & Media** | CSDL & Lưu trữ ảnh | **Supabase** (PostgreSQL 15+, Transaction Pooler, Storage Buckets) | Cloud |
+**Khách hàng**
+- Tìm, lọc và sắp xếp sách; duyệt theo danh mục và tác giả; xem đánh giá kèm ảnh
+- Giỏ hàng cho cả khách vãng lai và thành viên, mã giảm giá cho thành viên
+- Đặt hàng COD hoặc chuyển khoản QR (khách vãng lai chỉ chuyển khoản); tra cứu đơn bằng mã đơn và email
+- Đăng ký xác thực email bằng OTP, quên mật khẩu
+- Tài khoản: đơn hàng, sổ địa chỉ, tài khoản ngân hàng, danh sách yêu thích, hồ sơ
+- Blog, liên hệ, đăng ký nhận tin
 
----
+**Quản trị (`/admin`)**
+- Dashboard và báo cáo doanh thu, đơn hàng, sách bán chạy
+- Quản lý sách, danh mục, tác giả; điều chỉnh tồn kho
+- Xử lý đơn hàng, xem khách hàng, duyệt đánh giá
+- Quản lý mã khuyến mãi, cấu hình cửa hàng
+- Tìm nhanh sách, đơn hàng, khách hàng
 
-## 🚀 Hướng Dẫn Khởi Chạy Nhanh (Quick Start)
+> Chuyển khoản QR chưa tự động xác nhận thanh toán: đơn vẫn ở trạng thái chờ thanh toán.
 
-### 1. Backend (NestJS API)
+## Công nghệ
+
+| Phần | Công nghệ |
+|---|---|
+| Backend | NestJS 12, TypeScript, TypeORM, class-validator, Swagger |
+| Cơ sở dữ liệu và lưu trữ | PostgreSQL và Storage của Supabase |
+| Cache và hàng đợi | Redis, BullMQ |
+| Xác thực, email, ảnh | JWT, argon2, Nodemailer, Sharp |
+| Frontend | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4; trang quản trị là SPA dùng React Router 7 |
+| Kiểm thử | Vitest |
+
+## Cách chạy
+
+### Cần có
+- Node.js 22.12 trở lên
+- Docker (để chạy Redis), hoặc một Redis cloud
+- Một project [Supabase](https://supabase.com)
+- Một tài khoản Gmail có App Password (để gửi OTP và email thông báo)
+
+### 1. Chuẩn bị Supabase
+1. Trong **SQL Editor**, chạy lần lượt các file trong [backend/supabase/migrations](backend/supabase/migrations) theo thứ tự tên file.
+2. (Tùy chọn) Chạy [seed_bookshop.sql](backend/supabase/data/seed_bookshop.sql) để có sách mẫu.
+3. Trong **Storage**, tạo các bucket: `books`, `avatars`, `reviews` (public) và `support-evidence` (private).
+
+### 2. Backend
 
 ```bash
 cd backend
-
-# Cài đặt thư viện
 npm install
-
-# Tạo file .env và cấu hình (lấy từ Google Drive nội bộ của nhóm)
-# File mẫu: xem tại DATABASE_STORAGE_GUIDE.md
-
-# Khởi chạy server ở chế độ dev
+cp .env.example .env      # rồi điền giá trị, xem bên dưới
+docker compose up -d      # Redis
 npm run start:dev
 ```
-> Server sẽ lắng nghe tại: `http://localhost:5000`
 
----
+Các biến bắt buộc trong `backend/.env`:
 
-### 2. Frontend Khách Hàng (Next.js Bookstore)
+| Biến | Ghi chú |
+|---|---|
+| `DATABASE_URL` | Transaction pooler của Supabase (cổng 6543) |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Lấy trong Project Settings |
+| `REDIS_URL` | Mặc định `redis://localhost:6379` |
+| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | Tạo bằng `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
+| `MAIL_HOST`, `MAIL_USER`, `MAIL_PASS`, `MAIL_FROM` | `MAIL_PASS` là App Password |
+
+Để đặt hàng bằng chuyển khoản, thêm `SEPAY_BANK` và `SEPAY_ACCOUNT` (chưa có trong `.env.example`).
+
+API chạy tại `http://localhost:5000/api/v1`, tài liệu Swagger tại `http://localhost:5000/docs`.
+
+### 3. Frontend
+
+Mở terminal thứ hai:
 
 ```bash
 cd frontend/bookstore
-
 npm install
+cp .env.example .env      # đặt API_URL=http://localhost:5000/api/v1
 npm run dev
 ```
-> Truy cập website tại: `http://localhost:3000`
 
----
+- Trang mua sắm: `http://localhost:3000`
+- Trang quản trị: `http://localhost:3000/admin`
 
-### 3. Frontend Quản Trị (Vite Admin Dashboard)
+### 4. Tạo tài khoản admin đầu tiên
 
-```bash
-cd frontend/AdminSiteBookStore
+Đăng ký một tài khoản trên trang mua sắm, xác thực OTP, rồi chạy trong SQL Editor:
 
-npm install
-npm run dev
+```sql
+update users set role = 'admin' where email = 'email-cua-ban';
 ```
-> Truy cập trang Admin tại: `http://localhost:5173`
-
----
-
-## 📖 Tài Liệu Kỹ Thuật Tham Khảo
-
-* [DATABASE_STORAGE_GUIDE.md](backend/DATABASE_STORAGE_GUIDE.md): Hướng dẫn kết nối Database, RLS, phân quyền 4 Buckets Supabase Storage và code mẫu NestJS.
-* [dbupdate.md](backend/dbupdate.md): Toàn bộ nghiệp vụ V2, luồng đơn hàng, thanh toán VietQR và trạng thái đơn.
-* [STRUCTURE.md](frontend/STRUCTURE.md): Chi tiết cấu trúc 2 ứng dụng Frontend.

@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsBoolean,
   IsEnum,
@@ -20,8 +21,16 @@ import {
 import { PageQueryDto } from '../../common/dto/page.dto';
 import { BookStatus } from '../../entities';
 
+/** Cắt khoảng trắng hai đầu (tên toàn khoảng trắng thì bị MinLength(1) chặn). */
+const trim = () => Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
+/** Slug rỗng = bỏ trống → tự sinh từ title (không bị `@Matches` chặn). */
+const emptyToUndefined = () => Transform(({ value }) => (value === '' ? undefined : value));
+
+/** Giá tối đa (VND): đủ lớn cho mọi sách, và `price × quantity` không tràn ở các bảng đơn hàng. */
+export const MAX_PRICE = 1_000_000_000;
+
 export class AdminBookQueryDto extends PageQueryDto {
-  @ApiPropertyOptional({ description: 'Tìm theo tên sách (không phân biệt dấu)' })
+  @ApiPropertyOptional({ description: 'Tìm theo tên sách (không phân biệt dấu), slug hoặc tên tác giả' })
   @IsOptional()
   @IsString()
   @MaxLength(100)
@@ -55,7 +64,7 @@ export class AdminBookQueryDto extends PageQueryDto {
 
   @ApiPropertyOptional({
     example: 'created_desc',
-    description: 'Tên: created, updated, title, price, stock, sold',
+    description: 'Tên: created, updated, title, price (giá bán thực tế), stock, sold',
   })
   @IsOptional()
   @Matches(/^[a-z_]+_(asc|desc)$/, { message: 'sort phải dạng <tên>_<asc|desc>' })
@@ -64,6 +73,7 @@ export class AdminBookQueryDto extends PageQueryDto {
 
 export class SaveBookDto {
   @ApiProperty({ maxLength: 255, example: 'Nhà giả kim' })
+  @trim()
   @IsString()
   @MinLength(1)
   @MaxLength(255)
@@ -73,6 +83,7 @@ export class SaveBookDto {
     maxLength: 280,
     description: 'Bỏ trống → server tự sinh từ title (và tự thêm hậu tố khi trùng)',
   })
+  @emptyToUndefined()
   @IsOptional()
   @Matches(/^[a-z0-9]+(-[a-z0-9]+)*$/, {
     message: 'slug chỉ gồm chữ thường, số và dấu gạch ngang',
@@ -83,17 +94,20 @@ export class SaveBookDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
+  @MaxLength(20000)
   description?: string | null;
 
   @ApiProperty({ description: 'Giá niêm yết (VND, số nguyên)', example: 120000 })
   @IsInt()
   @Min(0)
+  @Max(MAX_PRICE)
   price: number;
 
   @ApiPropertyOptional({ description: 'Giá bán sau giảm, ≤ price; null = không giảm' })
   @IsOptional()
   @IsInt()
   @Min(0)
+  @Max(MAX_PRICE)
   salePrice?: number | null;
 
   @ApiPropertyOptional({ description: 'URL ảnh bìa (từ POST /admin/uploads/images)' })
@@ -179,6 +193,7 @@ export class BulkBookActionDto {
 
   @ApiProperty({ type: [String] })
   @IsArray()
+  @ArrayMinSize(1)
   @ArrayMaxSize(100)
   @IsUUID(undefined, { each: true })
   ids: string[];

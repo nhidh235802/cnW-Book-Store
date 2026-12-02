@@ -26,6 +26,8 @@ export interface BookSummaryDto {
   salePrice: number | null;
   ratingAvg?: number;
   ratingCount?: number;
+  /** Not sent on cart lines. */
+  favoriteCount?: number;
   stock: number;
 }
 
@@ -45,6 +47,7 @@ export interface ReviewDto {
   rating: number;
   title: string | null;
   content: string | null;
+  imageUrls: string[];
   isVerifiedPurchase: boolean;
   createdAt: string;
 }
@@ -89,6 +92,7 @@ export interface UserProfileDto {
   email: string;
   phone: string | null;
   avatarUrl: string | null;
+  birthDate: string | null;
   createdAt: string;
 }
 

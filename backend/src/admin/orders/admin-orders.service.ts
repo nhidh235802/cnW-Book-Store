@@ -13,7 +13,7 @@ import {
   PaymentStatus,
 } from '../../entities';
 import { MailService } from '../../mail/mail.service';
-import { escapeLike, ORDER_STATUS_LABELS, parseDateRange } from '../admin.util';
+import { escapeLike, ORDER_STATUS_LABELS, parseOptionalRange } from '../admin.util';
 import { AdminOrderQueryDto, UpdateOrderStatusDto } from './admin-orders.dto';
 
 const ORDER_SORTS = { created: 'o.createdAt', total: 'o.totalAmount' };
@@ -52,10 +52,10 @@ export class AdminOrdersService {
       .leftJoinAndSelect('o.payment', 'p');
     if (q.status) qb.andWhere('o.status = :status', { status: q.status });
     if (q.paymentMethod) qb.andWhere('o.paymentMethod = :pm', { pm: q.paymentMethod });
-    if (q.from || q.to) {
-      const { from, to } = parseDateRange(q.from, q.to, 365);
-      qb.andWhere('o.createdAt >= :from AND o.createdAt < :to', { from, to });
-    }
+    // Mỗi đầu mút độc lập: chỉ `from` = từ ngày đó trở đi, chỉ `to` = đến hết ngày đó (không tự giới hạn 365 ngày).
+    const { from, to } = parseOptionalRange(q.from, q.to);
+    if (from) qb.andWhere('o.createdAt >= :from', { from });
+    if (to) qb.andWhere('o.createdAt < :to', { to });
     if (q.q?.trim()) {
       const kw = `%${escapeLike(q.q.trim())}%`;
       qb.andWhere(
@@ -63,6 +63,7 @@ export class AdminOrdersService {
           w.where('o.code ILIKE :kw', { kw })
             .orWhere('public.f_unaccent(o.recipient_name) ILIKE public.f_unaccent(:kw)', { kw })
             .orWhere('o.recipient_phone ILIKE :kw', { kw })
+            .orWhere('public.f_unaccent(u.full_name) ILIKE public.f_unaccent(:kw)', { kw })
             .orWhere('u.email ILIKE :kw', { kw })
             .orWhere('o.guest_email ILIKE :kw', { kw });
         }),
@@ -176,6 +177,7 @@ export class AdminOrdersService {
    * Chuyển trạng thái trong một transaction, UPDATE có điều kiện `status = <cũ>` chống race.
    * Tác động kèm theo (bảng 3.1): COD `delivered` → payments success + paid_at; tăng sold_count;
    * đơn guest `delivered` → `completed` ngay trong cùng transaction.
+   * `previousStatus` là trạng thái UPDATE đã thực sự rời khỏi (cho audit `old_values`).
    */
   async updateStatus(id: string, dto: UpdateOrderStatusDto, adminId: string) {
     const target = dto.status as OrderStatus;
@@ -265,7 +267,8 @@ export class AdminOrdersService {
         // Email lỗi không làm hỏng thao tác; BullMQ/worker sẽ ghi nhận riêng.
       }
     }
-    return this.detail(id);
+    // `move` chỉ thành công khi đơn đang đúng `requiredFrom`, nên đó chính là trạng thái cũ.
+    return { previousStatus: requiredFrom, order: await this.detail(id) };
   }
 
   /** UPDATE có điều kiện + ghi order_status_history; 0 rows = thao tác song song thắng trước. */

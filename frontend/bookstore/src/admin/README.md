@@ -47,15 +47,16 @@ src/
 ├── layouts/admin-layout/    # Sidebar + Topbar + Breadcrumbs (layout chung)
 ├── components/
 │   ├── ui/                  # Button, Card, Badge, Dialog, Form, DataTable, Tabs, Pagination...
-│   ├── list/                # useListView + ListPanel: khung chung cho MỌI trang danh sách
+│   ├── list/                # server-list + ServerListPanel: khung chung cho MỌI trang danh sách
 │   └── charts/              # TrendChart (SVG, không cần thư viện)
-├── hooks/                   # useAction (gọi API + reload), useFormState, useEditorDialog
+├── hooks/                   # useAction (gọi API + reload), useDeleteConfirm, useFormState, useEditorDialog
 ├── lib/                     # http (gọi API + phiên đăng nhập), format tiền/ngày, cn(), StatusConfig
 └── features/<tên>/          # mỗi nghiệp vụ một thư mục
     ├── types.ts             # kiểu dữ liệu
     ├── api.ts               # lớp gọi API, đổi DTO của backend sang kiểu của app
     ├── loaders.ts           # loader cho route
     ├── constants.ts         # StatusConfig (nhãn + màu badge), helper nghiệp vụ
+    ├── list.ts              # tab, bộ lọc, sắp xếp của trang danh sách (ListSpec)
     ├── components/          # component riêng của feature (dialog, form...)
     └── pages/               # page gắn vào route
 ```
@@ -73,7 +74,9 @@ router.tsx ── loader ──► features/x/loaders.ts ──► features/x/ap
 
 ## Quy ước
 
-- **Trang danh sách.** Khai báo `ListViewConfig` gồm `searchText`, `tabs`, `filters`, `sorts` và mảng `columns`, rồi truyền vào `<ListPanel>`. Tìm kiếm, lọc, sắp xếp và phân trang đã có sẵn, từ khóa tìm kiếm được lưu trên URL (`?q=`). Ví dụ mẫu: `features/categories/pages/categories-page.tsx`.
+- **Trang danh sách.** Backend tìm kiếm, lọc, sắp xếp và phân trang; trạng thái nằm trên URL. Khai báo `ListSpec` trong `list.ts`; loader gọi `readListState` → `api.page(state)` → `pageRedirect`; trang truyền kết quả vào `<ServerListPanel>`. Ví dụ mẫu: `features/authors/` (đơn giản), `features/reviews/` (có tab và bộ lọc).
+- **Xóa.** `useDeleteConfirm(api.remove)` + `<ConfirmDialog>`; lỗi backend (vd. 409) hiện trong hộp thoại.
+- **Tìm nhanh** trên topbar: `layouts/admin-layout/global-search.tsx` + `features/search/` (`GET /admin/search`).
 - **Dialog chỉnh sửa.** Bọc `<Dialog>` quanh một component form con. Dialog chỉ mount nội dung khi mở, nên form luôn khởi tạo lại từ dữ liệu mới. Khi cùng một dialog dùng cho cả tạo mới và chỉnh sửa, dùng `useEditorDialog()`.
 - **Trạng thái và badge.** Khai báo `StatusConfig` trong `constants.ts` của feature (vd. `FULFILLMENT_STATUS`) rồi dùng `<StatusBadge status config />`. Không hard-code nhãn hay màu trong page.
 - **Màu sắc.** Chỉ dùng token trong `admin.css` (`bg-brand-600`, `text-ink-muted`, `border-line`...), không viết mã hex trong component.
@@ -93,4 +96,4 @@ router.tsx ── loader ──► features/x/loaders.ts ──► features/x/ap
 - `lib/http.ts` giữ access token trong bộ nhớ, tự refresh bằng cookie HttpOnly và ném redirect về `/login?role=admin` (trang đăng nhập của storefront) khi hết phiên.
 - Báo lỗi bằng `throw new Error(message)`; `useAction` hiển thị message trong form. Trong loader, bọc `orNotFound(...)` để 404 ra trang "Not found".
 - `PUT` của backend ghi đè cả bản ghi: hàm `toBody` phải gửi đủ mọi trường, kể cả trường form không sửa.
-- `http.all` tải mọi trang (100 bản ghi mỗi lần) rồi lọc ở client. Khi dữ liệu lớn, chuyển `use-list-view.ts` sang query phía server.
+- Bảng dữ liệu luôn dùng `http.getPage` (một trang). Dropdown lấy dữ liệu từ `GET /admin/lookups`.

@@ -3,6 +3,7 @@ import { Dialog, DialogActions } from '@/admin/components/ui/dialog'
 import { Field, Form, FormGrid, Input, Select, Textarea, type SelectOption } from '@/admin/components/ui/form'
 import { useFormState } from '@/admin/hooks/use-form-state'
 import {
+  BOOK_LIMITS,
   fromDetailsFormValues,
   toDetailsFormValues,
   validateDetailsForm,
@@ -48,18 +49,38 @@ function BookDetailsForm({ value, publishers, onClose, onDone }: Omit<BookDetail
           <Select placeholder="No publisher" options={publishers} {...form.field('publisherId')} />
         </Field>
         <Field label="Publication year" error={errors.publishYear}>
-          <Input type="number" min={1000} max={3000} placeholder="Enter year" {...form.field('publishYear')} />
+          <Input
+            type="number"
+            min={BOOK_LIMITS.yearMin}
+            max={BOOK_LIMITS.yearMax}
+            placeholder="Enter year"
+            {...form.field('publishYear')}
+          />
         </Field>
         <Field label="Page count" error={errors.pageCount}>
-          <Input type="number" min={1} placeholder="Enter page count" {...form.field('pageCount')} />
+          <Input
+            type="number"
+            min={1}
+            max={BOOK_LIMITS.pageCount}
+            placeholder="Enter page count"
+            {...form.field('pageCount')}
+          />
         </Field>
         <Field label="Language">
           <Select options={languageOptions(value.language)} {...form.field('language')} />
         </Field>
         <Field label="Sale price" error={errors.salePrice} hint="Leave blank for no discount.">
-          <Input prefix="₫" type="number" min={0} step={1} placeholder="0" {...form.field('salePrice')} />
+          <Input
+            prefix="₫"
+            type="number"
+            min={0}
+            max={BOOK_LIMITS.price}
+            step={1}
+            placeholder="0"
+            {...form.field('salePrice')}
+          />
         </Field>
-        <Field label="Description" className="sm:col-span-2">
+        <Field label="Description" error={errors.description} className="sm:col-span-2">
           <Textarea placeholder="Write a description" {...form.field('description')} />
         </Field>
       </FormGrid>

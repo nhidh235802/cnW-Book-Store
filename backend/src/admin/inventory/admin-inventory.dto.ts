@@ -18,13 +18,21 @@ import { Type } from 'class-transformer';
 import { PageQueryDto } from '../../common/dto/page.dto';
 
 export class AdminInventoryQueryDto extends PageQueryDto {
-  @ApiPropertyOptional({ description: 'Tìm theo tên sách (không phân biệt dấu)' })
+  @ApiPropertyOptional({ description: 'Tìm theo tên sách hoặc tên tác giả (không phân biệt dấu)' })
   @IsOptional()
   @IsString()
   @MaxLength(100)
   q?: string;
 
-  @ApiPropertyOptional({ enum: ['in', 'low', 'out'] })
+  @ApiPropertyOptional({ format: 'uuid', description: 'Lọc theo đúng danh mục này' })
+  @IsOptional()
+  @IsUUID()
+  categoryId?: string;
+
+  @ApiPropertyOptional({
+    enum: ['in', 'low', 'out'],
+    description: 'in: tồn > ngưỡng. low: tồn ≤ ngưỡng (gồm hết hàng). out: tồn = 0. low/out bỏ sách ngừng kinh doanh.',
+  })
   @IsOptional()
   @IsIn(['in', 'low', 'out'])
   stockState?: 'in' | 'low' | 'out';
@@ -64,9 +72,10 @@ class ImportItemDto {
   @Max(1_000_000)
   quantity: number;
 
-  @ApiProperty({ minimum: 0 })
+  @ApiProperty({ minimum: 0, maximum: 1_000_000_000, description: 'Giá nhập một cuốn (VND)' })
   @IsInt()
   @Min(0)
+  @Max(1_000_000_000)
   unitCost: number;
 }
 
@@ -101,6 +110,11 @@ export class InventoryStatsDto {
   @ApiProperty() lowStockThreshold: number;
 }
 
+class InventoryRefDto {
+  @ApiProperty({ format: 'uuid' }) id: string;
+  @ApiProperty() name: string;
+}
+
 export class InventoryRowDto {
   @ApiProperty({ format: 'uuid' }) bookId: string;
   @ApiProperty() title: string;
@@ -109,6 +123,12 @@ export class InventoryRowDto {
   @ApiProperty() status: string;
   @ApiProperty() stock: number;
   @ApiProperty() soldCount: number;
+  @ApiProperty() price: number;
+  @ApiProperty({ nullable: true }) salePrice: number | null;
+  @ApiProperty({ type: [InventoryRefDto], description: 'Theo thứ tự hiển thị, đầu tiên là chính' })
+  authors: InventoryRefDto[];
+  @ApiProperty({ type: [InventoryRefDto] }) categories: InventoryRefDto[];
+  @ApiProperty({ description: 'Ngưỡng tồn thấp chung của cửa hàng' }) lowStockThreshold: number;
   @ApiProperty() updatedAt: Date;
 }
 

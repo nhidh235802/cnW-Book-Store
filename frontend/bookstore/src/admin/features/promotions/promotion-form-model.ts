@@ -38,32 +38,42 @@ export function toPromotionFormValues(promotion: Promotion | null): PromotionFor
   }
 }
 
+/** Cùng giới hạn với backend (`SaveCouponDto`). */
+export const MAX_NUMBER = 1_000_000_000
+export const MAX_DESCRIPTION = 500
+
 function isInteger(value: string, min: number): boolean {
   const number = Number(value)
-  return value.trim() !== '' && Number.isInteger(number) && number >= min
+  return value.trim() !== '' && Number.isInteger(number) && number >= min && number <= MAX_NUMBER
 }
+
+/** Ô ngày cho gõ cả năm 5–6 chữ số, `new Date()` không đọc được. */
+const isDate = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value)
 
 export function validatePromotionForm(values: PromotionFormValues, promotion: Promotion | null): PromotionFormErrors {
   const errors: PromotionFormErrors = {}
 
   if (!/^[A-Z0-9_-]{3,30}$/i.test(values.code.trim())) errors.code = 'Use 3–30 letters, numbers, - or _.'
-  if (!isInteger(values.discountValue, 1)) errors.discountValue = 'Enter a whole number ≥ 1.'
+  if (!isInteger(values.discountValue, 1)) errors.discountValue = 'Enter a whole number from 1 to 1,000,000,000.'
   else if (values.discountType === 'percent' && Number(values.discountValue) > 100) {
     errors.discountValue = 'Percentage cannot exceed 100.'
   }
   if (values.discountType === 'percent' && values.maxDiscount.trim() && !isInteger(values.maxDiscount, 1)) {
-    errors.maxDiscount = 'Leave blank for no cap, or enter a whole amount ≥ 1.'
+    errors.maxDiscount = 'Leave blank for no cap, or enter an amount from 1 to 1,000,000,000.'
   }
-  if (!isInteger(values.minOrderAmount, 0)) errors.minOrderAmount = 'Enter a whole amount ≥ 0.'
-  if (!values.startsAt) errors.startsAt = 'Pick a start date.'
-  if (!values.endsAt) errors.endsAt = 'Pick an end date.'
-  else if (values.startsAt && values.endsAt < values.startsAt) errors.endsAt = 'End date must be after the start date.'
+  if (!isInteger(values.minOrderAmount, 0)) errors.minOrderAmount = 'Enter an amount from 0 to 1,000,000,000.'
+  if (!isDate(values.startsAt)) errors.startsAt = 'Pick a start date.'
+  if (!isDate(values.endsAt)) errors.endsAt = 'Pick an end date.'
+  else if (isDate(values.startsAt) && values.endsAt < values.startsAt) errors.endsAt = 'End date must be after the start date.'
   if (values.usageLimit.trim() && !isInteger(values.usageLimit, 1)) {
-    errors.usageLimit = 'Leave blank for unlimited, or enter a whole number ≥ 1.'
+    errors.usageLimit = 'Leave blank for unlimited, or enter a number from 1 to 1,000,000,000.'
   } else if (values.usageLimit.trim() && promotion && Number(values.usageLimit) < promotion.usedCount) {
     errors.usageLimit = `Already used ${promotion.usedCount} times.`
   }
-  if (!isInteger(values.perUserLimit, 1)) errors.perUserLimit = 'Enter a whole number ≥ 1.'
+  if (!isInteger(values.perUserLimit, 1)) errors.perUserLimit = 'Enter a whole number from 1 to 1,000,000,000.'
+  if (values.description.trim().length > MAX_DESCRIPTION) {
+    errors.description = `Keep it within ${MAX_DESCRIPTION} characters.`
+  }
 
   return errors
 }

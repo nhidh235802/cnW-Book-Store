@@ -3,15 +3,19 @@ import { paths } from '@/admin/app/paths'
 import { Button, ButtonLink } from '@/admin/components/ui/button'
 import { Card, CardBody, CardHeader } from '@/admin/components/ui/card'
 import { Field, Form, FormError, FormGrid, Input, Select } from '@/admin/components/ui/form'
+import { MultiSelect } from '@/admin/components/ui/multi-select'
 import { useFormState } from '@/admin/hooks/use-form-state'
 import { statusOptions } from '@/admin/lib/status'
 import type { BookFormOptions } from '../api'
 import {
+  BOOK_LIMITS,
   DEFAULT_BOOK_DETAILS,
   toBookFormValues,
   toBookInput,
+  toBookLinks,
   validateBookForm,
   type BookFormErrors,
+  type BookLinks,
 } from '../book-form-model'
 import { PUBLICATION_STATUS } from '../constants'
 import type { Book, BookDetails, BookInput } from '../types'
@@ -34,6 +38,7 @@ interface BookFormProps {
  */
 export function BookForm({ book, options, submitLabel, pending, error, onSubmit }: BookFormProps) {
   const form = useFormState(toBookFormValues(book))
+  const [links, setLinks] = useState<BookLinks>(toBookLinks(book))
   const [errors, setErrors] = useState<BookFormErrors>({})
   const [coverUrl, setCoverUrl] = useState(book?.coverUrl ?? null)
   const [details, setDetails] = useState<BookDetails>(book?.details ?? DEFAULT_BOOK_DETAILS)
@@ -42,10 +47,10 @@ export function BookForm({ book, options, submitLabel, pending, error, onSubmit 
   const isEdit = book !== undefined
 
   function handleSubmit() {
-    const nextErrors = validateBookForm(form.values, details)
+    const nextErrors = validateBookForm(form.values, details, links, isEdit)
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length === 0) {
-      onSubmit(toBookInput(form.values, details, coverUrl, book))
+      onSubmit(toBookInput(form.values, details, links, coverUrl))
     }
   }
 
@@ -63,24 +68,53 @@ export function BookForm({ book, options, submitLabel, pending, error, onSubmit 
               <CardHeader title="Book information" />
               <CardBody className="space-y-4">
                 <Field label="Title" required error={errors.title}>
-                  <Input placeholder="Enter book title" maxLength={255} {...control('title')} />
+                  <Input placeholder="Enter book title" maxLength={BOOK_LIMITS.title} {...control('title')} />
                 </Field>
                 <FormGrid>
                   <Field
+                    group
                     label="Category"
                     required
-                    error={errors.categoryId}
-                    hint={othersHint(book?.categoryIds, 'category')}
+                    error={errors.categoryIds}
+                    hint={linksHint(links.categoryIds.length, 'category')}
                   >
-                    <Select placeholder="Select category" options={options.categories} {...control('categoryId')} />
+                    <MultiSelect
+                      noun="category"
+                      options={options.categories}
+                      value={links.categoryIds}
+                      max={BOOK_LIMITS.links}
+                      invalid={Boolean(errors.categoryIds)}
+                      onChange={(categoryIds) => setLinks((current) => ({ ...current, categoryIds }))}
+                    />
                   </Field>
-                  <Field label="Author" required error={errors.authorId} hint={othersHint(book?.authorIds, 'author')}>
-                    <Select placeholder="Select author" options={options.authors} {...control('authorId')} />
+                  <Field
+                    group
+                    label="Author"
+                    required
+                    error={errors.authorIds}
+                    hint={linksHint(links.authorIds.length, 'author')}
+                  >
+                    <MultiSelect
+                      noun="author"
+                      options={options.authors}
+                      value={links.authorIds}
+                      max={BOOK_LIMITS.links}
+                      invalid={Boolean(errors.authorIds)}
+                      onChange={(authorIds) => setLinks((current) => ({ ...current, authorIds }))}
+                    />
                   </Field>
                 </FormGrid>
                 <FormGrid>
                   <Field label="Price" required error={errors.price}>
-                    <Input prefix="₫" type="number" min={0} step={1} placeholder="0" {...control('price')} />
+                    <Input
+                      prefix="₫"
+                      type="number"
+                      min={0}
+                      max={BOOK_LIMITS.price}
+                      step={1}
+                      placeholder="0"
+                      {...control('price')}
+                    />
                   </Field>
                   <Field
                     label="Stock"
@@ -88,7 +122,14 @@ export function BookForm({ book, options, submitLabel, pending, error, onSubmit 
                     error={errors.stock}
                     hint={isEdit ? 'Change stock in Inventory.' : undefined}
                   >
-                    <Input type="number" min={0} step={1} disabled={isEdit} {...control('stock')} />
+                    <Input
+                      type="number"
+                      min={0}
+                      max={BOOK_LIMITS.initialStock}
+                      step={1}
+                      disabled={isEdit}
+                      {...control('stock')}
+                    />
                   </Field>
                 </FormGrid>
               </CardBody>
@@ -141,8 +182,10 @@ export function BookForm({ book, options, submitLabel, pending, error, onSubmit 
   )
 }
 
-/** Sách có nhiều tác giả/danh mục: form chỉ sửa mục đầu, báo rõ các mục còn lại được giữ. */
-function othersHint(ids: readonly string[] | undefined, noun: string): string | undefined {
-  const others = (ids?.length ?? 0) - 1
-  return others > 0 ? `${others} additional ${noun} link(s) will be kept.` : undefined
+/** Gợi ý dưới ô chọn nhiều mục: nhắc mục đầu là mục chính khi có từ hai mục trở lên. */
+function linksHint(count: number, noun: 'author' | 'category'): string {
+  const plural = noun === 'category' ? 'categories' : 'authors'
+  return count > 1
+    ? `The first ${noun} is the primary one. Click a name to make it primary.`
+    : `Up to ${BOOK_LIMITS.links} ${plural}.`
 }

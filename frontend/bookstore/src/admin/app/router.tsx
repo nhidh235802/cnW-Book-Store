@@ -14,7 +14,7 @@ import type { RouteHandle } from './route-handle'
 import { AppLoading } from './app-loading'
 import { RouteError } from './route-error'
 
-import { adminLoader } from '@/admin/features/auth/loaders'
+import { ADMIN_ROUTE_ID, adminLoader } from '@/admin/features/auth/loaders'
 
 import { DashboardPage } from '@/admin/features/dashboard/pages/dashboard-page'
 import { dashboardLoader } from '@/admin/features/dashboard/loaders'
@@ -52,6 +52,7 @@ const handle = (value: RouteHandle) => value
 
 const routes: RouteObject[] = [
   {
+    id: ADMIN_ROUTE_ID,
     path: '/',
     loader: adminLoader,
     // Lỗi của chính layout (vd. backend không chạy) – lúc này chưa có sidebar.

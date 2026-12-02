@@ -39,7 +39,15 @@ export class SettingsService {
   }
 
   async update(key: string, value: unknown) {
-    await this.repo.save({ key, value });
+    await this.updateMany({ [key]: value });
+  }
+
+  /** Ghi nhiều key trong MỘT transaction (all-or-nothing): lỗi giữa chừng không để lại cấu hình nửa vời. */
+  async updateMany(entries: Record<string, unknown>) {
+    const rows = Object.entries(entries).map(([key, value]) => ({ key, value }));
+    if (rows.length === 0) return;
+    // save() trên một mảng chạy trong một transaction.
+    await this.repo.save(rows);
     await this.redis.del(RedisKeys.settings());
   }
 

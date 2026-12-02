@@ -7,13 +7,7 @@ import { Button } from "@/components/common/button";
 import { Field } from "@/components/common/input";
 import { register } from "@/lib/api/auth";
 import { errorMessage } from "@/lib/api/client";
-
-/** Same rule as the API: at least 8 characters, with at least one letter and one digit. */
-function passwordProblem(password: string) {
-  if (password.length < 8) return "Password must be at least 8 characters.";
-  if (!/[A-Za-z]/.test(password) || !/\d/.test(password)) return "Password needs at least one letter and one number.";
-  return null;
-}
+import { passwordProblem } from "@/lib/utils/password";
 
 export function RegisterForm() {
   const router = useRouter();

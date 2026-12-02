@@ -6,7 +6,7 @@ import type { AddressDto, BankAccountDto, FavoriteDto, MemberOrderDto, UserProfi
 import { toAddress, toBook, toOrder } from "./mappers";
 
 /** PATCH /users/me */
-export function updateProfile(input: { fullName: string; phone: string | null }) {
+export function updateProfile(input: { fullName: string; phone: string | null; birthDate: string | null }) {
   return api.patch<UserProfileDto>("/users/me", input);
 }
 

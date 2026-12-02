@@ -48,8 +48,8 @@ export function Sidebar({ adminName, onNavigate }: SidebarProps) {
       <div className="mt-4 flex items-center gap-3 rounded-lg bg-sidebar-muted px-3 py-3">
         <Avatar name={adminName} />
         <div className="min-w-0">
-          <p className="truncate text-sm font-medium">Administrator</p>
-          <p className="truncate text-xs text-white/60">{adminName}</p>
+          <p className="truncate text-sm font-medium">{adminName}</p>
+          <p className="truncate text-xs text-white/60">Administrator</p>
         </div>
         <SignOutButton />
       </div>

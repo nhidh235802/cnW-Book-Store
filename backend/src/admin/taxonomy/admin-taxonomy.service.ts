@@ -1,18 +1,44 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { DataSource, EntityManager, type ObjectType } from 'typeorm';
+import { DataSource, EntityManager, type ObjectType, type SelectQueryBuilder } from 'typeorm';
 import { toPage } from '../../common/dto/page.dto';
-import { parseSort } from '../../common/dto/sort';
+import { parseSort, type SortOrder } from '../../common/dto/sort';
 import { validationError } from '../../common/errors';
 import { Author, BookStatus, Category, Publisher } from '../../entities';
 import { escapeLike, slugify } from '../admin.util';
 import {
+  CategoryQueryDto,
   SaveAuthorDto,
   SaveCategoryDto,
   SavePublisherDto,
   TaxonomyQueryDto,
 } from './admin-taxonomy.dto';
 
-const SORTS = { name: 'd.name', created: 'd.createdAt' };
+/** `books` sắp theo số sách (cột tính `book_count` của truy vấn danh sách). */
+const SORTS = { name: 'd.name', created: 'd.createdAt', updated: 'd.updatedAt', books: 'book_count' };
+
+type Kind = 'category' | 'author' | 'publisher';
+
+const TABLE: Record<Kind, string> = {
+  category: 'categories',
+  author: 'authors',
+  publisher: 'publishers',
+};
+
+/**
+ * Số sách CHƯA bị xóa mềm gắn với một bản ghi (`a` là alias của bảng đang xét).
+ * Dùng cho cột `bookCount`, sắp xếp theo số sách và chặn xóa: sách đã xóa mềm không được tính.
+ */
+const BOOK_COUNT_SQL: Record<Kind, (a: string) => string> = {
+  category: (a) =>
+    `(select count(*)::int from book_categories bc join books b on b.id = bc.book_id and b.deleted_at is null where bc.category_id = ${a}.id)`,
+  author: (a) =>
+    `(select count(*)::int from book_authors ba join books b on b.id = ba.book_id and b.deleted_at is null where ba.author_id = ${a}.id)`,
+  publisher: (a) =>
+    `(select count(*)::int from books b where b.publisher_id = ${a}.id and b.deleted_at is null)`,
+};
+
+/** Bản chụp trước khi sửa/xóa, ghi vào `audit_logs.old_values` (A04). */
+type Snapshot = Record<string, unknown>;
 
 /** A01 — CRUD danh mục / tác giả / NXB. Không có cột trạng thái: chỉ tạo, sửa, xóa (chặn khi còn sách). */
 @Injectable()
@@ -21,22 +47,18 @@ export class AdminTaxonomyService {
 
   // ---------- categories ----------
 
-  async listCategories(q: TaxonomyQueryDto) {
+  async listCategories(q: CategoryQueryDto) {
     const qb = this.db
       .getRepository(Category)
       .createQueryBuilder('d')
-      .leftJoinAndSelect('d.parent', 'parent');
+      .leftJoinAndSelect('d.parent', 'parent')
+      .addSelect(BOOK_COUNT_SQL.category('d'), 'book_count');
     this.applyNameFilter(qb, q.q);
-    const order = parseSort(q.sort, SORTS, { column: 'd.sortOrder', dir: 'ASC' });
-    qb.orderBy(order.column, order.dir).addOrderBy('d.name', 'ASC').skip(q.skip).take(q.limit);
-    const [rows, total] = await qb.getManyAndCount();
-    const counts = await this.bookCounts(
-      'book_categories',
-      'category_id',
-      rows.map((c) => c.id),
-    );
+    if (q.level === 'top') qb.andWhere('d.parentId IS NULL');
+    if (q.level === 'sub') qb.andWhere('d.parentId IS NOT NULL');
+    const { rows, total } = await this.listWithCounts(qb, q, { column: 'd.sortOrder', dir: 'ASC' }, 'd.name');
     return toPage(
-      rows.map((c) => this.toCategoryRow(c, counts.get(c.id) ?? 0)),
+      rows.map(({ entity, bookCount }) => this.toCategoryRow(entity, bookCount)),
       total,
       q,
     );
@@ -48,11 +70,7 @@ export class AdminTaxonomyService {
       relations: { parent: true },
     });
     if (!c) throw new NotFoundException('Không tìm thấy danh mục');
-    const bookCount = await this.db.query(
-      'select count(*)::int as n from book_categories where category_id = $1',
-      [id],
-    );
-    return { ...this.toCategoryRow(c, 0), bookCount: bookCount[0].n as number };
+    return this.toCategoryRow(c, await this.bookCountOf('category', id));
   }
 
   async createCategory(dto: SaveCategoryDto) {
@@ -69,10 +87,12 @@ export class AdminTaxonomyService {
     });
   }
 
-  async updateCategory(id: string, dto: SaveCategoryDto) {
-    await this.db.transaction(async (em) => {
+  /** Trả về bản chụp TRƯỚC khi sửa (controller ghi vào audit `old_values`). */
+  async updateCategory(id: string, dto: SaveCategoryDto): Promise<Snapshot> {
+    return this.db.transaction(async (em) => {
       const c = await em.getRepository(Category).findOneBy({ id });
       if (!c) throw new NotFoundException('Không tìm thấy danh mục');
+      const before = this.categorySnapshot(c);
       await this.checkParent(em, dto.parentId ?? null, id);
       const slug =
         dto.slug && dto.slug !== c.slug
@@ -84,22 +104,23 @@ export class AdminTaxonomyService {
         parentId: dto.parentId ?? null,
         sortOrder: dto.sortOrder ?? c.sortOrder,
       });
+      return before;
     });
   }
 
-  async deleteCategory(id: string) {
-    const repo = this.db.getRepository(Category);
-    const c = await repo.findOneBy({ id });
-    if (!c) throw new NotFoundException('Không tìm thấy danh mục');
-    if (await repo.existsBy({ parentId: id })) {
-      throw new ConflictException('Danh mục còn danh mục con, không xóa được');
-    }
-    const [{ n }] = (await this.db.query(
-      'select count(*)::int as n from book_categories where category_id = $1',
-      [id],
-    )) as [{ n: number }];
-    if (n > 0) throw new ConflictException('Danh mục còn sách, không xóa được');
-    await repo.delete(id);
+  /** Khóa dòng danh mục rồi mới kiểm tra con/sách: sách gắn thêm cùng lúc phải đợi, không mất liên kết do CASCADE. */
+  async deleteCategory(id: string): Promise<Snapshot> {
+    return this.db.transaction(async (em) => {
+      const c = await this.lockRow(em, Category, 'category', id, 'Không tìm thấy danh mục');
+      if (await em.getRepository(Category).existsBy({ parentId: id })) {
+        throw new ConflictException('Danh mục còn danh mục con, không xóa được');
+      }
+      if ((await this.bookCountOf('category', id, em)) > 0) {
+        throw new ConflictException('Danh mục còn sách, không xóa được');
+      }
+      await em.getRepository(Category).delete(id);
+      return this.categorySnapshot(c);
+    });
   }
 
   async bulkDeleteCategories(ids: string[]) {
@@ -109,21 +130,17 @@ export class AdminTaxonomyService {
   // ---------- authors ----------
 
   async listAuthors(q: TaxonomyQueryDto) {
-    const qb = this.db.getRepository(Author).createQueryBuilder('d');
+    const qb = this.db
+      .getRepository(Author)
+      .createQueryBuilder('d')
+      .addSelect(BOOK_COUNT_SQL.author('d'), 'book_count');
     this.applyNameFilter(qb, q.q);
-    const order = parseSort(q.sort, SORTS, { column: 'd.name', dir: 'ASC' });
-    qb.orderBy(order.column, order.dir).addOrderBy('d.id', 'ASC').skip(q.skip).take(q.limit);
-    const [rows, total] = await qb.getManyAndCount();
-    const counts = await this.bookCounts(
-      'book_authors',
-      'author_id',
-      rows.map((a) => a.id),
-    );
+    const { rows, total } = await this.listWithCounts(qb, q, { column: 'd.name', dir: 'ASC' }, 'd.id');
     return toPage(
-      rows.map((a) => ({
-        ...this.pick(a, counts.get(a.id) ?? 0),
-        bio: a.bio,
-        avatarUrl: a.avatarUrl,
+      rows.map(({ entity, bookCount }) => ({
+        ...this.pick(entity, bookCount),
+        bio: entity.bio,
+        avatarUrl: entity.avatarUrl,
       })),
       total,
       q,
@@ -133,11 +150,11 @@ export class AdminTaxonomyService {
   async authorDetail(id: string) {
     const a = await this.db.getRepository(Author).findOneBy({ id });
     if (!a) throw new NotFoundException('Không tìm thấy tác giả');
-    const [{ n }] = (await this.db.query(
-      'select count(*)::int as n from book_authors where author_id = $1',
-      [id],
-    )) as [{ n: number }];
-    return { ...this.pick(a, 0), bio: a.bio, avatarUrl: a.avatarUrl, bookCount: n };
+    return {
+      ...this.pick(a, await this.bookCountOf('author', id)),
+      bio: a.bio,
+      avatarUrl: a.avatarUrl,
+    };
   }
 
   async createAuthor(dto: SaveAuthorDto) {
@@ -153,10 +170,11 @@ export class AdminTaxonomyService {
     });
   }
 
-  async updateAuthor(id: string, dto: SaveAuthorDto) {
-    await this.db.transaction(async (em) => {
+  async updateAuthor(id: string, dto: SaveAuthorDto): Promise<Snapshot> {
+    return this.db.transaction(async (em) => {
       const a = await em.getRepository(Author).findOneBy({ id });
       if (!a) throw new NotFoundException('Không tìm thấy tác giả');
+      const before = this.authorSnapshot(a);
       const slug =
         dto.slug && dto.slug !== a.slug
           ? await this.resolveSlug(em, Author, dto.slug, dto.name, id)
@@ -167,18 +185,19 @@ export class AdminTaxonomyService {
         bio: dto.bio ?? null,
         avatarUrl: dto.avatarUrl ?? null,
       });
+      return before;
     });
   }
 
-  async deleteAuthor(id: string) {
-    const repo = this.db.getRepository(Author);
-    if (!(await repo.existsBy({ id }))) throw new NotFoundException('Không tìm thấy tác giả');
-    const [{ n }] = (await this.db.query(
-      'select count(*)::int as n from book_authors where author_id = $1',
-      [id],
-    )) as [{ n: number }];
-    if (n > 0) throw new ConflictException('Tác giả còn sách, không xóa được');
-    await repo.delete(id);
+  async deleteAuthor(id: string): Promise<Snapshot> {
+    return this.db.transaction(async (em) => {
+      const a = await this.lockRow(em, Author, 'author', id, 'Không tìm thấy tác giả');
+      if ((await this.bookCountOf('author', id, em)) > 0) {
+        throw new ConflictException('Tác giả còn sách, không xóa được');
+      }
+      await em.getRepository(Author).delete(id);
+      return this.authorSnapshot(a);
+    });
   }
 
   async bulkDeleteAuthors(ids: string[]) {
@@ -188,19 +207,14 @@ export class AdminTaxonomyService {
   // ---------- publishers ----------
 
   async listPublishers(q: TaxonomyQueryDto) {
-    const qb = this.db.getRepository(Publisher).createQueryBuilder('d');
+    const qb = this.db
+      .getRepository(Publisher)
+      .createQueryBuilder('d')
+      .addSelect(BOOK_COUNT_SQL.publisher('d'), 'book_count');
     this.applyNameFilter(qb, q.q);
-    const order = parseSort(q.sort, SORTS, { column: 'd.name', dir: 'ASC' });
-    qb.orderBy(order.column, order.dir).addOrderBy('d.id', 'ASC').skip(q.skip).take(q.limit);
-    const [rows, total] = await qb.getManyAndCount();
-    const counts = await this.bookCounts(
-      'books',
-      'publisher_id',
-      rows.map((p) => p.id),
-      'deleted_at is null',
-    );
+    const { rows, total } = await this.listWithCounts(qb, q, { column: 'd.name', dir: 'ASC' }, 'd.id');
     return toPage(
-      rows.map((p) => this.pick(p, counts.get(p.id) ?? 0)),
+      rows.map(({ entity, bookCount }) => this.pick(entity, bookCount)),
       total,
       q,
     );
@@ -209,11 +223,7 @@ export class AdminTaxonomyService {
   async publisherDetail(id: string) {
     const p = await this.db.getRepository(Publisher).findOneBy({ id });
     if (!p) throw new NotFoundException('Không tìm thấy nhà xuất bản');
-    const [{ n }] = (await this.db.query(
-      'select count(*)::int as n from books where publisher_id = $1 and deleted_at is null',
-      [id],
-    )) as [{ n: number }];
-    return { ...this.pick(p, 0), bookCount: n };
+    return this.pick(p, await this.bookCountOf('publisher', id));
   }
 
   async createPublisher(dto: SavePublisherDto) {
@@ -224,29 +234,29 @@ export class AdminTaxonomyService {
     });
   }
 
-  async updatePublisher(id: string, dto: SavePublisherDto) {
-    await this.db.transaction(async (em) => {
+  async updatePublisher(id: string, dto: SavePublisherDto): Promise<Snapshot> {
+    return this.db.transaction(async (em) => {
       const p = await em.getRepository(Publisher).findOneBy({ id });
       if (!p) throw new NotFoundException('Không tìm thấy nhà xuất bản');
+      const before = this.publisherSnapshot(p);
       const slug =
         dto.slug && dto.slug !== p.slug
           ? await this.resolveSlug(em, Publisher, dto.slug, dto.name, id)
           : p.slug;
       await em.getRepository(Publisher).update(id, { name: dto.name, slug });
+      return before;
     });
   }
 
-  async deletePublisher(id: string) {
-    const repo = this.db.getRepository(Publisher);
-    if (!(await repo.existsBy({ id }))) {
-      throw new NotFoundException('Không tìm thấy nhà xuất bản');
-    }
-    const [{ n }] = (await this.db.query(
-      'select count(*)::int as n from books where publisher_id = $1 and deleted_at is null',
-      [id],
-    )) as [{ n: number }];
-    if (n > 0) throw new ConflictException('Nhà xuất bản còn sách, không xóa được');
-    await repo.delete(id);
+  async deletePublisher(id: string): Promise<Snapshot> {
+    return this.db.transaction(async (em) => {
+      const p = await this.lockRow(em, Publisher, 'publisher', id, 'Không tìm thấy nhà xuất bản');
+      if ((await this.bookCountOf('publisher', id, em)) > 0) {
+        throw new ConflictException('Nhà xuất bản còn sách, không xóa được');
+      }
+      await em.getRepository(Publisher).delete(id);
+      return this.publisherSnapshot(p);
+    });
   }
 
   // ---------- lookups ----------
@@ -279,18 +289,62 @@ export class AdminTaxonomyService {
     }
   }
 
-  private async bulkDelete(ids: string[], remove: (id: string) => Promise<void>) {
+  /** Xóa lần lượt, gom lỗi từng id; `deleted` mang bản chụp để controller ghi audit có `old_values`. */
+  private async bulkDelete(ids: string[], remove: (id: string) => Promise<Snapshot>) {
     const failed: { id: string; reason: string }[] = [];
-    let succeeded = 0;
+    const deleted: { id: string; before: Snapshot }[] = [];
     for (const id of ids) {
       try {
-        await remove(id);
-        succeeded += 1;
+        deleted.push({ id, before: await remove(id) });
       } catch (error) {
         failed.push({ id, reason: error instanceof Error ? error.message : 'Không thể xóa bản ghi' });
       }
     }
-    return { succeeded, failed };
+    return { succeeded: deleted.length, failed, deleted };
+  }
+
+  /**
+   * Chạy truy vấn danh sách đã gắn cột `book_count`: đếm tổng, sắp xếp (kể cả theo số sách), phân trang.
+   * Dùng offset/limit (không skip/take) vì sắp xếp theo cột tính cần SQL phẳng.
+   */
+  private async listWithCounts<E extends object>(
+    qb: SelectQueryBuilder<E>,
+    q: TaxonomyQueryDto,
+    fallback: SortOrder,
+    tieBreaker: string,
+  ) {
+    const total = await qb.getCount();
+    const order = parseSort(q.sort, SORTS, fallback);
+    qb.orderBy(order.column, order.dir).addOrderBy(tieBreaker, 'ASC').offset(q.skip).limit(q.limit);
+    const { entities, raw } = await qb.getRawAndEntities();
+    const rows = entities.map((entity, index) => ({
+      entity,
+      bookCount: Number((raw[index] as { book_count?: string | number }).book_count ?? 0),
+    }));
+    return { rows, total };
+  }
+
+  /** Số sách chưa xóa mềm gắn với một bản ghi (xem BOOK_COUNT_SQL). */
+  private async bookCountOf(kind: Kind, id: string, em?: EntityManager): Promise<number> {
+    const rows = (await (em ?? this.db).query(
+      `select ${BOOK_COUNT_SQL[kind]('t')} as n from ${TABLE[kind]} t where t.id = $1`,
+      [id],
+    )) as { n: number }[];
+    return rows[0]?.n ?? 0;
+  }
+
+  /** `SELECT … FOR UPDATE` dòng cần xóa: giữ khóa tới hết transaction để kiểm tra và xóa không bị xen ngang. */
+  private async lockRow<T extends { id: string }>(
+    em: EntityManager,
+    entity: ObjectType<T>,
+    kind: Kind,
+    id: string,
+    notFound: string,
+  ): Promise<T> {
+    const locked = (await em.query(`select id from ${TABLE[kind]} where id = $1 for update`, [id])) as unknown[];
+    const row = locked.length ? await em.getRepository(entity).findOne({ where: { id } as never }) : null;
+    if (!row) throw new NotFoundException(notFound);
+    return row;
   }
 
   private async checkParent(em: EntityManager, parentId: string | null, selfId?: string) {
@@ -333,20 +387,16 @@ export class AdminTaxonomyService {
     return `${base}-${Date.now()}`;
   }
 
-  /** Đếm số sách gắn với từng id (danh mục/tác giả/NXB) bằng một truy vấn GROUP BY. */
-  private async bookCounts(
-    table: string,
-    column: string,
-    ids: string[],
-    extraWhere?: string,
-  ): Promise<Map<string, number>> {
-    if (!ids.length) return new Map();
-    const where = extraWhere ? `${column} = any($1) and ${extraWhere}` : `${column} = any($1)`;
-    const rows = (await this.db.query(
-      `select ${column} as id, count(*)::int as n from ${table} where ${where} group by ${column}`,
-      [ids],
-    )) as { id: string; n: number }[];
-    return new Map(rows.map((r) => [r.id, r.n]));
+  private categorySnapshot(c: Category): Snapshot {
+    return { name: c.name, slug: c.slug, parentId: c.parentId, sortOrder: c.sortOrder };
+  }
+
+  private authorSnapshot(a: Author): Snapshot {
+    return { name: a.name, slug: a.slug, bio: a.bio, avatarUrl: a.avatarUrl };
+  }
+
+  private publisherSnapshot(p: Publisher): Snapshot {
+    return { name: p.name, slug: p.slug };
   }
 
   private toCategoryRow(c: Category, bookCount: number) {

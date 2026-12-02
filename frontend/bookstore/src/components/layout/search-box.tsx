@@ -20,7 +20,7 @@ export function SearchBox({ className }: { className?: string }) {
       <input
         type="search"
         name="q"
-        placeholder="Search books, authors, ISBN..."
+        placeholder="Search books, authors, publishers..."
         aria-label="Search books"
         className="h-9 w-full bg-surface pr-10 pl-4 text-meta shadow-input outline-none placeholder:text-subtle focus:ring-1 focus:ring-foreground/30 [&::-webkit-search-cancel-button]:hidden"
       />

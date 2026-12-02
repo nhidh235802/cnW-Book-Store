@@ -9,9 +9,16 @@ export interface Category {
 
 export interface CategoryRow extends Category {
   parentName: string | null
-  /** Số sách gắn trực tiếp, không tính danh mục con. */
+  /** Số sách gắn trực tiếp (không tính sách đã xóa và danh mục con). */
   bookCount: number
 }
 
-/** Dữ liệu form tạo/sửa category. */
-export type CategoryInput = Pick<Category, 'name' | 'slug' | 'parentId'>
+/** Dòng rút gọn từ `/admin/lookups`, dùng cho dropdown danh mục cha. */
+export interface CategoryLookup {
+  id: string
+  name: string
+  parentId: string | null
+}
+
+/** Dữ liệu form tạo/sửa category. Bỏ trống `slug` → backend tự sinh từ tên (hoặc giữ slug cũ khi sửa). */
+export type CategoryInput = Pick<Category, 'name' | 'parentId'> & { slug?: string }
