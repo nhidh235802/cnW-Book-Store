@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
+import { ConfigService } from '@nestjs/config';
 import { DataSource, type QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
@@ -19,9 +20,11 @@ import { MemberAccountService } from './member-account.service';
 import { MemberContentService } from './member-content.service';
 import { MemberOrdersService } from './member-orders.service';
 import { MemberReturnsService } from './member-returns.service';
+import { createValidationPipe } from '../common/pipes/validation.pipe';
 import {
   MemberOrdersQueryDto,
   MemberPageDto,
+  ProfileUpdateDto,
   TransactionsQueryDto,
 } from './member.dto';
 
@@ -40,7 +43,10 @@ describe.skipIf(process.env.MEMBER_DB_TEST !== '1')(
       book = randomUUID();
     const storage = {
       assertOwnedImages: vi.fn(async () => {}),
-      evidenceUrls: vi.fn(async (p: string[]) => p ?? []),
+      availableEvidenceUrls: vi.fn(async (p: string[]) => ({
+        urls: p ?? [],
+        missing: 0,
+      })),
     } as unknown as StorageService;
     const mail = { send: vi.fn(async () => ({})) } as unknown as MailService;
     beforeAll(async () => {
@@ -116,7 +122,12 @@ describe.skipIf(process.env.MEMBER_DB_TEST !== '1')(
       const settings = { returnWindowDays: async () => 7 } as SettingsService;
       accounts = new MemberAccountService(scope, storage);
       content = new MemberContentService(scope, storage);
-      orders = new MemberOrdersService(scope, settings, mail);
+      orders = new MemberOrdersService(
+        scope,
+        settings,
+        mail,
+        new ConfigService(),
+      );
       returns = new MemberReturnsService(scope, settings, storage, accounts);
       adminReturns = new AdminReturnsService(
         r.manager.getRepository(ReturnRequest),
@@ -187,6 +198,33 @@ describe.skipIf(process.env.MEMBER_DB_TEST !== '1')(
       await expect(accounts.writeAddress(member, dto)).rejects.toMatchObject({
         status: 409,
       });
+    }, 30000);
+    it('profile: a partial update leaves the other fields alone, in the reply too', async () => {
+      // Through the real pipe: its DTO instance carries every field, unsent ones as undefined.
+      const patch = (body: object) =>
+        createValidationPipe().transform(body, {
+          type: 'body',
+          metatype: ProfileUpdateDto,
+        }) as Promise<ProfileUpdateDto>;
+      const full = {
+        fullName: 'Full',
+        phone: '0901234567',
+        avatarUrl: 'https://example.com/a.webp',
+        birthDate: '2000-01-02',
+      };
+      await accounts.updateProfile(member, await patch(full));
+      expect(
+        await accounts.updateProfile(
+          member,
+          await patch({ phone: '0907654321' }),
+        ),
+      ).toMatchObject({ ...full, phone: '0907654321' });
+      await expect(
+        accounts.updateProfile(member, await patch({})),
+      ).rejects.toMatchObject({ status: 422 });
+      expect(
+        await accounts.updateProfile(member, await patch({ avatarUrl: null })),
+      ).toMatchObject({ avatarUrl: null, birthDate: '2000-01-02' });
     }, 30000);
     it('favorites are idempotent and reviews do not require a purchase', async () => {
       await content.favorite(member, book, true);

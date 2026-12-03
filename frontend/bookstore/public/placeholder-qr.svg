@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="Test placeholder, not a real QR code">
+  <rect width="240" height="240" fill="#fff"/>
+  <rect x="8" y="8" width="224" height="224" fill="none" stroke="#111" stroke-width="3" stroke-dasharray="10 8"/>
+  <!-- Three corner squares so it reads as a QR slot; there is no data, so nothing can scan it. -->
+  <g fill="none" stroke="#111" stroke-width="8">
+    <rect x="28" y="28" width="40" height="40"/>
+    <rect x="172" y="28" width="40" height="40"/>
+    <rect x="28" y="172" width="40" height="40"/>
+  </g>
+  <g fill="#111">
+    <rect x="42" y="42" width="12" height="12"/>
+    <rect x="186" y="42" width="12" height="12"/>
+    <rect x="42" y="186" width="12" height="12"/>
+  </g>
+  <g fill="#b3261e" font-family="Arial, Helvetica, sans-serif" font-weight="700" text-anchor="middle">
+    <text x="120" y="112" font-size="30">TEST QR</text>
+    <text x="120" y="140" font-size="15">NOT A REAL PAYMENT</text>
+    <text x="120" y="160" font-size="15">DO NOT TRANSFER</text>
+  </g>
+</svg>

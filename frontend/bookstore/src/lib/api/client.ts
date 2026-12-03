@@ -89,15 +89,17 @@ export async function sendRequest<T>(
   { method = "GET", query, body, headers }: RequestOptions = {},
   init?: RequestInit,
 ): Promise<Envelope<T>> {
+  // File uploads: the browser sets the multipart Content-Type (with its boundary) itself.
+  const isForm = body instanceof FormData;
   const response = await fetch(`${baseUrl}${buildPath(path, query)}`, {
     ...init,
     method,
     headers: {
       Accept: "application/json",
-      ...(body !== undefined && { "Content-Type": "application/json" }),
+      ...(body !== undefined && !isForm && { "Content-Type": "application/json" }),
       ...headers,
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
   });
   if (!response.ok) throw await toApiError(response);
   if (response.status === 204) return { data: undefined as T };

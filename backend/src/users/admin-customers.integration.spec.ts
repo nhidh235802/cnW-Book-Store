@@ -12,6 +12,7 @@ import { User, UserStatus } from '../entities';
 import { AdminCustomersAliasController } from './admin-customers.controller';
 import { AdminCustomersService } from './admin-customers.service';
 import { AdminCustomerQueryDto, CustomerProfileUpdateDto } from './dto/admin-customers.dto';
+import { UpdateUserStatusDto } from './dto/admin-users.dto';
 import { UsersService } from './users.service';
 
 function query(params: Partial<AdminCustomerQueryDto> = {}): AdminCustomerQueryDto {
@@ -33,6 +34,16 @@ describe('CustomerProfileUpdateDto', () => {
       expect(await errorsFor({ fullName: 'An', phone })).toEqual(['phone']);
     }
     expect(await errorsFor({ fullName: '   ', phone: null })).toEqual(['fullName']);
+  });
+});
+
+describe('UpdateUserStatusDto', () => {
+  const reasonOf = (reason: unknown) => plainToInstance(UpdateUserStatusDto, { status: 'locked', reason }).reason;
+
+  it('trims the reason and drops a blank one', () => {
+    expect(reasonOf('  Spam orders  ')).toBe('Spam orders');
+    expect(reasonOf('   ')).toBeUndefined();
+    expect(reasonOf(undefined)).toBeUndefined();
   });
 });
 
@@ -154,5 +165,26 @@ describe.skipIf(!hasTestDb)('Admin customers on local Postgres', () => {
     );
     expect(revokeAllForUser).toHaveBeenCalledWith(id);
     await expect(controller.detail(adminId)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('does not undo a lock that lands while the profile is being edited', async () => {
+    const id = await seed.user(ds, 'Khách', 'race@test.local');
+    const users = new UsersService(ds.getRepository(User));
+    const find = users.findById.bind(users);
+    // Another admin locks the account right after this edit has read it.
+    vi.spyOn(users, 'findById').mockImplementationOnce(async (userId) => {
+      const user = await find(userId);
+      await ds.query(`update users set status = 'locked' where id = $1`, [userId]);
+      return user;
+    });
+    const editing = new AdminCustomersAliasController(
+      users,
+      { revokeAllForUser } as unknown as TokenService,
+      { log } as unknown as AuditService,
+      service,
+    );
+
+    await editing.update({ id: adminId } as AuthUser, id, { fullName: 'Tên Mới', phone: null }, {} as Request);
+    expect(await controller.detail(id)).toMatchObject({ fullName: 'Tên Mới', status: 'locked' });
   });
 });

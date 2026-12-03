@@ -2,13 +2,15 @@ import { Menu } from 'lucide-react'
 import { Avatar } from '@/admin/components/ui/avatar'
 import { Breadcrumbs } from './breadcrumbs'
 import { GlobalSearch } from './global-search'
+import { NotificationBell } from './notification-bell'
 
 interface TopbarProps {
   adminName: string
+  adminAvatar: string | null
   onOpenMenu: () => void
 }
 
-export function Topbar({ adminName, onOpenMenu }: TopbarProps) {
+export function Topbar({ adminName, adminAvatar, onOpenMenu }: TopbarProps) {
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-line bg-surface px-4 lg:px-8">
       <button
@@ -26,8 +28,10 @@ export function Topbar({ adminName, onOpenMenu }: TopbarProps) {
 
       <GlobalSearch />
 
+      <NotificationBell />
+
       <div className="hidden items-center gap-2 sm:flex">
-        <Avatar name={adminName} />
+        <Avatar name={adminName} src={adminAvatar} />
         <span className="max-w-40 truncate text-sm font-medium text-ink">{adminName}</span>
       </div>
     </header>

@@ -1,5 +1,5 @@
 import { http, session } from '@/admin/lib/http'
-import type { PasswordChange, StoreSettings } from './types'
+import type { PasswordChange, ProfileInput, StoreSettings } from './types'
 
 interface StoreSettingsDto {
   return_window_days: number
@@ -26,7 +26,7 @@ export const settingsApi = {
     }
   },
 
-  updateName: (fullName: string) => http.patch('/users/me', { fullName }),
+  updateProfile: (input: ProfileInput) => http.patch('/users/me', input),
 
   /** Backend thu hồi mọi phiên sau khi đổi → phải đăng nhập lại. */
   async changePassword({ currentPassword, newPassword }: PasswordChange) {

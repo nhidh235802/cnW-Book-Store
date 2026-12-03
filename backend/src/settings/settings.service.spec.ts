@@ -11,6 +11,22 @@ function setup(saveImpl: () => Promise<unknown> = () => Promise.resolve([])) {
   return { service, save, del };
 }
 
+describe('SettingsService.all', () => {
+  it('never returns the internal order-jobs marker, not even through the cache', async () => {
+    const find = vi.fn().mockResolvedValue([
+      { key: 'shipping_fee', value: 30000 },
+      { key: 'order_jobs_enabled_at', value: '2026-12-03T00:00:00+00:00' },
+    ]);
+    const set = vi.fn();
+    const service = new SettingsService(
+      { find } as unknown as Repository<SystemSetting>,
+      { get: vi.fn().mockResolvedValue(null), set } as unknown as Redis,
+    );
+    expect(await service.all()).toEqual({ shipping_fee: 30000 });
+    expect(set.mock.calls[0][1]).toBe('{"shipping_fee":30000}');
+  });
+});
+
 describe('SettingsService.updateMany', () => {
   it('writes every key in a single save() call (one transaction) and then clears the cache', async () => {
     const { service, save, del } = setup();

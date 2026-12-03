@@ -97,6 +97,12 @@ export function toBookDetail(dto: BookDetailDto): BookDetail {
     categoryName: category?.name,
     categorySlug: category?.slug,
     coverUrl: dto.coverUrl ?? dto.images[0]?.url,
+    // Admin-supplied URLs; only web addresses are shown.
+    images: [...dto.images]
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map((image) => image.url)
+      .filter((url) => /^https?:\/\//i.test(url)),
+    publisherId: dto.publisher?.id,
     description: dto.description ?? "",
     stock: dto.stock,
     pages: dto.pageCount ?? 0,
@@ -117,6 +123,7 @@ export function toReview(dto: ReviewDto): Review {
     verifiedPurchase: dto.isVerifiedPurchase,
     // Writers supply these URLs, so only web addresses may become links.
     imageUrls: (dto.imageUrls ?? []).filter((url) => /^https?:\/\//i.test(url)),
+    book: dto.book && { slug: dto.book.slug, title: dto.book.title },
   };
 }
 
@@ -230,6 +237,7 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
 
 export function toOrder(dto: MemberOrderDto): Order {
   return {
+    orderId: dto.orderId,
     orderNumber: dto.orderNumber,
     date: dto.createdAt,
     status: dto.status,
@@ -243,6 +251,7 @@ export function toOrder(dto: MemberOrderDto): Order {
       cover: coverFor(item.bookId),
       coverUrl: item.coverUrl ?? undefined,
     })),
+    needsRefundForm: dto.needsRefundForm,
   };
 }
 
@@ -277,6 +286,9 @@ export function paymentSummary(payment: Pick<MemberOrderDto, "method" | "payment
 export function pendingTransfer(order: PlacedOrderDto | MemberOrderDto): BankTransfer | undefined {
   if (order.status !== "pending_payment" || !order.transferRef) return undefined;
   return {
+    orderNumber: order.orderNumber,
+    status: order.paymentStatus === "failed" ? "failed" : "pending",
+    simulator: order.paymentSimulator,
     amount: order.totalAmount,
     reference: order.transferRef,
     qrCodeUrl: order.qrExpired ? null : order.qrCodeUrl,
@@ -287,6 +299,10 @@ export function pendingTransfer(order: PlacedOrderDto | MemberOrderDto): BankTra
 export function toOrderDetail(dto: MemberOrderDetailDto): OrderDetail {
   return {
     ...toOrder(dto),
+    canComplete: dto.canComplete,
+    canRequestReturn: dto.canRequestReturn,
+    returnDeadline: dto.returnDeadline,
+    returnRequestId: dto.returnRequest?.id,
     subtotal: dto.subtotal,
     shipping: dto.shippingFee,
     discount: dto.discountAmount,

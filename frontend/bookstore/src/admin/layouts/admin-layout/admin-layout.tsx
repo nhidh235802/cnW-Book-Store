@@ -18,13 +18,13 @@ export function AdminLayout() {
     <div className="flex min-h-screen">
       {/* Desktop: sidebar cố định */}
       <div className="sticky top-0 hidden h-screen shrink-0 lg:block">
-        <Sidebar adminName={admin.fullName} />
+        <Sidebar adminName={admin.fullName} adminAvatar={admin.avatarUrl} />
       </div>
 
       {/* Mobile: sidebar dạng ngăn kéo */}
       {menuOpen && (
         <div className="fixed inset-0 z-40 flex lg:hidden">
-          <Sidebar adminName={admin.fullName} onNavigate={() => setMenuOpen(false)} />
+          <Sidebar adminName={admin.fullName} adminAvatar={admin.avatarUrl} onNavigate={() => setMenuOpen(false)} />
           <button
             type="button"
             aria-label="Close menu"
@@ -43,7 +43,7 @@ export function AdminLayout() {
             isLoading ? 'scale-x-75' : 'scale-x-0',
           )}
         />
-        <Topbar adminName={admin.fullName} onOpenMenu={() => setMenuOpen(true)} />
+        <Topbar adminName={admin.fullName} adminAvatar={admin.avatarUrl} onOpenMenu={() => setMenuOpen(true)} />
         <main className={cn('flex-1 px-4 py-8 transition-opacity lg:px-8', isLoading && 'opacity-60')}>
           <Outlet />
         </main>

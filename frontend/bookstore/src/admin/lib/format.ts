@@ -17,6 +17,7 @@ function dateFormatter(options: Intl.DateTimeFormatOptions, locale = 'en-US') {
 const shortDateFormatter = dateFormatter({ month: 'short', day: '2-digit', year: 'numeric' })
 const longDateFormatter = dateFormatter({ month: 'long', day: 'numeric', year: 'numeric' })
 const axisDateFormatter = dateFormatter({ month: 'short', day: '2-digit' })
+const monthFormatter = dateFormatter({ month: 'short', year: 'numeric' })
 const dateTimeFormatter = dateFormatter({
   month: 'short',
   day: '2-digit',
@@ -58,6 +59,11 @@ export function formatAxisDate(value: string): string {
   return axisDateFormatter.format(toDate(value))
 }
 
+/** → "Oct 2026" */
+export function formatMonth(value: string): string {
+  return monthFormatter.format(toDate(value))
+}
+
 /** → "Oct 12, 2026, 14:05" */
 export function formatDateTime(value: string): string {
   return dateTimeFormatter.format(toDate(value))
@@ -81,6 +87,11 @@ export function addDays(isoDate: string, days: number): string {
 /** Số ngày từ thời điểm `value` tới hôm nay. */
 export function daysAgo(value: string): number {
   return Math.round((toDate(today()).getTime() - toDate(toIsoDate(value)).getTime()) / DAY_MS)
+}
+
+/** Cùng quy tắc với backend: 8–15 ký tự, chữ số, có thể bắt đầu bằng +. */
+export function isPhone(value: string): boolean {
+  return value.length <= 15 && /^\+?\d{8,15}$/.test(value)
 }
 
 /** "Administrator" → "AD", "Alex Johnson" → "AJ" */

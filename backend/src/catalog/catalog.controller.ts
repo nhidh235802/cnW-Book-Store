@@ -22,6 +22,7 @@ import {
   BookFacetsDto,
   CatalogBriefDto,
   CatalogReviewDto,
+  CatalogShopReviewDto,
   CategoryDto,
   HomeDto,
   SuggestionsDto,
@@ -251,6 +252,30 @@ export class CatalogController {
   @ApiErrors(E.unauthorized())
   home(@CurrentUser() user?: AuthUser) {
     return this.catalog.home(user?.id);
+  }
+
+  @Get('recommendations')
+  @ApiOperation({
+    summary: 'Gợi ý sách',
+    description:
+      'Khi đăng nhập: ưu tiên sách chung tác giả (2 điểm) và danh mục (1 điểm) với sách đã đặt mua hoặc yêu thích, cộng độ phổ biến 30 ngày; loại sách đã đặt mua hoặc yêu thích. Khách và người chưa có lịch sử: theo độ phổ biến, rồi soldCount. Chỉ sách đang bán; token tùy chọn, token sai trả 401.',
+  })
+  @ApiData(BookCardDto, { description: 'Sách gợi ý', isArray: true })
+  @ApiErrors(E.unauthorized(), E.validation())
+  recommendations(@Query() q: RelatedQueryDto, @CurrentUser() user?: AuthUser) {
+    return this.catalog.recommendations(q.limit, user?.id);
+  }
+
+  @Get('reviews')
+  @ApiOperation({
+    summary: 'Review mới nhất toàn shop',
+    description:
+      'Chỉ review đã duyệt của sách còn bán. Lọc `rating`, `hasImage`, `verifiedOnly`; sort theo ngày viết.',
+  })
+  @ApiPaged(CatalogShopReviewDto, 'Trang review')
+  @ApiErrors(E.unauthorized(), E.validation())
+  latestReviews(@Query() q: ReviewQueryDto) {
+    return this.catalog.latestReviews(q);
   }
 
   @Get('search/suggestions')

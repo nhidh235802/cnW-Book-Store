@@ -48,6 +48,8 @@ export interface OrderItem {
 
 export interface OrderEvent {
   id: string
+  /** null = lúc tạo đơn. */
+  from: FulfillmentStatus | null
   status: FulfillmentStatus
   /** Tên người thao tác, hoặc "Customer" / "System". */
   actor: string
@@ -64,8 +66,28 @@ export interface OrderDetail extends Order {
   discount: number
   shippingFee: number
   couponCode: string | null
-  transactionId: string | null
+  payment: OrderPayment | null
+  returnRequest: OrderReturn | null
+  /** Các mốc đã xảy ra, theo thứ tự thời gian. */
+  milestones: { label: string; at: string }[]
   history: OrderEvent[]
+}
+
+export interface OrderPayment {
+  amount: number
+  /** Chỉ banking: nội dung chuyển khoản, ảnh QR và hạn trả. */
+  transferRef: string | null
+  qrCodeUrl: string | null
+  expiresAt: string | null
+  paidAt: string | null
+  transactionId: string | null
+}
+
+export interface OrderReturn {
+  id: string
+  status: 'requested' | 'approved' | 'rejected' | 'completed'
+  refundAmount: number | null
+  createdAt: string
 }
 
 export interface FulfillmentUpdate {

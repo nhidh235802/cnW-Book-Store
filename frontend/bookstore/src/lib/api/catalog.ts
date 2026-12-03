@@ -3,6 +3,7 @@
 import { cacheLife } from "next/cache";
 import type { BlogPost, BlogPostDetail } from "@/types/blog";
 import type { Author, Book, BookDetail, BookFacets, BookFilters, BookSort, Category, Review } from "@/types/book";
+import type { ReviewFilters } from "@/lib/utils/review-filters";
 import { ApiError, isNotFound } from "./client";
 import type {
   AuthorDto,
@@ -102,12 +103,32 @@ export async function getBookFacets({ category, ...filters }: BookFilters): Prom
   const categoryId = categories.find((c) => c.slug === category)?.id;
   const { data } = await publicRequest<BookFacetsDto>("/books/facets", { query: { categoryId, ...filters } });
   const counts = new Map(data.categories.map((c) => [c.id, c.count]));
+  const all = await getBookCounts();
   const { min, max } = data.priceRange;
   return {
     categories: categories.map(({ id, slug, name }) => ({ id, slug, name, count: counts.get(id) ?? 0 })),
     priceRange: min !== null && max !== null ? { min, max } : undefined,
+    authors: facetOptions(data.authors, all.authorNames, filters.authorId),
+    publishers: facetOptions(data.publishers, all.publisherNames, filters.publisherId),
     inStockCount: data.availability.find((a) => a.value === "in_stock")?.count ?? 0,
   };
+}
+
+/**
+ * Authors or publishers to tick. The chosen one stays listed even when the other filters leave it
+ * no books, so it can be unticked.
+ */
+function facetOptions(
+  options: BookFacetsDto["authors"],
+  names: Record<string, string>,
+  chosen: string | undefined,
+) {
+  const listed = options.map(({ id, name, count }) => ({ id, name, count }));
+  if (chosen && names[chosen] && !listed.some((o) => o.id === chosen)) {
+    listed.push({ id: chosen, name: names[chosen], count: 0 });
+  }
+  // The ticked one first: the list scrolls.
+  return listed.sort((a, b) => Number(b.id === chosen) - Number(a.id === chosen));
 }
 
 /** GET /books/{slug} */
@@ -144,19 +165,39 @@ export async function getRelatedBooks(slug: string, limit = 4): Promise<Book[]> 
   return data.map(toBook);
 }
 
-/** GET /books/{slug}/reviews (first page, newest first). */
-export async function getReviewsByBook(slug: string, limit = 12): Promise<Review[]> {
+const REVIEW_PAGE_SIZE = 10;
+
+async function reviewPage(path: string, { stars, photos, verified, page }: ReviewFilters): Promise<Paginated<Review>> {
+  const { data, meta } = await publicRequest<ReviewDto[]>(path, {
+    query: {
+      rating: stars,
+      hasImage: photos || undefined,
+      verifiedOnly: verified || undefined,
+      sort: "created_desc",
+      page,
+      limit: REVIEW_PAGE_SIZE,
+    },
+  });
+  return { items: data.map(toReview), total: meta?.total ?? data.length, page, totalPages: meta?.totalPages ?? 1 };
+}
+
+/** GET /books/{slug}/reviews (approved, newest first). */
+export async function getReviewsByBook(slug: string, filters: ReviewFilters): Promise<Paginated<Review>> {
   "use cache";
   cacheLife("minutes");
-  const { data } = await publicRequest<ReviewDto[]>(`/books/${encodeURIComponent(slug)}/reviews`, {
-    query: { sort: "created_desc", page: 1, limit },
-  });
-  return data.map(toReview);
+  return reviewPage(`/books/${encodeURIComponent(slug)}/reviews`, filters);
+}
+
+/** GET /reviews: the latest approved reviews across the shop. */
+export async function getLatestReviews(filters: ReviewFilters): Promise<Paginated<Review>> {
+  "use cache";
+  cacheLife("minutes");
+  return reviewPage("/reviews", filters);
 }
 
 // ---- Categories ------------------------------------------------------------
 
-/** GET /books/facets: number of books per category and per author. */
+/** GET /books/facets without filters: books per category and author, and every name. */
 async function getBookCounts() {
   "use cache";
   cacheLife("minutes");
@@ -164,6 +205,8 @@ async function getBookCounts() {
   return {
     categories: Object.fromEntries(data.categories.map((c) => [c.id, c.count])),
     authors: Object.fromEntries(data.authors.map((a) => [a.id, a.count])),
+    authorNames: Object.fromEntries(data.authors.map((a) => [a.id, a.name])),
+    publisherNames: Object.fromEntries(data.publishers.map((p) => [p.id, p.name])),
   };
 }
 
@@ -285,6 +328,14 @@ export async function getFeaturedPost(): Promise<BlogPost | undefined> {
   cacheLife("minutes");
   const { data } = await publicRequest<BlogPostDto[]>("/blog/posts/featured", { query: { page: 1, limit: 1 } });
   return data[0] && toBlogPost(data[0]);
+}
+
+/** GET /blog/posts/popular: the most read posts, leaving out those nobody has read yet. */
+export async function getPopularPosts(limit = 4): Promise<BlogPost[]> {
+  "use cache";
+  cacheLife("minutes");
+  const { data } = await publicRequest<BlogPostDto[]>("/blog/posts/popular", { query: { page: 1, limit } });
+  return data.filter((post) => post.viewCount > 0).map(toBlogPost);
 }
 
 /** GET /blog/posts/{slug} */

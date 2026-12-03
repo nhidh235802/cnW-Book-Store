@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   IsEnum,
   IsIn,
@@ -46,7 +47,8 @@ export class UpdateComplaintStatusDto {
   status: (typeof COMPLAINT_TARGET_STATUSES)[number];
 
   @ApiPropertyOptional({ description: 'Bắt buộc khi status = resolved hoặc rejected' })
-  @ValidateIf((o) => o.status !== ComplaintStatus.InProgress)
+  @ValidateIf((o) => o.status !== ComplaintStatus.InProgress || o.resolutionNote !== undefined)
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @MaxLength(2000)
   resolutionNote?: string;
@@ -73,7 +75,8 @@ export class AdminComplaintRowDto {
 
 export class AdminComplaintDetailDto extends AdminComplaintRowDto {
   @ApiProperty() content: string;
-  @ApiProperty({ type: [String], nullable: true }) imageUrls: string[] | null;
+  @ApiProperty({ type: [String], description: 'Signed URL; chỉ gồm ảnh còn ký được' }) imageUrls: string[];
+  @ApiProperty({ description: 'Số ảnh không còn trên Storage' }) missingImages: number;
   @ApiProperty({ nullable: true }) resolutionNote: string | null;
   @ApiProperty({ nullable: true }) resolvedAt: Date | null;
   @ApiProperty({

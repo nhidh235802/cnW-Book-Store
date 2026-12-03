@@ -35,6 +35,8 @@ export class OrderView extends Totals {
   @ApiProperty({ type: String, format: 'date-time', nullable: true })
   expiresAt: Date | null;
   @ApiProperty() qrExpired: boolean;
+  @ApiProperty({ description: 'Bật nút thanh toán giả (chỉ môi trường test)' })
+  paymentSimulator: boolean;
   @ApiPropertyOptional() trackingToken?: string;
 }
 class EventView {

@@ -4,7 +4,9 @@ import { StatusBadge } from '@/admin/components/ui/badge'
 import { Button } from '@/admin/components/ui/button'
 import { ConfirmDialog } from '@/admin/components/ui/confirm-dialog'
 import { CellTitle, type Column } from '@/admin/components/ui/data-table'
+import { FormError } from '@/admin/components/ui/form'
 import { PageHeader } from '@/admin/components/ui/page-header'
+import { useAction } from '@/admin/hooks/use-action'
 import { useDeleteConfirm } from '@/admin/hooks/use-delete-confirm'
 import { useEditorDialog } from '@/admin/hooks/use-editor-dialog'
 import { formatDate } from '@/admin/lib/format'
@@ -19,6 +21,7 @@ export function PromotionsPage() {
   const { rows, meta, state, counts } = useLoaderData<typeof promotionsLoader>()
   const editor = useEditorDialog<Promotion>()
   const del = useDeleteConfirm<Promotion>(promotionsApi.remove)
+  const toggle = useAction(promotionsApi.setActive, { refreshOnError: true })
 
   const columns: Column<Promotion>[] = [
     {
@@ -55,6 +58,17 @@ export function PromotionsPage() {
           <Button variant="subtle" size="sm" onClick={() => editor.openEdit(promotion)}>
             Edit
           </Button>
+          {/* Nhãn theo isActive, không theo state: mã hết hạn vẫn đang "bật". */}
+          <Button
+            variant="secondary"
+            size="sm"
+            className="w-20"
+            disabled={toggle.pending}
+            aria-label={`${promotion.isActive ? 'Disable' : 'Enable'} ${promotion.code}`}
+            onClick={() => toggle.run(promotion.id, !promotion.isActive)}
+          >
+            {promotion.isActive ? 'Disable' : 'Enable'}
+          </Button>
           <Button variant="danger" size="sm" onClick={() => del.ask(promotion)}>
             Delete
           </Button>
@@ -66,6 +80,9 @@ export function PromotionsPage() {
   return (
     <>
       <PageHeader title="Promotions" actions={<Button onClick={editor.openCreate}>+ Create Promotion</Button>} />
+      <div className={toggle.error ? 'mb-4' : undefined}>
+        <FormError message={toggle.error} />
+      </div>
       <ServerListPanel
         state={state}
         spec={PROMOTION_LIST}

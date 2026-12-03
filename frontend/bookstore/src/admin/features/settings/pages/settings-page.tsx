@@ -23,7 +23,7 @@ export function SettingsPage() {
     <>
       <PageHeader title="Settings" />
       <Tabs items={TABS} value={tab} onChange={setTab} className="mb-5" />
-      {tab === 'account' ? <AccountSettingsForm account={{ fullName: admin.fullName, email: admin.email }} /> : <StoreSettingsForm store={store} />}
+      {tab === 'account' ? <AccountSettingsForm account={admin} /> : <StoreSettingsForm store={store} />}
     </>
   )
 }

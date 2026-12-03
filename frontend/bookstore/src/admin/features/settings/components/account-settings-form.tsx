@@ -1,17 +1,21 @@
 import { useState } from 'react'
+import { Avatar } from '@/admin/components/ui/avatar'
 import { Button } from '@/admin/components/ui/button'
 import { Card, CardBody, CardHeader } from '@/admin/components/ui/card'
 import { Field, Form, FormError, FormGrid, Input } from '@/admin/components/ui/form'
+import { ImageUploadButton } from '@/admin/components/ui/image-upload-button'
 import { useAction } from '@/admin/hooks/use-action'
 import { useFormState } from '@/admin/hooks/use-form-state'
+import { isPhone } from '@/admin/lib/format'
 import { leaveToLogin } from '@/admin/lib/http'
+import { AVATAR_RULES } from '@/admin/lib/upload'
 import { settingsApi } from '../api'
 import type { AdminAccount } from '../types'
 
 /** Cùng quy tắc với backend: tối thiểu 8 ký tự, có chữ và số. */
 const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).{8,72}$/
 
-/** Tab "My account": tên hiển thị và đổi mật khẩu. */
+/** Tab "My account": hồ sơ (tên, điện thoại, ảnh) và đổi mật khẩu. */
 export function AccountSettingsForm({ account }: { account: AdminAccount }) {
   return (
     <div className="space-y-5">
@@ -22,16 +26,30 @@ export function AccountSettingsForm({ account }: { account: AdminAccount }) {
 }
 
 function ProfileForm({ account }: { account: AdminAccount }) {
-  const form = useFormState({ fullName: account.fullName })
-  const [nameError, setNameError] = useState<string>()
+  const form = useFormState({ fullName: account.fullName, phone: account.phone ?? '' })
+  const [avatarUrl, setAvatarUrl] = useState(account.avatarUrl)
+  const [uploading, setUploading] = useState(false)
+  const [errors, setErrors] = useState<{ fullName?: string; phone?: string }>({})
   const [saved, setSaved] = useState(false)
-  const save = useAction(settingsApi.updateName)
+  const save = useAction(settingsApi.updateProfile)
+
+  function changeAvatar(url: string | null) {
+    setSaved(false)
+    setAvatarUrl(url)
+  }
 
   async function handleSubmit() {
     setSaved(false)
     const fullName = form.values.fullName.trim()
-    setNameError(fullName ? undefined : 'Full name is required.')
-    if (fullName) setSaved(await save.run(fullName))
+    const phone = form.values.phone.trim()
+    const nextErrors = {
+      fullName: fullName ? undefined : 'Full name is required.',
+      phone: !phone || isPhone(phone) ? undefined : 'Use 8 to 15 digits, optionally starting with +.',
+    }
+    setErrors(nextErrors)
+    if (nextErrors.fullName || nextErrors.phone) return
+    const changedAvatar = avatarUrl === account.avatarUrl ? {} : { avatarUrl }
+    setSaved(await save.run({ fullName, phone: phone || null, ...changedAvatar }))
   }
 
   return (
@@ -39,9 +57,33 @@ function ProfileForm({ account }: { account: AdminAccount }) {
       <CardHeader title="Admin account" />
       <CardBody>
         <Form onSubmit={handleSubmit} className="space-y-4">
+          <div className="flex flex-wrap items-center gap-4">
+            <Avatar name={account.fullName} src={avatarUrl} className="size-16 text-lg" />
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-start gap-3">
+                <ImageUploadButton
+                  kind="avatar"
+                  label={avatarUrl ? 'Change photo' : 'Upload photo'}
+                  disabled={save.pending}
+                  uploading={uploading}
+                  onUploadingChange={setUploading}
+                  onUploaded={changeAvatar}
+                />
+                {avatarUrl && (
+                  <Button variant="subtle" disabled={uploading || save.pending} onClick={() => changeAvatar(null)}>
+                    Remove photo
+                  </Button>
+                )}
+              </div>
+              <p className="text-xs text-ink-muted">{AVATAR_RULES}. Saved with the account changes.</p>
+            </div>
+          </div>
           <FormGrid>
-            <Field label="Full name" required error={nameError}>
+            <Field label="Full name" required error={errors.fullName}>
               <Input autoComplete="name" maxLength={100} {...form.field('fullName')} />
+            </Field>
+            <Field label="Phone" error={errors.phone}>
+              <Input type="tel" autoComplete="tel" maxLength={15} {...form.field('phone')} />
             </Field>
             <Field label="Email address" hint="Email cannot be changed.">
               <Input type="email" value={account.email} disabled readOnly />
@@ -50,7 +92,7 @@ function ProfileForm({ account }: { account: AdminAccount }) {
           <FormError message={save.error} />
           <div className="flex items-center justify-end gap-4 pt-2">
             {saved && <span className="text-[13px] text-brand-600">Changes saved.</span>}
-            <Button type="submit" disabled={save.pending} className="min-w-44">
+            <Button type="submit" disabled={save.pending || uploading} className="min-w-44">
               {save.pending ? 'Saving…' : 'Save account changes'}
             </Button>
           </div>

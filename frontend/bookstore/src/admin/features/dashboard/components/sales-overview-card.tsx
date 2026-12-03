@@ -10,16 +10,16 @@ const LEGEND = [
 ]
 
 /** Biểu đồ doanh thu (đường) + số đơn (cột) trên Dashboard. */
-export function SalesOverviewCard({ points }: { points: readonly ChartPoint[] }) {
+export function SalesOverviewCard({ points, periodName }: { points: readonly ChartPoint[]; periodName: string }) {
   return (
     <Card>
       <CardHeader
         title="Sales Overview"
         description="Revenue and order volume"
         aside={
-          <div className="flex items-center gap-4">
+          <div className="flex flex-col items-end gap-2 sm:flex-row sm:items-center sm:gap-4">
             <ChartLegend items={LEGEND} />
-            <span className="rounded bg-surface-muted px-2 py-1 text-xs font-medium text-ink">Last 30 Days</span>
+            <span className="rounded bg-surface-muted px-2 py-1 text-xs font-medium text-ink">{periodName}</span>
           </div>
         }
       />
@@ -27,7 +27,7 @@ export function SalesOverviewCard({ points }: { points: readonly ChartPoint[] })
         <TrendChart
           points={points}
           showBars
-          ariaLabel="Revenue and order volume over the last 30 days"
+          ariaLabel={`Revenue and order volume, ${periodName.toLowerCase()}`}
           formatAxis={formatCompactCurrency}
           renderTooltip={(point) => (
             <>

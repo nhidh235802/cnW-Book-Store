@@ -39,6 +39,8 @@ export interface Book {
   stock: number
   status: PublicationStatus
   coverUrl: string | null
+  /** Ảnh phụ, đúng thứ tự hiển thị. */
+  imageUrls: string[]
   details: BookDetails
 }
 

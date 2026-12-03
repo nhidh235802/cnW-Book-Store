@@ -11,8 +11,13 @@ const items: { href: string; label: string; icon: IconName }[] = [
   { href: "/account", label: "Overview", icon: "grid" },
   { href: "/account/orders", label: "Orders", icon: "package" },
   { href: "/account/wishlist", label: "Wishlist", icon: "heart" },
+  { href: "/account/saved-articles", label: "Saved articles", icon: "bookmark" },
   { href: "/account/addresses", label: "Addresses", icon: "map-pin" },
   { href: "/account/bank-accounts", label: "Bank accounts", icon: "credit-card" },
+  { href: "/account/reviews", label: "My reviews", icon: "star" },
+  { href: "/account/transactions", label: "Transactions", icon: "clock" },
+  { href: "/account/complaints", label: "Complaints", icon: "message" },
+  { href: "/account/messages", label: "Messages", icon: "mail" },
   { href: "/account/settings", label: "Settings", icon: "settings" },
 ];
 

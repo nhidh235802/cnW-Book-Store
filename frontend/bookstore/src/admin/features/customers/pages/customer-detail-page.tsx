@@ -1,5 +1,9 @@
+import { useState } from 'react'
 import { useLoaderData, useNavigation } from 'react-router'
 import { useListControls } from '@/admin/components/list/server-list'
+import { Avatar } from '@/admin/components/ui/avatar'
+import { StatusBadge } from '@/admin/components/ui/badge'
+import { Button } from '@/admin/components/ui/button'
 import { Card, CardBody, CardHeader } from '@/admin/components/ui/card'
 import { DataTable } from '@/admin/components/ui/data-table'
 import { PageHeader } from '@/admin/components/ui/page-header'
@@ -8,13 +12,15 @@ import { StatCard, StatGrid } from '@/admin/components/ui/stat-card'
 import { pickOrderColumns } from '@/admin/features/orders/components/order-columns'
 import { cn } from '@/admin/lib/cn'
 import { formatCurrency, formatDate } from '@/admin/lib/format'
+import { CustomerEditDialog } from '../components/customer-edit-dialog'
+import { CustomerStatusDialog } from '../components/customer-status-dialog'
 import { CUSTOMER_STATUS } from '../constants'
 import { CUSTOMER_ORDER_LIST } from '../list'
 import type { customerDetailLoader } from '../loaders'
 
 const ORDER_COLUMNS = pickOrderColumns(['id', 'date', 'items', 'total', 'payment', 'status', 'actions'])
 
-/** Trang chi tiết khách hàng – chỉ đọc (Figma: "List → Read-only detail"). */
+/** Trang chi tiết khách hàng: hồ sơ (sửa, khóa/mở khóa), số liệu và lịch sử đơn. */
 export function CustomerDetailPage() {
   const { customer, orders, meta, state } = useLoaderData<typeof customerDetailLoader>()
   // Trang lịch sử đơn nằm trên URL, backend phân trang.
@@ -23,17 +29,36 @@ export function CustomerDetailPage() {
   // Tổng chi tiêu chỉ tính đơn hoàn tất → chia cho số đơn hoàn tất.
   const averageOrder = customer.completedCount ? customer.totalSpent / customer.completedCount : 0
   const contact = [customer.email, customer.phone].filter(Boolean).join(' · ')
+  const [dialog, setDialog] = useState<'edit' | 'status' | null>(null)
+  const close = () => setDialog(null)
 
   return (
     <>
-      <PageHeader title="Customer detail" />
+      <PageHeader
+        title="Customer detail"
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => setDialog('edit')}>
+              Edit customer
+            </Button>
+            <Button variant={customer.status === 'locked' ? 'primary' : 'danger'} onClick={() => setDialog('status')}>
+              {customer.status === 'locked' ? 'Unlock account' : 'Lock account'}
+            </Button>
+          </>
+        }
+      />
 
       <Card className="mb-6">
-        <CardHeader title={customer.name} className="pb-2" />
-        <CardBody className="space-y-2 text-[13px]">
-          <p className="font-medium text-brand-600">{CUSTOMER_STATUS[customer.status].label}</p>
-          <p>{contact}</p>
-          <p className="text-xs text-ink-muted">Registered {formatDate(customer.registeredAt)}</p>
+        <CardBody className="flex items-start gap-4 pt-5">
+          <Avatar name={customer.name} src={customer.avatarUrl} className="size-14 text-base" />
+          <div className="min-w-0 space-y-2 text-[13px]">
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="text-lg font-semibold text-ink">{customer.name}</h2>
+              <StatusBadge status={customer.status} config={CUSTOMER_STATUS} />
+            </div>
+            <p className="break-words">{contact}</p>
+            <p className="text-xs text-ink-muted">Registered {formatDate(customer.registeredAt)}</p>
+          </div>
         </CardBody>
       </Card>
 
@@ -67,6 +92,9 @@ export function CustomerDetailPage() {
           onPageSizeChange={controls.setPageSize}
         />
       </Card>
+
+      <CustomerEditDialog open={dialog === 'edit'} customer={customer} onClose={close} />
+      <CustomerStatusDialog open={dialog === 'status'} customer={customer} onClose={close} />
     </>
   )
 }

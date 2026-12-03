@@ -67,13 +67,14 @@ export function BookCard({ book, variant = "compact" }: BookCardProps) {
           </Link>
         </h3>
         <p className="mt-1 truncate text-meta text-muted">{book.authorName}</p>
-        <div className="mt-auto flex items-center justify-between gap-2 pt-5">
+        {/* Wraps on narrow cards, where the price and the button do not fit side by side. */}
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-5">
           <span className="text-ui font-semibold text-black">{formatPrice(book.price)}</span>
           <AddToCartButton
             book={book}
             label={isFeature ? "Add to cart" : "Add"}
             showIcon={!isFeature}
-            className={isFeature ? "px-4" : undefined}
+            className={cn("ml-auto", isFeature && "px-4")}
           />
         </div>
       </div>

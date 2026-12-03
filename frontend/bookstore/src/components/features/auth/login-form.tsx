@@ -36,7 +36,11 @@ export function LoginForm() {
         router.push(`/verify-email?email=${encodeURIComponent(email)}`);
         return;
       }
-      setError(errorMessage(err, "Email or password is incorrect."));
+      setError(
+        err instanceof ApiError && err.code === "CUSTOMER_ONLY"
+          ? "This is a staff account. Use the Admin tab to sign in."
+          : errorMessage(err, "Email or password is incorrect."),
+      );
       setSubmitting(false);
     }
   }

@@ -50,6 +50,8 @@ export interface ReviewDto {
   imageUrls: string[];
   isVerifiedPurchase: boolean;
   createdAt: string;
+  /** Only on GET /reviews. */
+  book?: { id: string; slug: string; title: string; coverUrl: string | null };
 }
 
 /** Node of the two-level category tree. */
@@ -67,6 +69,7 @@ export interface AuthorDto extends BriefDto {
 export interface BookFacetsDto {
   categories: (BriefDto & { count: number })[];
   authors: (BriefDto & { count: number })[];
+  publishers: (BriefDto & { count: number })[];
   availability: { value: "in_stock" | "out_of_stock"; count: number }[];
   priceRange: { min: number | null; max: number | null };
 }
@@ -82,6 +85,24 @@ export interface BlogPostDto {
   author?: { id: string; fullName: string };
   coverImageUrl: string | null;
   publishedAt: string | null;
+  createdAt: string;
+  viewCount: number;
+}
+
+/** GET /me/saved-articles */
+export interface SavedArticleDto {
+  savedAt: string;
+  post: BlogPostDto;
+}
+
+/** GET /me/contact-messages; replies are shown here only, never emailed. */
+export interface ContactMessageDto {
+  id: string;
+  subject: string;
+  message: string;
+  status: "new" | "in_progress" | "replied" | "closed";
+  adminReply: string | null;
+  repliedAt: string | null;
   createdAt: string;
 }
 
@@ -144,8 +165,20 @@ export type MemberOrderStatusDto =
   | "cancelled"
   | "returned";
 
+export type ReturnStatusDto = "requested" | "approved" | "rejected" | "completed";
+
+/** What the member can still do with an order (absent from checkout responses). */
+export interface MemberOrderActionsDto {
+  deliveredAt: string | null;
+  returnDeadline: string | null;
+  canRequestReturn: boolean;
+  canComplete: boolean;
+  needsRefundForm: boolean;
+  returnRequest: { id: string; status: ReturnStatusDto; refundAmount: number | null } | null;
+}
+
 /** GET /users/me/orders */
-export interface MemberOrderDto {
+export interface MemberOrderDto extends MemberOrderActionsDto {
   orderId: string;
   orderNumber: string;
   status: MemberOrderStatusDto;
@@ -172,11 +205,45 @@ export interface MemberOrderDto {
   qrCodeUrl: string | null;
   expiresAt: string | null;
   qrExpired: boolean;
+  /** The backend runs with PAYMENTS_SIMULATOR=true. */
+  paymentSimulator: boolean;
 }
 
 /** GET /users/me/orders/{orderNumber} */
 export interface MemberOrderDetailDto extends MemberOrderDto {
   timeline: { status: MemberOrderStatusDto; at: string }[];
+}
+
+/** GET /users/me/return-requests/{id} */
+export interface MemberReturnDto {
+  id: string;
+  orderId: string;
+  orderCode: string;
+  status: ReturnStatusDto;
+  reason: string;
+  refundAmount: number | null;
+  adminNote: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+  refundTransferredAt: string | null;
+  imageUrls: string[];
+  sealConfirmed: boolean;
+  bankName: string | null;
+  bankAccountNumber: string | null;
+  bankAccountName: string | null;
+}
+
+/** GET /users/me/transactions */
+export interface TransactionDto {
+  id: string;
+  kind: "payment" | "refund";
+  orderId: string;
+  orderCode: string;
+  amount: number;
+  /** Payment status for a payment, return status for a refund. */
+  status: "pending" | "success" | "failed" | "expired" | "refunded" | "approved" | "completed";
+  method: "cod" | "banking" | null;
+  at: string;
 }
 
 /** GET /users/me/favorites */
@@ -203,7 +270,7 @@ export interface QuoteDto {
 }
 
 /** POST /orders, GET /orders/confirmation/{orderNumber} */
-export interface PlacedOrderDto extends Omit<MemberOrderDto, "createdAt"> {
+export interface PlacedOrderDto extends Omit<MemberOrderDto, "createdAt" | keyof MemberOrderActionsDto> {
   /** Guests only: lets them reopen the confirmation for 24 hours. */
   trackingToken?: string;
 }
@@ -213,4 +280,51 @@ export interface TrackOrderDto {
   orderNumber: string;
   status: MemberOrderStatusDto;
   timeline: { status: MemberOrderStatusDto; at: string }[];
+}
+
+export type ComplaintTypeDto = "order" | "product" | "payment" | "service" | "other";
+export type ComplaintStatusDto = "new" | "in_progress" | "resolved" | "rejected";
+
+/** GET /users/me/complaints */
+export interface MemberComplaintDto {
+  id: string;
+  code: string;
+  orderId: string | null;
+  orderCode: string | null;
+  type: ComplaintTypeDto;
+  subject: string;
+  status: ComplaintStatusDto;
+  createdAt: string;
+}
+
+/** GET /users/me/complaints/{id}; `imageUrls` are signed for 30 minutes. */
+export interface MemberComplaintDetailDto extends MemberComplaintDto {
+  content: string;
+  imageUrls: string[];
+  resolutionNote: string | null;
+  resolvedAt: string | null;
+}
+
+/** POST /books/{bookId}/reviews, GET /users/me/reviews */
+export interface MemberReviewDto {
+  id: string;
+  bookId: string;
+  bookTitle: string | null;
+  /** Null when the book is no longer sold. */
+  bookSlug: string | null;
+  rating: number;
+  title: string | null;
+  content: string | null;
+  imageUrls: string[];
+  isVerifiedPurchase: boolean;
+  status: "pending" | "approved" | "rejected";
+  rejectReason: string | null;
+  createdAt: string;
+}
+
+/** GET /search/suggestions */
+export interface SuggestionsDto {
+  books: { id: string; slug: string; title: string }[];
+  authors: BriefDto[];
+  publishers: BriefDto[];
 }

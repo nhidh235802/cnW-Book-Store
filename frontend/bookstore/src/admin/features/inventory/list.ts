@@ -19,3 +19,20 @@ export const INVENTORY_LIST: ListSpec = {
   filters: ['categoryId'],
   sorts: INVENTORY_SORTS.map((option) => option.value),
 }
+
+/** Giá trị `sort` gửi thẳng lên `GET /admin/inventory/imports`. */
+export const IMPORT_SORTS: readonly Option[] = [
+  { value: 'created_desc', label: 'Newest first' },
+  { value: 'created_asc', label: 'Oldest first' },
+  { value: 'cost_desc', label: 'Cost: high to low' },
+  { value: 'cost_asc', label: 'Cost: low to high' },
+]
+
+export const IMPORT_LIST: ListSpec = {
+  sorts: IMPORT_SORTS.map((option) => option.value),
+}
+
+/** Lịch sử kho chỉ phân trang (backend luôn xếp mới nhất trước). */
+export const MOVEMENT_LIST: ListSpec = {
+  sorts: ['created_desc'],
+}

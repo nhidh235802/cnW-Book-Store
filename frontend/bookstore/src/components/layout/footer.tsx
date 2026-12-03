@@ -14,12 +14,13 @@ const columns = [
       { href: "/authors", label: "Authors" },
       { href: "/books?sort=newest", label: "New Arrivals" },
       { href: "/books?sort=featured", label: "Best Sellers" },
+      { href: "/reviews", label: "Reader Reviews" },
     ],
   },
   {
     title: "Help",
     links: [
-      { href: "/contact#faq", label: "FAQ" },
+      { href: "/faq", label: "FAQ" },
       { href: "/track-order", label: "Track Order" },
       { href: "/contact", label: "Contact" },
     ],
@@ -34,8 +35,8 @@ const columns = [
 ];
 
 const legalLinks = [
-  { href: "/about#privacy", label: "Privacy Policy" },
-  { href: "/about#terms", label: "Terms of Service" },
+  { href: "/privacy", label: "Privacy Policy" },
+  { href: "/terms", label: "Terms of Service" },
 ];
 
 const socialLinks = [

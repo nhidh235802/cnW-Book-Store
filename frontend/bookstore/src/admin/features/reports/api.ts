@@ -1,6 +1,7 @@
-import { addDays, formatAxisDate, formatDate, today } from '@/admin/lib/format'
+import { saveFile } from '@/admin/lib/download'
 import { http, type Query } from '@/admin/lib/http'
-import type { BestSeller, ReportInterval } from './types'
+import { buildIntervals, type ReportRange } from './range'
+import type { BestSeller, CouponUse, ExportReport, OrderStatusCounts, ReportSummary } from './types'
 
 interface RevenuePoint {
   period: string
@@ -12,54 +13,40 @@ interface OrdersPoint {
   orderCount: number
 }
 
-interface SummaryDto {
-  totalRevenue: number
-  totalOrders: number
-  averageOrderValue: number
-}
+const BEST_SELLER_LIMIT = 20
 
-/** Kỳ báo cáo mặc định: 30 ngày gần nhất, gồm cả hôm nay. */
-export function last30Days() {
-  const to = today()
-  return { from: addDays(to, -29), to }
-}
-
-export const rangeLabel = (from: string, to: string) => `${formatAxisDate(from)} – ${formatDate(to)}`
-
-/** Gộp số liệu theo ngày thành các khoảng `days` ngày liên tiếp; ngày không có đơn tính là 0. */
-export async function dailyIntervals(from: string, to: string, days: number): Promise<ReportInterval[]> {
-  const query: Query = { from, to, groupBy: 'day' }
-  // Doanh thu theo ngày hoàn tất, số đơn theo ngày tạo – hai endpoint riêng của backend.
+/** Doanh thu (theo ngày hoàn tất) và số đơn (theo ngày tạo) là hai endpoint riêng; ghép theo khoảng. */
+export async function salesIntervals(range: ReportRange, days = 1) {
+  const query: Query = { from: range.from, to: range.to, groupBy: range.groupBy }
   const [revenue, orders] = await Promise.all([
     http.get<RevenuePoint[]>('/admin/reports/revenue', query),
     http.get<OrdersPoint[]>('/admin/reports/orders-over-time', query),
   ])
-
-  const intervals: ReportInterval[] = []
-  for (let start = from; start <= to; start = addDays(start, days)) {
-    const lastDay = addDays(start, days - 1)
-    const end = lastDay < to ? lastDay : to
-    const inside = (point: { period: string }) => point.period >= start && point.period <= end
-    intervals.push({
-      label: `${formatAxisDate(start)} – ${formatAxisDate(end)}`,
-      axisLabel: formatAxisDate(start),
-      orders: orders.filter(inside).reduce((sum, point) => sum + point.orderCount, 0),
-      revenue: revenue.filter(inside).reduce((sum, point) => sum + point.revenue, 0),
-    })
-  }
-  return intervals
+  return buildIntervals(range, revenue, orders, days)
 }
 
 export const reportsApi = {
-  async getReport() {
-    const { from, to } = last30Days()
-    const [summary, intervals, bestSellers] = await Promise.all([
-      http.get<SummaryDto>('/admin/reports/summary', { from, to }),
-      dailyIntervals(from, to, 7),
-      http.get<BestSeller[]>('/admin/reports/best-sellers', { from, to, limit: 20 }),
+  async getReport(range: ReportRange) {
+    const dates = { from: range.from, to: range.to }
+    const [summary, intervals, byStatus, bestSellers, coupons] = await Promise.all([
+      http.get<ReportSummary>('/admin/reports/summary', dates),
+      salesIntervals(range),
+      http.get<{ counts: OrderStatusCounts }>('/admin/reports/orders-by-status', dates),
+      http.get<BestSeller[]>('/admin/reports/best-sellers', { ...dates, limit: BEST_SELLER_LIMIT }),
+      http.get<CouponUse[]>('/admin/reports/coupons', dates),
     ])
-    return { periodLabel: rangeLabel(from, to), summary, intervals, bestSellers }
+    return { range, summary, intervals, statusCounts: byStatus.counts, bestSellers, coupons }
+  },
+
+  /** Tải file CSV của backend; `limit` chỉ có nghĩa với best-sellers và khớp bảng đang hiện. */
+  async exportCsv(report: ExportReport, { from, to, groupBy }: ReportRange) {
+    const blob = await http.download('/admin/reports/export', {
+      report,
+      from,
+      to,
+      groupBy,
+      limit: report === 'best-sellers' ? BEST_SELLER_LIMIT : undefined,
+    })
+    saveFile(blob, `${report}-${from}-${to}.csv`)
   },
 }
-
-export type Report = Awaited<ReturnType<typeof reportsApi.getReport>>

@@ -1,5 +1,6 @@
 import { useLoaderData } from 'react-router'
 import { ServerListPanel } from '@/admin/components/list/server-list-panel'
+import { useBulkDelete } from '@/admin/components/list/use-bulk-delete'
 import { Button } from '@/admin/components/ui/button'
 import { ConfirmDialog } from '@/admin/components/ui/confirm-dialog'
 import type { Column } from '@/admin/components/ui/data-table'
@@ -9,6 +10,7 @@ import { useDeleteConfirm } from '@/admin/hooks/use-delete-confirm'
 import { useEditorDialog } from '@/admin/hooks/use-editor-dialog'
 import { authorsApi } from '../api'
 import { AuthorEditor } from '../components/author-editor'
+import { AuthorPhoto } from '../components/author-photo'
 import { AUTHOR_LIST, AUTHOR_SORTS } from '../list'
 import type { authorsLoader } from '../loaders'
 import type { AuthorRow } from '../types'
@@ -17,9 +19,24 @@ export function AuthorsPage() {
   const { rows, meta, state } = useLoaderData<typeof authorsLoader>()
   const editor = useEditorDialog<AuthorRow>()
   const del = useDeleteConfirm<AuthorRow>(authorsApi.remove)
+  const bulk = useBulkDelete({
+    rowIds: rows.map((author) => author.id),
+    remove: authorsApi.bulkRemove,
+    noun: { one: 'author', many: 'authors' },
+    warning: "This cannot be undone. Authors who still have books are kept.",
+  })
 
   const columns: Column<AuthorRow>[] = [
-    { key: 'name', header: 'Author', render: (author) => author.name },
+    {
+      key: 'name',
+      header: 'Author',
+      render: (author) => (
+        <div className="flex items-center gap-3">
+          <AuthorPhoto src={author.avatarUrl} name={author.name} />
+          <span className="font-medium">{author.name}</span>
+        </div>
+      ),
+    },
     { key: 'books', header: 'Books', className: 'w-24', render: (author) => author.bookCount },
     {
       key: 'actions',
@@ -52,7 +69,10 @@ export function AuthorsPage() {
         noun="authors"
         searchPlaceholder="Search authors"
         sorts={AUTHOR_SORTS}
+        toolbar={bulk.toolbar}
+        selection={bulk.selection}
       />
+      {bulk.dialog}
       <AuthorEditor open={editor.isOpen} author={editor.item} onClose={editor.close} />
       <ConfirmDialog
         {...del.dialogProps}

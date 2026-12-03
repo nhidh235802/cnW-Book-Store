@@ -2,13 +2,18 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BookCover } from "@/components/common/book-cover";
 import { SectionHeader } from "@/components/common/section-header";
 import { Stars } from "@/components/common/rating";
 import { BookGrid } from "@/components/features/book/book-card";
+import { BookGallery } from "@/components/features/book/book-gallery";
 import { FavoriteCount } from "@/components/features/book/favorite-count";
 import { PurchasePanel } from "@/components/features/book/purchase-panel";
+import { Pagination } from "@/components/features/book/pagination";
+import { RecommendedBooks } from "@/components/features/book/recommended-books";
+import { ReviewFilterBar } from "@/components/features/review/review-filters";
+import { ReviewList } from "@/components/features/review/review-list";
 import { ReviewSummary } from "@/components/features/review/review-summary";
+import { WriteReview } from "@/components/features/review/write-review";
 import {
   getBestSellers,
   getBookBySlug,
@@ -17,6 +22,7 @@ import {
   staticParamsOrPlaceholder,
 } from "@/lib/api/catalog";
 import { formatPrice } from "@/lib/utils/format-price";
+import { readReviewFilters, reviewParams } from "@/lib/utils/review-filters";
 
 // Prerender the best sellers; every other book renders on its first visit.
 export async function generateStaticParams() {
@@ -35,17 +41,45 @@ const STOCK_LABELS = {
   out_of_stock: "Out of stock",
 };
 
+// Reads the query string (review filters), so it has its own <Suspense> boundary.
+async function BookReviews({ slug, searchParams }: { slug: string } & Pick<PageProps<"/books/[slug]">, "searchParams">) {
+  const filters = readReviewFilters(await searchParams);
+  const { items, page, totalPages } = await getReviewsByBook(slug, filters);
+  const path = `/books/${slug}`;
+  const filtered = filters.stars || filters.photos || filters.verified;
+
+  return (
+    <>
+      <ReviewFilterBar filters={filters} basePath={path} />
+      <ReviewList
+        reviews={items}
+        emptyText={filtered ? "No reviews match these filters." : "No written reviews yet — be the first to share yours."}
+      />
+      <Pagination page={page} totalPages={totalPages} basePath={path} params={reviewParams(filters)} hash="reviews" />
+    </>
+  );
+}
+
 // Reads URL params, so it streams in behind <Suspense> (keeps navigation instant).
-async function BookDetailPageContent({ params }: { params: PageProps<"/books/[slug]">["params"] }) {
+async function BookDetailPageContent({ params, searchParams }: PageProps<"/books/[slug]">) {
   const book = await getBookBySlug((await params).slug);
   if (!book) notFound();
 
-  const [related, reviews] = await Promise.all([getRelatedBooks(book.slug), getReviewsByBook(book.slug)]);
+  const related = await getRelatedBooks(book.slug);
   const category = book.categorySlug ? { slug: book.categorySlug, name: book.categoryName } : undefined;
 
   const details = [
     ["Pages", book.pages || "—"],
-    ["Publisher", book.publisher || "—"],
+    [
+      "Publisher",
+      book.publisherId ? (
+        <Link href={`/books?publisherId=${book.publisherId}`} className="underline-offset-4 hover:underline">
+          {book.publisher}
+        </Link>
+      ) : (
+        book.publisher || "—"
+      ),
+    ],
     ["Published", book.publishedYear ?? "—"],
     ["Language", book.language || "—"],
   ];
@@ -68,9 +102,14 @@ async function BookDetailPageContent({ params }: { params: PageProps<"/books/[sl
         </nav>
 
         <div className="grid gap-12 md:grid-cols-[minmax(0,420px)_1fr]">
-          <div className="flex items-center justify-center bg-[#f1ede4] px-[18%] py-[12%]">
-            <BookCover title={book.title} authorName={book.authorName} cover={book.cover} image={book.coverUrl} />
-          </div>
+          <BookGallery
+            key={book.id}
+            title={book.title}
+            authorName={book.authorName}
+            cover={book.cover}
+            coverUrl={book.coverUrl}
+            images={book.images}
+          />
 
           <div>
             {book.badge && <p className="eyebrow mb-3 text-accent">{book.badge}</p>}
@@ -111,7 +150,7 @@ async function BookDetailPageContent({ params }: { params: PageProps<"/books/[sl
 
             <dl className="mt-10 grid grid-cols-2 gap-x-8 gap-y-3 border-t border-line pt-6 text-sm sm:grid-cols-3">
               {details.map(([label, value]) => (
-                <div key={label}>
+                <div key={String(label)}>
                   <dt className="eyebrow text-[9px]">{label}</dt>
                   <dd className="mt-1">{value}</dd>
                 </div>
@@ -121,10 +160,18 @@ async function BookDetailPageContent({ params }: { params: PageProps<"/books/[sl
         </div>
       </div>
 
-      <section className="border-t border-line bg-cream py-16">
+      <section id="reviews" className="border-t border-line bg-cream py-16">
         <div className="container-page">
           <SectionHeader eyebrow="Reader appraisals" title="Reviews" />
-          <ReviewSummary rating={book.rating} reviewCount={book.reviewCount} reviews={reviews} />
+          <ReviewSummary
+            rating={book.rating}
+            reviewCount={book.reviewCount}
+            action={<WriteReview key={book.id} bookId={book.id} slug={book.slug} />}
+          >
+            <Suspense fallback={<p className="text-sm text-muted">Loading reviews…</p>}>
+              <BookReviews slug={book.slug} searchParams={searchParams} />
+            </Suspense>
+          </ReviewSummary>
         </div>
       </section>
 
@@ -140,14 +187,16 @@ async function BookDetailPageContent({ params }: { params: PageProps<"/books/[sl
           </div>
         </section>
       )}
+
+      <RecommendedBooks key={book.id} skip={[book.id, ...related.map((item) => item.id)]} className="border-t border-line" />
     </>
   );
 }
 
-export default function BookDetailPage({ params }: PageProps<"/books/[slug]">) {
+export default function BookDetailPage(props: PageProps<"/books/[slug]">) {
   return (
     <Suspense fallback={<p className="container-page py-12 text-sm text-muted">Loading…</p>}>
-      <BookDetailPageContent params={params} />
+      <BookDetailPageContent {...props} />
     </Suspense>
   );
 }

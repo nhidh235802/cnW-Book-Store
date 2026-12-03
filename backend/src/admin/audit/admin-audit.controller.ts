@@ -18,7 +18,7 @@ export class AdminAuditLogsController {
   @ApiOperation({
     summary: 'Danh sách nhật ký hoạt động admin',
     description:
-      'Lọc `adminId`, `action` (khớp tiền tố, ví dụ `coupon.`), `entityType`, `from`/`to` (ngày, giờ VN); sort mặc định `created_desc` (chỉ hỗ trợ `created`).',
+      'Lọc `q` (tên/email admin, hành động, id đối tượng), `adminId`, `action` (khớp tiền tố, ví dụ `coupon.`), `entityType`, `from`/`to` (ngày, giờ VN; mỗi đầu mút độc lập); sort mặc định `created_desc` (chỉ hỗ trợ `created`). Giữ tên admin đã bị xóa.',
   })
   @ApiPaged(AuditLogRowDto, 'Trang nhật ký')
   @ApiErrors(E.unauthorized(), E.forbidden(), E.validation({}))

@@ -14,9 +14,15 @@ import {
 } from '../../entities';
 import { SettingsService } from '../../settings/settings.service';
 import { escapeLike, lowStockSql } from '../admin.util';
-import { AdjustStockDto, AdminInventoryQueryDto, CreateStockImportDto } from './admin-inventory.dto';
+import {
+  AdjustStockDto,
+  AdminInventoryQueryDto,
+  AdminStockImportQueryDto,
+  CreateStockImportDto,
+} from './admin-inventory.dto';
 
 const INVENTORY_SORTS = { stock: 'b.stock', title: 'b.title', updated: 'b.updatedAt' };
+const IMPORT_SORTS = { created: 's.createdAt', cost: 's.totalCost' };
 
 export interface Ref {
   id: string;
@@ -126,13 +132,33 @@ export class AdminInventoryService {
     });
   }
 
+  /** Một cuốn cho màn lịch sử và form nhập; sách đã xóa mềm vẫn xem được. */
+  async book(bookId: string) {
+    const book = await this.books.findOne({ where: { id: bookId }, withDeleted: true });
+    if (!book) throw new NotFoundException('Không tìm thấy sách');
+    const { authors } = await this.loadLinks([bookId]);
+    return {
+      bookId: book.id,
+      title: book.title,
+      slug: book.slug,
+      coverUrl: book.coverUrl,
+      status: book.status,
+      stock: book.stock,
+      deleted: book.deletedAt !== null,
+      authors: authors.get(book.id) ?? [],
+    };
+  }
+
   async movements(bookId: string, q: { page: number; limit: number; skip: number }) {
-    if (!(await this.books.existsBy({ id: bookId }))) {
+    // Phiếu nhập cũ vẫn dẫn tới lịch sử của sách đã xóa mềm.
+    if (!(await this.books.exists({ where: { id: bookId }, withDeleted: true }))) {
       throw new NotFoundException('Không tìm thấy sách');
     }
     const [rows, total] = await this.db
       .getRepository(StockMovement)
       .createQueryBuilder('m')
+      // Người làm đã bị xóa mềm vẫn phải hiện tên.
+      .withDeleted()
       .leftJoinAndSelect('m.createdBy', 'u')
       .where('m.bookId = :bookId', { bookId })
       .orderBy('m.createdAt', 'DESC')
@@ -140,6 +166,7 @@ export class AdminInventoryService {
       .skip(q.skip)
       .take(q.limit)
       .getManyAndCount();
+    const labels = await this.refLabels(rows);
     return toPage(
       rows.map((m) => ({
         id: m.id,
@@ -148,6 +175,7 @@ export class AdminInventoryService {
         stockAfter: m.stockAfter,
         refType: m.refType,
         refId: m.refId,
+        refLabel: (m.refId && labels.get(m.refId)) || null,
         note: m.note,
         createdByName: m.createdBy?.fullName ?? null,
         createdAt: m.createdAt,
@@ -168,6 +196,8 @@ export class AdminInventoryService {
     }
     // dbV2 §3.2: khóa nhiều sách theo id tăng dần để không deadlock.
     const items = [...dto.items].sort((a, b) => (a.bookId.toLowerCase() < b.bookId.toLowerCase() ? -1 : 1));
+    const supplierName = dto.supplierName?.trim() || null;
+    const note = dto.note?.trim() || null;
     return this.db.transaction(async (em) => {
       const locked = (await em.query(
         'select id from books where id = any($1::uuid[]) and deleted_at is null order by id for update',
@@ -177,8 +207,8 @@ export class AdminInventoryService {
         throw validationError('items', 'Có bookId không tồn tại hoặc đã bị xóa');
       }
       const stockImport = await em.getRepository(StockImport).save({
-        supplierName: dto.supplierName ?? null,
-        note: dto.note ?? null,
+        supplierName,
+        note,
         totalCost,
         createdById: adminId,
       });
@@ -206,12 +236,23 @@ export class AdminInventoryService {
     });
   }
 
-  async listImports(q: { page: number; limit: number; skip: number }) {
-    const [rows, total] = await this.db
+  async listImports(q: AdminStockImportQueryDto) {
+    const qb = this.db
       .getRepository(StockImport)
       .createQueryBuilder('s')
-      .leftJoinAndSelect('s.createdBy', 'u')
-      .orderBy('s.createdAt', 'DESC')
+      .withDeleted()
+      .leftJoinAndSelect('s.createdBy', 'u');
+    if (q.q?.trim()) {
+      qb.andWhere(
+        `(public.f_unaccent(coalesce(s.supplierName, '')) ILIKE public.f_unaccent(:kw)
+          OR public.f_unaccent(coalesce(s.note, '')) ILIKE public.f_unaccent(:kw))`,
+        { kw: `%${escapeLike(q.q.trim())}%` },
+      );
+    }
+    const order = parseSort(q.sort, IMPORT_SORTS, { column: 's.createdAt', dir: 'DESC' });
+    const [rows, total] = await qb
+      .orderBy(order.column, order.dir)
+      .addOrderBy('s.id', 'ASC')
       .skip(q.skip)
       .take(q.limit)
       .getManyAndCount();
@@ -254,13 +295,30 @@ export class AdminInventoryService {
       itemCount: s.items.length,
       createdByName: s.createdBy?.fullName ?? null,
       createdAt: s.createdAt,
-      items: s.items.map((i) => ({
-        bookId: i.bookId,
-        title: i.book.title,
-        quantity: i.quantity,
-        unitCost: i.unitCost,
-      })),
+      items: s.items
+        .map((i) => ({
+          bookId: i.bookId,
+          title: i.book.title,
+          quantity: i.quantity,
+          unitCost: i.unitCost,
+        }))
+        .sort((a, b) => a.title.localeCompare(b.title, 'vi')),
     };
+  }
+
+  /** Nhãn đọc được cho `ref_id`: mã đơn (kể cả qua yêu cầu trả) hoặc nhà cung cấp của phiếu nhập. */
+  private async refLabels(rows: StockMovement[]): Promise<Map<string, string>> {
+    const ids = (type: StockMovementRefType) =>
+      rows.filter((m) => m.refType === type && m.refId).map((m) => m.refId);
+    const found = (await this.db.query(
+      `select id, code as label from orders where id = any($1::uuid[])
+       union all
+       select r.id, o.code from return_requests r join orders o on o.id = r.order_id where r.id = any($2::uuid[])
+       union all
+       select id, supplier_name from stock_imports where id = any($3::uuid[])`,
+      [ids(StockMovementRefType.Order), ids(StockMovementRefType.Return), ids(StockMovementRefType.Import)],
+    )) as { id: string; label: string | null }[];
+    return new Map(found.flatMap((r) => (r.label ? [[r.id, r.label] as [string, string]] : [])));
   }
 
   /**

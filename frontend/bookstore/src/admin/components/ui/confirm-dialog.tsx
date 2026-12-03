@@ -9,6 +9,8 @@ interface ConfirmDialogProps {
   /** Nội dung hỏi, vd. `Delete “Atomic Habits”? This cannot be undone.` */
   message: ReactNode
   confirmLabel?: string
+  /** Chữ trên nút khi đang chạy. */
+  pendingLabel?: string
   pending?: boolean
   /** Lỗi từ backend (vd. 409 "Danh mục còn sách") hiển thị ngay trong hộp thoại. */
   error?: string | null
@@ -22,6 +24,7 @@ export function ConfirmDialog({
   title,
   message,
   confirmLabel = 'Delete',
+  pendingLabel = 'Deleting…',
   pending = false,
   error,
   onConfirm,
@@ -38,7 +41,7 @@ export function ConfirmDialog({
           Cancel
         </Button>
         <Button variant="danger" className="min-w-28" disabled={pending} onClick={onConfirm}>
-          {pending ? 'Deleting…' : confirmLabel}
+          {pending ? pendingLabel : confirmLabel}
         </Button>
       </div>
     </Dialog>

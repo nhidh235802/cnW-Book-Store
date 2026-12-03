@@ -8,6 +8,9 @@ import { RedisKeys } from '../redis/redis.keys';
 
 const CACHE_TTL_SECONDS = 60;
 
+/** Mốc bật job đơn hàng lần đầu: dữ liệu nội bộ, không trả qua API cấu hình. */
+export const ORDER_JOBS_ENABLED_AT_KEY = 'order_jobs_enabled_at';
+
 /** Đọc `system_settings` (giá trị jsonb) có cache Redis ngắn hạn. */
 @Injectable()
 export class SettingsService {
@@ -22,7 +25,11 @@ export class SettingsService {
     if (cached) return JSON.parse(cached) as Record<string, unknown>;
 
     const rows = await this.repo.find();
-    const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+    const map = Object.fromEntries(
+      rows
+        .filter((r) => r.key !== ORDER_JOBS_ENABLED_AT_KEY)
+        .map((r) => [r.key, r.value]),
+    );
     await this.redis.set(
       RedisKeys.settings(),
       JSON.stringify(map),

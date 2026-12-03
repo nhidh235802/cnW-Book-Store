@@ -1,7 +1,9 @@
 import { http } from '@/admin/lib/http'
 import { ordersApi } from '@/admin/features/orders/api'
-import { dailyIntervals, last30Days, rangeLabel } from '@/admin/features/reports/api'
+import { salesIntervals } from '@/admin/features/reports/api'
+import { lastDays, rangeLabel } from '@/admin/features/reports/range'
 import type { BestSeller } from '@/admin/features/reports/types'
+import { DASHBOARD_PERIODS, type DashboardPeriod } from './periods'
 import type { LowStockBook } from './types'
 
 interface Kpi {
@@ -25,17 +27,19 @@ interface LowStockDto {
 }
 
 export const dashboardApi = {
-  async getOverview() {
-    const { from, to } = last30Days()
+  async getOverview(period: DashboardPeriod) {
+    const { from, to } = lastDays(period)
+    const { groupBy, days } = DASHBOARD_PERIODS[period]
     const [stats, intervals, recentOrders, topBooks, lowStock] = await Promise.all([
       http.get<SummaryDto>('/admin/dashboard/summary', { from, to }),
-      dailyIntervals(from, to, 3),
+      salesIntervals({ from, to, groupBy }, days),
       ordersApi.recent(5),
       http.get<BestSeller[]>('/admin/dashboard/top-selling', { from, to, limit: 5 }),
       http.get<LowStockDto[]>('/admin/dashboard/low-stock', { limit: 20 }),
     ])
 
     return {
+      period,
       periodLabel: rangeLabel(from, to),
       stats,
       sales: intervals.map((interval) => ({

@@ -19,18 +19,26 @@ npm run dev      # storefront http://localhost:3000, admin http://localhost:3000
 | Route | Màn hình (Figma) | Ghi chú |
 | --- | --- | --- |
 | `/login?role=admin` (trang của storefront, không thuộc router này) | – | Tab Admin của trang đăng nhập chung; mọi route admin tự chuyển về đây khi chưa đăng nhập |
-| `/` | 01 Dashboard | Tab Overview / Product insights |
-| `/books` | 02 Books · List | Tab Books / Categories / Authors |
-| `/books/new`, `/books/:id/edit` | 02a Add / 02b Edit | Dùng chung `BookForm` và dialog 02c Book details |
-| `/books/categories` | 03 Categories | Dùng chung editor 03a cho tạo mới và chỉnh sửa |
-| `/books/authors` | 03 Authors | Dùng chung editor 03b |
-| `/orders`, `/orders/:id` | 04 Orders → 04a Detail | Dialog 04b Update fulfillment |
-| `/customers`, `/customers/:id` | 05 Customers → 05a Detail | Trang chi tiết chỉ đọc |
-| `/inventory` | 06 Inventory | Dialog 06a Adjust stock |
-| `/reviews` | 07 Reviews | Dialog 07a duyệt review (Approve / Reject) |
-| `/promotions` | 08 Promotions | Dùng chung editor 08a |
-| `/reports` | 01 Reports | Tab Revenue / Orders / Best sellers |
-| `/settings` | 01 Settings | Tab My account / Store |
+| `/` | 01 Dashboard | Tab Overview / Product insights; chọn kỳ 7 / 30 / 90 ngày hoặc 12 tháng (`?period=`) |
+| `/books` | 02 Books · List | Tab Books / Categories / Authors / Publishers |
+| `/books/new`, `/books/:id/edit` | 02a Add / 02b Edit | Dùng chung `BookForm` và dialog 02c Book details; thẻ Gallery cho ảnh phụ |
+| `/books/categories` | 03 Categories | Dùng chung editor 03a cho tạo mới và chỉnh sửa; thứ tự trong shop, xóa hàng loạt |
+| `/books/authors` | 03 Authors | Dùng chung editor 03b; ảnh tác giả, xóa hàng loạt |
+| `/books/publishers` | – | Nhà xuất bản: tạo, sửa, xóa (chặn khi còn sách) |
+| `/orders`, `/orders/:id` | 04 Orders → 04a Detail | Dialog 04b Update fulfillment; nút **Print slip** in phiếu giao hàng |
+| `/return-requests`, `/return-requests/:id` | – | Duyệt / từ chối yêu cầu trả hàng, ảnh minh chứng |
+| `/complaints`, `/complaints/:id` | – | Khiếu nại: tab theo trạng thái, lọc loại, ảnh; trả lời khi giải quyết / từ chối |
+| `/messages`, `/messages/:id` | – | Tin từ form liên hệ: tab theo trạng thái, trả lời (không gửi email), đóng / mở lại |
+| `/blog`, `/blog/new`, `/blog/:id/edit` | – | Bài blog: soạn bằng HTML, xem trước trong iframe sandbox, ảnh bìa; nháp / xuất bản / lưu trữ |
+| `/customers`, `/customers/:id` | 05 Customers → 05a Detail | Chi tiết: ảnh, sửa tên/điện thoại, khóa (bắt buộc lý do) / mở khóa |
+| `/inventory` | 06 Inventory | Dialog 06a Adjust stock (đặt lại / cộng / trừ) |
+| `/inventory/imports`, `/inventory/imports/new`, `/inventory/imports/:id` | – | Phiếu nhập: danh sách, tạo (nhà cung cấp, dòng sách, giá nhập), chi tiết |
+| `/inventory/books/:id` | – | Lịch sử biến động tồn kho của một cuốn |
+| `/reviews` | 07 Reviews | Dialog 07a duyệt review (Approve / Reject); chọn nhiều dòng để duyệt / từ chối hàng loạt |
+| `/promotions` | 08 Promotions | Dùng chung editor 08a; nút Enable / Disable trên từng dòng |
+| `/reports` | 01 Reports | Khoảng ngày và gộp theo ngày / tuần / tháng (`?from=&to=&group=`); tab Revenue / Orders / Best sellers / Coupons; Export CSV |
+| `/audit-logs` | – | Nhật ký hoạt động admin: tìm, lọc loại đối tượng và ngày, xem giá trị trước / sau (chỉ đọc) |
+| `/settings` | 01 Settings | Tab My account (tên, điện thoại, ảnh, mật khẩu) / Store |
 
 ## Cấu trúc thư mục
 
@@ -77,6 +85,7 @@ router.tsx ── loader ──► features/x/loaders.ts ──► features/x/ap
 - **Trang danh sách.** Backend tìm kiếm, lọc, sắp xếp và phân trang; trạng thái nằm trên URL. Khai báo `ListSpec` trong `list.ts`; loader gọi `readListState` → `api.page(state)` → `pageRedirect`; trang truyền kết quả vào `<ServerListPanel>`. Ví dụ mẫu: `features/authors/` (đơn giản), `features/reviews/` (có tab và bộ lọc).
 - **Xóa.** `useDeleteConfirm(api.remove)` + `<ConfirmDialog>`; lỗi backend (vd. 409) hiện trong hộp thoại.
 - **Tìm nhanh** trên topbar: `layouts/admin-layout/global-search.tsx` + `features/search/` (`GET /admin/search`).
+- **Chuông thông báo** trên topbar: `layouts/admin-layout/notification-bell.tsx` + `features/notifications/` (`GET /admin/notifications`). Đếm đơn chờ xác nhận, yêu cầu trả hàng mới, khiếu nại mới, tin liên hệ mới, review chờ duyệt; mỗi dòng mở danh sách đã lọc. Tải lại khi chuyển trang, sau mỗi thao tác ghi và mỗi 60 giây; không có trạng thái đã đọc.
 - **Dialog chỉnh sửa.** Bọc `<Dialog>` quanh một component form con. Dialog chỉ mount nội dung khi mở, nên form luôn khởi tạo lại từ dữ liệu mới. Khi cùng một dialog dùng cho cả tạo mới và chỉnh sửa, dùng `useEditorDialog()`.
 - **Trạng thái và badge.** Khai báo `StatusConfig` trong `constants.ts` của feature (vd. `FULFILLMENT_STATUS`) rồi dùng `<StatusBadge status config />`. Không hard-code nhãn hay màu trong page.
 - **Màu sắc.** Chỉ dùng token trong `admin.css` (`bg-brand-600`, `text-ink-muted`, `border-line`...), không viết mã hex trong component.

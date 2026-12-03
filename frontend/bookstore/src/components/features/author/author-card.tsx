@@ -1,7 +1,23 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { Author } from "@/types/book";
 
-export function AuthorAvatar({ name, className = "size-16 text-lg" }: { name: string; className?: string }) {
+interface AuthorAvatarProps {
+  name: string;
+  photoUrl?: string;
+  className?: string;
+}
+
+/** A person's photo, or their initials. Used for authors and for the signed-in member. */
+export function AuthorAvatar({ name, photoUrl, className = "size-16 text-lg" }: AuthorAvatarProps) {
+  // data: is the preview of a photo that has been picked but not uploaded yet.
+  if (photoUrl && /^(https?:\/\/|data:image\/)/i.test(photoUrl)) {
+    return (
+      <span className={`relative shrink-0 overflow-hidden rounded-full bg-accent-soft ${className}`}>
+        <Image src={photoUrl} alt={`Portrait of ${name}`} fill sizes="96px" unoptimized className="object-cover" />
+      </span>
+    );
+  }
   const initials = name
     .split(/\s+/)
     .filter((part) => /^[A-Za-zÀ-ỹ]/.test(part))
@@ -23,7 +39,7 @@ export function AuthorCard({ author, bookCount = author.bookCount }: { author: A
       href={`/authors/${author.id}`}
       className="flex gap-4 rounded-sm border border-line bg-surface p-5 transition-colors hover:border-foreground/40"
     >
-      <AuthorAvatar name={author.name} />
+      <AuthorAvatar name={author.name} photoUrl={author.photoUrl} />
       <div className="min-w-0">
         <h3 className="font-serif text-lg leading-tight">{author.name}</h3>
         {author.bio && <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-muted">{author.bio}</p>}

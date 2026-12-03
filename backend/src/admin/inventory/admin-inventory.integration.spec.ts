@@ -9,7 +9,12 @@ import type { SettingsService } from '../../settings/settings.service';
 import { AdminDashboardService } from '../dashboard/admin-dashboard.service';
 import type { AdminReportsService } from '../reports/admin-reports.service';
 import { hasTestDb, openTestDb, resetDb, seed } from '../testing/test-db';
-import { AdjustStockDto, AdminInventoryQueryDto, CreateStockImportDto } from './admin-inventory.dto';
+import {
+  AdjustStockDto,
+  AdminInventoryQueryDto,
+  AdminStockImportQueryDto,
+  CreateStockImportDto,
+} from './admin-inventory.dto';
 import { AdminInventoryService } from './admin-inventory.service';
 
 const MISSING_ID = '00000000-0000-4000-8000-000000000000';
@@ -23,8 +28,15 @@ function adjust(type: AdjustStockDto['type'], quantity: number, note?: string): 
   return Object.assign(new AdjustStockDto(), { type, quantity, note });
 }
 
-function importOf(items: CreateStockImportDto['items']): CreateStockImportDto {
-  return Object.assign(new CreateStockImportDto(), { supplierName: 'NCC', items });
+function importOf(
+  items: CreateStockImportDto['items'],
+  header: { supplierName?: string; note?: string } = { supplierName: 'NCC' },
+): CreateStockImportDto {
+  return Object.assign(new CreateStockImportDto(), { ...header, items });
+}
+
+function importQuery(params: Partial<AdminStockImportQueryDto> = {}): AdminStockImportQueryDto {
+  return Object.assign(new AdminStockImportQueryDto(), params);
 }
 
 /** Chạy trên Postgres cục bộ (xem testing/test-db.ts); bỏ qua nếu không đặt ADMIN_TEST_DATABASE_URL. */
@@ -154,7 +166,7 @@ describe.skipIf(!hasTestDb)('AdminInventoryService on local Postgres', () => {
         ),
       ).rejects.toMatchObject({ status: 422 });
       expect(await stockOf(a)).toBe(1);
-      expect((await service.listImports(query())).meta.total).toBe(0);
+      expect((await service.listImports(importQuery())).meta.total).toBe(0);
     });
 
     it('concurrent imports of the same books in opposite order do not deadlock', async () => {
@@ -183,6 +195,100 @@ describe.skipIf(!hasTestDb)('AdminInventoryService on local Postgres', () => {
         items: [{ bookId: ids[0], quantity: 1, unitCost: 1_000_000_001 }],
       });
       expect(await validate(dto)).toHaveLength(1);
+    });
+  });
+
+  describe('import list', () => {
+    const line = (bookId: string, unitCost: number) => [{ bookId, quantity: 1, unitCost }];
+    const suppliers = async (params: Partial<AdminStockImportQueryDto>) =>
+      (await service.listImports(importQuery(params))).items.map((row) => row.supplierName);
+
+    it('searches supplier and note without accents and sorts by date or cost', async () => {
+      const a = await seed.book(ds, { title: 'A' });
+      await service.createImport(importOf(line(a, 300), { supplierName: 'Nhã Nam' }), adminId);
+      await service.createImport(importOf(line(a, 100), { supplierName: 'Fahasa', note: 'đợt tết' }), adminId);
+      await service.createImport(importOf(line(a, 200), {}), adminId);
+
+      expect(await suppliers({})).toEqual([null, 'Fahasa', 'Nhã Nam']);
+      expect(await suppliers({ sort: 'created_asc' })).toEqual(['Nhã Nam', 'Fahasa', null]);
+      expect(await suppliers({ sort: 'cost_desc' })).toEqual(['Nhã Nam', null, 'Fahasa']);
+      expect(await suppliers({ q: 'nha nam' })).toEqual(['Nhã Nam']);
+      expect(await suppliers({ q: 'dot tet' })).toEqual(['Fahasa']);
+      expect(await suppliers({ q: '%' })).toEqual([]);
+    });
+
+    it('trims supplier and note, saving blanks as null', async () => {
+      const a = await seed.book(ds, { title: 'A' });
+      const id = await service.createImport(importOf(line(a, 1), { supplierName: '  Kim Đồng ', note: '   ' }), adminId);
+      expect(await service.importDetail(id)).toMatchObject({ supplierName: 'Kim Đồng', note: null });
+    });
+
+    it('rejects a line that is not an object', async () => {
+      for (const items of [[null], [1], [[]]]) {
+        expect(await validate(plainToInstance(CreateStockImportDto, { items }))).not.toEqual([]);
+      }
+    });
+
+    it('still names the admin who was deleted since', async () => {
+      const a = await seed.book(ds, { title: 'A' });
+      const id = await service.createImport(importOf(line(a, 1)), adminId);
+      await ds.query('update users set deleted_at = now() where id = $1', [adminId]);
+
+      expect((await service.listImports(importQuery())).items[0].createdByName).toBe('Admin');
+      expect((await service.importDetail(id)).createdByName).toBe('Admin');
+      expect((await service.movements(a, query())).items[0].createdByName).toBe('Admin');
+    });
+  });
+
+  describe('one book', () => {
+    it('keeps stock and history readable after the book is soft-deleted', async () => {
+      const author = await seed.author(ds, 'Tô Hoài');
+      const id = await seed.book(ds, { title: 'Dế mèn', stock: 2, authors: [author] });
+      await service.adjust(id, adjust('increase', 1), adminId);
+      await ds.getRepository(Book).softDelete({ id });
+
+      expect(await service.book(id)).toMatchObject({
+        bookId: id,
+        title: 'Dế mèn',
+        stock: 3,
+        deleted: true,
+        authors: [{ id: author, name: 'Tô Hoài' }],
+      });
+      expect((await service.movements(id, query())).meta.total).toBe(1);
+    });
+
+    it('returns 404 for a book that never existed', async () => {
+      await expect(service.book(MISSING_ID)).rejects.toThrow(NotFoundException);
+      await expect(service.movements(MISSING_ID, query())).rejects.toThrow(NotFoundException);
+    });
+
+    it('labels each movement with the order, return or import behind it, newest first', async () => {
+      const id = await seed.book(ds, { title: 'A', stock: 10 });
+      const buyer = await seed.user(ds, 'Buyer', 'buyer@test.local');
+      const order = await seed.order(ds, {
+        bookId: id,
+        userId: buyer,
+        path: ['confirmed', 'shipping', 'delivered'],
+      });
+      const [request] = (await ds.query(
+        `insert into return_requests(order_id, user_id, reason, image_urls, seal_confirmed)
+         values ($1, $2, 'x', array['a'], true) returning id`,
+        [order.id, buyer],
+      )) as { id: string }[];
+      await ds.query(
+        `insert into stock_movements(book_id, type, quantity, stock_after, ref_type, ref_id)
+         values ($1, 'sale', -1, 9, 'order', $2), ($1, 'return', 1, 10, 'return', $3)`,
+        [id, order.id, request.id],
+      );
+      const importId = await service.createImport(importOf([{ bookId: id, quantity: 1, unitCost: 0 }]), adminId);
+      await service.adjust(id, adjust('decrease', 1), adminId);
+
+      expect((await service.movements(id, query())).items).toMatchObject([
+        { type: 'adjustment', refType: 'manual', refLabel: null },
+        { type: 'import', refId: importId, refLabel: 'NCC' },
+        { type: 'return', refId: request.id, refLabel: order.code },
+        { type: 'sale', refId: order.id, refLabel: order.code },
+      ]);
     });
   });
 

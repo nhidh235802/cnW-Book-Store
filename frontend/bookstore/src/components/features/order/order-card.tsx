@@ -51,6 +51,11 @@ export function OrderCard({ order }: { order: Order }) {
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-medium">{order.orderNumber}</span>
           <OrderStatusBadge status={order.status} />
+          {order.needsRefundForm && (
+            <span className={cn("rounded-full px-2.5 py-0.5 text-[11px] font-medium", PENDING)}>
+              Refund details needed
+            </span>
+          )}
         </div>
         <p className="mt-1 text-xs text-muted">
           Placed {formatDate(order.date)} · {itemCount} {itemCount === 1 ? "item" : "items"}

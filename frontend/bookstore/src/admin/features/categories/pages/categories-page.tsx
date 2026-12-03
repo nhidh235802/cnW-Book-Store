@@ -1,5 +1,6 @@
 import { useLoaderData } from 'react-router'
 import { ServerListPanel } from '@/admin/components/list/server-list-panel'
+import { useBulkDelete } from '@/admin/components/list/use-bulk-delete'
 import { Button } from '@/admin/components/ui/button'
 import { ConfirmDialog } from '@/admin/components/ui/confirm-dialog'
 import type { Column } from '@/admin/components/ui/data-table'
@@ -17,11 +18,18 @@ export function CategoriesPage() {
   const { rows, meta, state, lookups } = useLoaderData<typeof categoriesLoader>()
   const editor = useEditorDialog<CategoryRow>()
   const del = useDeleteConfirm<CategoryRow>(categoriesApi.remove)
+  const bulk = useBulkDelete({
+    rowIds: rows.map((category) => category.id),
+    remove: categoriesApi.bulkRemove,
+    noun: { one: 'category', many: 'categories' },
+    warning: "This cannot be undone. Categories that still have books or subcategories are kept.",
+  })
 
   const columns: Column<CategoryRow>[] = [
     { key: 'name', header: 'Category', render: (category) => category.name },
     { key: 'books', header: 'Books', className: 'w-24', render: (category) => category.bookCount },
     { key: 'parent', header: 'Parent', render: (category) => category.parentName ?? '—' },
+    { key: 'order', header: 'Shop order', className: 'w-28', render: (category) => category.sortOrder },
     {
       key: 'actions',
       header: 'Actions',
@@ -54,7 +62,10 @@ export function CategoriesPage() {
         searchPlaceholder="Search categories"
         sorts={CATEGORY_SORTS}
         filters={[{ key: 'level', label: 'Level', options: CATEGORY_LEVELS }]}
+        toolbar={bulk.toolbar}
+        selection={bulk.selection}
       />
+      {bulk.dialog}
       <CategoryEditor open={editor.isOpen} category={editor.item} lookups={lookups} onClose={editor.close} />
       <ConfirmDialog
         {...del.dialogProps}

@@ -1,6 +1,5 @@
 import {
   ConflictException,
-  ForbiddenException,
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -9,18 +8,15 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomBytes } from 'node:crypto';
 import { Brackets, Repository } from 'typeorm';
 import { toPage } from '../common/dto/page.dto';
+import { parseSort } from '../common/dto/sort';
+import { validationError } from '../common/errors';
 import {
   BlogPost,
   BlogPostStatus,
-  Book,
-  BookStatus,
-  ContentStatus,
   ContactMessage,
   ContactMessageStatus,
   NewsletterStatus,
   NewsletterSubscriber,
-  OrderStatus,
-  Review,
   SavedArticle,
   StaticPage,
 } from '../entities';
@@ -36,7 +32,42 @@ import {
   UpdateContactStatusDto,
   UpdateStaticPageDto,
 } from './content.dto';
-import { WriteReviewDto } from './review.dto';
+import { cleanBlogHtml, hasVisibleContent } from './sanitize';
+
+const ADMIN_POST_SORTS = {
+  created: 'p.createdAt',
+  published: 'p.publishedAt',
+  title: 'p.title',
+  views: 'p.viewCount',
+};
+
+/**
+ * Trạng thái được chuyển tới bằng `PATCH …/status`, tùy tin đã được trả lời hay chưa:
+ * đã trả lời thì chỉ còn `replied`/`closed`, chưa trả lời thì không thể là `replied`.
+ */
+const CONTACT_STATUSES = {
+  answered: [ContactMessageStatus.Replied, ContactMessageStatus.Closed],
+  unanswered: [
+    ContactMessageStatus.New,
+    ContactMessageStatus.InProgress,
+    ContactMessageStatus.Closed,
+  ],
+};
+
+const cleanTags = (tags: string[]) =>
+  tags.map((tag) => tag.trim()).filter(Boolean);
+
+/** Làm sạch HTML trước khi lưu; không còn gì để hiển thị thì từ chối. */
+function storedContent(html: string) {
+  const content = cleanBlogHtml(html);
+  if (!hasVisibleContent(content)) {
+    throw validationError(
+      'content',
+      'Nội dung không còn gì sau khi bỏ script và thẻ không được phép',
+    );
+  }
+  return content;
+}
 
 const tokenHash = (token: string) =>
   createHash('sha256').update(token).digest('hex');
@@ -45,8 +76,6 @@ const tokenHash = (token: string) =>
 export class ContentService {
   constructor(
     @InjectRepository(BlogPost) private readonly posts: Repository<BlogPost>,
-    @InjectRepository(Book) private readonly books: Repository<Book>,
-    @InjectRepository(Review) private readonly reviews: Repository<Review>,
     @InjectRepository(SavedArticle)
     private readonly saved: Repository<SavedArticle>,
     @InjectRepository(StaticPage)
@@ -56,52 +85,6 @@ export class ContentService {
     @InjectRepository(NewsletterSubscriber)
     private readonly subscribers: Repository<NewsletterSubscriber>,
   ) {}
-
-  async createReview(slug: string, dto: WriteReviewDto, userId: string) {
-    const book = await this.books.findOne({
-      where: { slug, status: BookStatus.Active },
-    });
-    if (!book) throw new NotFoundException('Không tìm thấy sách');
-    const [{ verified }] = (await this.reviews.manager.query(
-      `select exists (
-         select 1 from order_items oi
-         join orders o on o.id = oi.order_id
-         where oi.book_id = $1 and o.user_id = $2 and o.status in ($3, $4)
-       ) as verified`,
-      [book.id, userId, OrderStatus.Delivered, OrderStatus.Completed],
-    )) as { verified: boolean }[];
-    try {
-      const review = await this.reviews.save({
-        userId,
-        bookId: book.id,
-        rating: dto.rating,
-        title: dto.title?.trim() || null,
-        content: dto.content?.trim() || null,
-        imageUrls: dto.imageUrls ?? null,
-        isVerifiedPurchase: verified,
-        status: ContentStatus.Pending,
-      });
-      return {
-        id: review.id,
-        bookId: review.bookId,
-        rating: review.rating,
-        title: review.title,
-        content: review.content,
-        imageUrls: review.imageUrls ?? [],
-        isVerifiedPurchase: review.isVerifiedPurchase,
-        status: review.status,
-        createdAt: review.createdAt,
-      };
-    } catch (error) {
-      if (
-        (error as { driverError?: { code?: string } }).driverError?.code ===
-        '23505'
-      ) {
-        throw new ConflictException('Bạn đã gửi review cho sách này');
-      }
-      throw error;
-    }
-  }
 
   private blogQuery() {
     return this.posts
@@ -137,6 +120,14 @@ export class ContentService {
     };
   }
 
+  /** Dòng trả cho trang công khai: làm sạch lại, phòng bài được lưu trước khi có bước làm sạch. */
+  private publicRow(post: BlogPost) {
+    return {
+      ...this.blogRow(post, post.author),
+      content: cleanBlogHtml(post.content),
+    };
+  }
+
   private async listPosts(
     q: BlogListQueryDto,
     options: { featured?: boolean; popular?: boolean; admin?: boolean } = {},
@@ -162,18 +153,20 @@ export class ContentService {
         ),
       );
     }
-    if (options.popular)
+    if (options.admin && q instanceof AdminBlogListQueryDto) {
+      const order = parseSort(q.sort, ADMIN_POST_SORTS, {
+        column: 'p.createdAt',
+        dir: 'DESC',
+      });
+      qb.orderBy(order.column, order.dir, 'NULLS LAST');
+    } else if (options.popular) {
       qb.orderBy('p.viewCount', 'DESC').addOrderBy('p.publishedAt', 'DESC');
-    else qb.orderBy('p.publishedAt', 'DESC');
+    } else qb.orderBy('p.publishedAt', 'DESC');
     qb.addOrderBy('p.id', 'ASC').skip(q.skip).take(q.limit);
     const [items, total] = await qb.getManyAndCount();
     return toPage(
       items.map((p) =>
-        this.blogRow(
-          p,
-          (p as BlogPost & { author?: { id: string; fullName: string } })
-            .author,
-        ),
+        options.admin ? this.blogRow(p, p.author) : this.publicRow(p),
       ),
       total,
       q,
@@ -192,7 +185,7 @@ export class ContentService {
     return this.listPosts(q, { popular: true });
   }
 
-  async publicPost(slug: string) {
+  private async publishedPost(slug: string) {
     const post = await this.blogQuery()
       .where('p.slug = :slug AND p.status = :status', {
         slug,
@@ -200,14 +193,34 @@ export class ContentService {
       })
       .getOne();
     if (!post) throw new NotFoundException('Không tìm thấy bài viết');
+    return post;
+  }
+
+  /** Không đếm lượt xem: storefront lưu đệm kết quả này, xem `recordView`. */
+  async publicPost(slug: string) {
+    return this.publicRow(await this.publishedPost(slug));
+  }
+
+  /** Trình duyệt gọi mỗi lần một người đọc mở bài. */
+  async recordView(slug: string) {
+    const post = await this.publishedPost(slug);
     await this.posts.increment({ id: post.id }, 'viewCount', 1);
-    const refreshed = await this.blogQuery()
-      .where('p.id = :id', { id: post.id })
-      .getOneOrFail();
-    const author = (
-      refreshed as BlogPost & { author?: { id: string; fullName: string } }
-    ).author;
-    return this.blogRow(refreshed, author);
+    const { viewCount } = await this.posts.findOneByOrFail({ id: post.id });
+    return { slug, viewCount: Number(viewCount) };
+  }
+
+  async postStats() {
+    const rows = (await this.posts.manager.query(
+      'select status, count(*)::int as n from blog_posts group by status',
+    )) as { status: BlogPostStatus; n: number }[];
+    const count = (status: BlogPostStatus) =>
+      rows.find((r) => r.status === status)?.n ?? 0;
+    return {
+      total: rows.reduce((sum, r) => sum + r.n, 0),
+      draft: count(BlogPostStatus.Draft),
+      published: count(BlogPostStatus.Published),
+      archived: count(BlogPostStatus.Archived),
+    };
   }
 
   async adminPosts(q: AdminBlogListQueryDto) {
@@ -217,15 +230,12 @@ export class ContentService {
   async adminPost(id: string) {
     const post = await this.blogQuery().where('p.id = :id', { id }).getOne();
     if (!post) throw new NotFoundException('Không tìm thấy bài viết');
-    return this.blogRow(
-      post,
-      (post as BlogPost & { author?: { id: string; fullName: string } }).author,
-    );
+    return this.blogRow(post, post.author);
   }
 
-  private async savePost(post: Partial<BlogPost>) {
+  private async uniqueSlug<T>(write: () => Promise<T>) {
     try {
-      return await this.posts.save(post);
+      return await write();
     } catch (error) {
       if (
         (error as { driverError?: { code?: string } }).driverError?.code ===
@@ -239,34 +249,49 @@ export class ContentService {
 
   async createPost(dto: SaveBlogPostDto, adminId: string) {
     const status = dto.status ?? BlogPostStatus.Draft;
-    const saved = await this.savePost({
-      ...dto,
-      authorId: adminId,
-      status,
-      publishedAt: status === BlogPostStatus.Published ? new Date() : null,
-      tags: dto.tags?.map((tag) => tag.trim()).filter(Boolean) ?? [],
-    });
+    const content = storedContent(dto.content);
+    const saved = await this.uniqueSlug(() =>
+      this.posts.save({
+        ...dto,
+        content,
+        authorId: adminId,
+        status,
+        publishedAt: status === BlogPostStatus.Published ? new Date() : null,
+        tags: cleanTags(dto.tags ?? []),
+      }),
+    );
     return this.adminPost(saved.id);
   }
 
+  /**
+   * Chỉ ghi những field được gửi: ghi lại cả bản ghi đã đọc sẽ đè mất `view_count`
+   * của người đọc vừa mở bài.
+   */
   async updatePost(id: string, dto: UpdateBlogPostDto) {
-    const old = await this.posts.findOne({ where: { id } });
-    if (!old) throw new NotFoundException('Không tìm thấy bài viết');
-    const status = dto.status ?? old.status;
-    const publishedAt =
-      status === BlogPostStatus.Published
-        ? old.status === BlogPostStatus.Published
-          ? (old.publishedAt ?? new Date())
-          : new Date()
-        : null;
-    await this.savePost({
-      ...old,
-      ...dto,
-      id,
-      status,
-      publishedAt,
-      tags: dto.tags?.map((tag) => tag.trim()).filter(Boolean) ?? old.tags,
-    });
+    const sent = Object.fromEntries(
+      Object.entries(dto).filter(([, value]) => value !== undefined),
+    ) as UpdateBlogPostDto;
+    if (sent.content !== undefined) sent.content = storedContent(sent.content);
+    if (sent.tags) sent.tags = cleanTags(sent.tags);
+
+    await this.uniqueSlug(() =>
+      this.posts.manager.transaction(async (em) => {
+        const posts = em.getRepository(BlogPost);
+        const old = await posts.findOne({
+          where: { id },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!old) throw new NotFoundException('Không tìm thấy bài viết');
+        const status = sent.status ?? old.status;
+        const publishedAt =
+          status !== BlogPostStatus.Published
+            ? null
+            : old.status === BlogPostStatus.Published
+              ? (old.publishedAt ?? new Date())
+              : new Date();
+        await posts.update(id, { ...sent, status, publishedAt });
+      }),
+    );
     return this.adminPost(id);
   }
 
@@ -281,6 +306,8 @@ export class ContentService {
     const qb = this.saved
       .createQueryBuilder('s')
       .innerJoinAndSelect('s.post', 'p')
+      .leftJoin('p.author', 'a')
+      .addSelect(['a.id', 'a.fullName'])
       .where('s.userId = :userId', { userId })
       .andWhere('p.status = :status', { status: BlogPostStatus.Published })
       .orderBy('s.createdAt', 'DESC')
@@ -289,7 +316,7 @@ export class ContentService {
       .take(limit);
     const [rows, total] = await qb.getManyAndCount();
     return toPage(
-      rows.map((r) => ({ savedAt: r.createdAt, post: this.blogRow(r.post) })),
+      rows.map((r) => ({ savedAt: r.createdAt, post: this.publicRow(r.post) })),
       total,
       { page, limit },
     );
@@ -300,8 +327,17 @@ export class ContentService {
       where: { id: postId, status: BlogPostStatus.Published },
     });
     if (!post) throw new NotFoundException('Không tìm thấy bài viết');
-    await this.saved.upsert({ userId, postId }, ['userId', 'postId']);
+    await this.saved
+      .createQueryBuilder()
+      .insert()
+      .values({ userId, postId })
+      .orIgnore()
+      .execute();
     return { postId, saved: true };
+  }
+
+  async savedState(userId: string, postId: string) {
+    return { postId, saved: await this.saved.existsBy({ userId, postId }) };
   }
 
   async unsaveArticle(userId: string, postId: string) {
@@ -399,7 +435,7 @@ export class ContentService {
   async myContacts(userId: string, page: number, limit: number) {
     const [items, total] = await this.contacts.findAndCount({
       where: { userId },
-      order: { createdAt: 'DESC' },
+      order: { createdAt: 'DESC', id: 'ASC' },
       skip: (page - 1) * limit,
       take: limit,
     });
@@ -452,7 +488,7 @@ export class ContentService {
         ),
       );
     }
-    qb.orderBy('c.createdAt', 'DESC')
+    qb.orderBy('c.createdAt', q.sort === 'created_asc' ? 'ASC' : 'DESC')
       .addOrderBy('c.id', 'ASC')
       .skip(q.skip)
       .take(q.limit);
@@ -472,26 +508,77 @@ export class ContentService {
     return this.contactRow(contact);
   }
 
-  async updateContactStatus(id: string, dto: UpdateContactStatusDto) {
-    const contact = await this.contacts.findOne({ where: { id } });
-    if (!contact) throw new NotFoundException('Không tìm thấy liên hệ');
-    await this.contacts.update(id, { status: dto.status });
-    return this.adminContact(id);
+  async contactStats() {
+    const rows = (await this.contacts.manager.query(
+      'select status, count(*)::int as n from contact_messages group by status',
+    )) as { status: ContactMessageStatus; n: number }[];
+    const count = (status: ContactMessageStatus) =>
+      rows.find((r) => r.status === status)?.n ?? 0;
+    return {
+      total: rows.reduce((sum, r) => sum + r.n, 0),
+      new: count(ContactMessageStatus.New),
+      inProgress: count(ContactMessageStatus.InProgress),
+      replied: count(ContactMessageStatus.Replied),
+      closed: count(ContactMessageStatus.Closed),
+    };
   }
 
-  async replyContact(id: string, dto: ReplyContactDto, adminId: string) {
-    const contact = await this.contacts.findOne({ where: { id } });
-    if (!contact) throw new NotFoundException('Không tìm thấy liên hệ');
-    if (contact.status === ContactMessageStatus.Closed) {
-      throw new ForbiddenException('Không thể trả lời liên hệ đã đóng');
-    }
-    await this.contacts.update(id, {
-      adminReply: dto.reply.trim(),
-      repliedById: adminId,
-      repliedAt: new Date(),
-      status: ContactMessageStatus.Replied,
+  /** Khóa dòng rồi mới kiểm tra: trả lời và đổi trạng thái cùng lúc không để lại cặp mâu thuẫn. */
+  private async changeContact(
+    id: string,
+    change: (contact: ContactMessage) => Partial<ContactMessage>,
+  ) {
+    const previousStatus = await this.contacts.manager.transaction(
+      async (em) => {
+        const contacts = em.getRepository(ContactMessage);
+        const contact = await contacts.findOne({
+          where: { id },
+          lock: { mode: 'pessimistic_write' },
+        });
+        if (!contact) throw new NotFoundException('Không tìm thấy liên hệ');
+        const patch = change(contact);
+        await contacts.update(id, {
+          status: patch.status,
+          adminReply: patch.adminReply,
+          repliedById: patch.repliedById,
+          repliedAt: patch.repliedAt,
+        });
+        return contact.status;
+      },
+    );
+    return { previousStatus, contact: await this.adminContact(id) };
+  }
+
+  updateContactStatus(id: string, dto: UpdateContactStatusDto) {
+    return this.changeContact(id, (contact) => {
+      const allowed =
+        CONTACT_STATUSES[contact.adminReply ? 'answered' : 'unanswered'];
+      if (!allowed.includes(dto.status)) {
+        throw validationError(
+          'status',
+          contact.adminReply
+            ? 'Tin đã được trả lời nên chỉ có thể là replied hoặc closed'
+            : 'Tin chưa được trả lời nên không thể là replied',
+        );
+      }
+      return { status: dto.status };
     });
-    return this.adminContact(id);
+  }
+
+  replyContact(id: string, dto: ReplyContactDto, adminId: string) {
+    return this.changeContact(id, (contact) => {
+      if (contact.status === ContactMessageStatus.Closed) {
+        throw new ConflictException(
+          'Liên hệ đã đóng, mở lại trước khi trả lời',
+        );
+      }
+      return {
+        adminReply: dto.reply.trim(),
+        repliedById: adminId,
+        repliedAt: new Date(),
+        status: ContactMessageStatus.Replied,
+      };
+    });
   }
 
   async subscribe(email: string) {

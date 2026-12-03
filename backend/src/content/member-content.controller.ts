@@ -44,6 +44,19 @@ export class MemberContentController {
     return this.service.savedArticles(user.id, query.page, query.limit);
   }
 
+  @Get('saved-articles/:postId')
+  @ApiParam({ name: 'postId', format: 'uuid' })
+  @ApiOperation({ summary: 'Bài blog này đã được lưu chưa' })
+  @ApiData(SavedActionResponseDto, { description: 'Trạng thái lưu' })
+  @ApiErrors(E.unauthorized(), E.validation())
+  savedState(
+    @CurrentUser() user: AuthUser,
+    @Param('postId', new ParseUUIDPipe({ errorHttpStatusCode: 422 }))
+    postId: string,
+  ) {
+    return this.service.savedState(user.id, postId);
+  }
+
   @Post('saved-articles/:postId')
   @ApiParam({ name: 'postId', format: 'uuid' })
   @ApiOperation({ summary: 'Lưu bài blog' })

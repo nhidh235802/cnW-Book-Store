@@ -84,10 +84,13 @@ export class AdminComplaintsService {
   async detail(id: string) {
     const c = await this.baseQuery().where('c.id = :id', { id }).getOne();
     if (!c) throw new NotFoundException('Không tìm thấy khiếu nại');
+    // Một ảnh mất không được làm hỏng cả trang (admin vẫn phải trả lời được).
+    const evidence = await this.storage.availableEvidenceUrls(c.imageUrls);
     return {
       ...this.toRow(c),
       content: c.content,
-      imageUrls: await this.storage.evidenceUrls(c.imageUrls),
+      imageUrls: evidence.urls,
+      missingImages: evidence.missing,
       resolutionNote: c.resolutionNote,
       resolvedAt: c.resolvedAt,
       order: c.order ? { id: c.order.id, code: c.order.code, status: c.order.status } : null,
@@ -101,7 +104,8 @@ export class AdminComplaintsService {
     if (!ALLOWED_FROM[c.status].includes(dto.status)) {
       throw validationError('status', `Không thể chuyển từ ${c.status} sang ${dto.status}`);
     }
-    if (dto.status !== ComplaintStatus.InProgress && !dto.resolutionNote?.trim()) {
+    const note = dto.resolutionNote?.trim() || null;
+    if (dto.status !== ComplaintStatus.InProgress && !note) {
       throw validationError('resolutionNote', 'Bắt buộc nhập phản hồi khi hoàn tất hoặc từ chối');
     }
     const isFinal = dto.status === ComplaintStatus.Resolved || dto.status === ComplaintStatus.Rejected;
@@ -109,19 +113,19 @@ export class AdminComplaintsService {
       { id, status: c.status },
       {
         status: dto.status,
-        resolutionNote: dto.resolutionNote ?? c.resolutionNote,
+        resolutionNote: note ?? c.resolutionNote,
         resolvedAt: isFinal ? new Date() : c.resolvedAt,
       },
     );
     if (!result.affected) {
       throw new ConflictException('Khiếu nại vừa được người khác xử lý, tải lại và thử lại');
     }
-    if (isFinal && dto.resolutionNote) {
+    if (isFinal && note) {
       try {
         await this.mail.send('complaint-reply', c.user.email, {
           complaintCode: c.code,
           subject: c.subject,
-          reply: dto.resolutionNote,
+          reply: note,
         });
       } catch {
         // Email lỗi không làm hỏng thao tác.

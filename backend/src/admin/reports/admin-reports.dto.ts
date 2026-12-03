@@ -31,9 +31,15 @@ export class BestSellersQueryDto extends ReportRangeQueryDto {
   limit?: number;
 }
 
-export const EXPORT_REPORTS = ['revenue', 'orders-by-status', 'best-sellers'] as const;
+export const EXPORT_REPORTS = [
+  'revenue',
+  'orders-over-time',
+  'orders-by-status',
+  'best-sellers',
+  'coupons',
+] as const;
 
-export class ExportReportQueryDto extends ReportRangeQueryDto {
+export class ExportReportQueryDto extends BestSellersQueryDto {
   @ApiProperty({ enum: EXPORT_REPORTS })
   @IsIn(EXPORT_REPORTS)
   report: (typeof EXPORT_REPORTS)[number];

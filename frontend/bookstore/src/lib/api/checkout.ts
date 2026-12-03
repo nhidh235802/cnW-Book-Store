@@ -34,6 +34,16 @@ export function placeOrder(input: PlaceOrderInput) {
   return api.post<PlacedOrderDto>("/orders", input);
 }
 
+/** POST /orders/{orderNumber}/simulate-payment — test setups only. `token` is for guest orders. */
+export function simulatePayment(orderNumber: string, outcome: "success" | "fail", token?: string) {
+  return api.post<PlacedOrderDto>(`/orders/${encodeURIComponent(orderNumber)}/simulate-payment`, { outcome, token });
+}
+
+/** POST /orders/{orderNumber}/retry-payment — after a failed attempt, before the deadline. */
+export function retryPayment(orderNumber: string, token?: string) {
+  return api.post<PlacedOrderDto>(`/orders/${encodeURIComponent(orderNumber)}/retry-payment`, { token });
+}
+
 /** POST /orders/track (guest orders) */
 export async function trackOrder(orderNumber: string, email: string): Promise<TrackedOrder> {
   return toTrackedOrder(await api.post<TrackOrderDto>("/orders/track", { orderNumber, email }));
@@ -47,7 +57,8 @@ export function sendContactMessage(input: {
   subject: string;
   message: string;
 }) {
-  return api.post<unknown>("/contact", input);
+  // `accessToken` comes back only when the message was sent without signing in.
+  return api.post<{ id: string; accessToken?: string }>("/contact", input);
 }
 
 /** POST /newsletter/subscribe */

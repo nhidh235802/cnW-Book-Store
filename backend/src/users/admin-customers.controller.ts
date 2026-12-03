@@ -70,10 +70,10 @@ export class AdminCustomersAliasController {
   async update(@CurrentUser() admin: AuthUser, @Param('id', uuidPipe) id: string, @Body() dto: CustomerProfileUpdateDto, @Req() req: Request) {
     const user = await this.customer(id);
     const oldValues = { fullName: user.fullName, phone: user.phone };
-    user.fullName = dto.fullName; user.phone = dto.phone ?? null;
-    await this.users.save(user);
-    await this.audit.log({ adminId: admin.id, action: 'customer.update', entityType: 'user', entityId: id, oldValues, newValues: { fullName: user.fullName, phone: user.phone }, req });
-    return view(user);
+    const newValues = { fullName: dto.fullName, phone: dto.phone ?? null };
+    await this.users.setContact(id, newValues);
+    await this.audit.log({ adminId: admin.id, action: 'customer.update', entityType: 'user', entityId: id, oldValues, newValues, req });
+    return view(await this.customer(id));
   }
 
   @Patch(':id/status')

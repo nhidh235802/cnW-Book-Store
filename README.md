@@ -5,21 +5,25 @@ Website bán sách trực tuyến gồm trang mua sắm cho khách, trang quản
 ## Tính năng chính
 
 **Khách hàng**
-- Tìm, lọc và sắp xếp sách; duyệt theo danh mục và tác giả; xem đánh giá kèm ảnh
+- Tìm (có gợi ý khi gõ), lọc theo danh mục, tác giả, nhà xuất bản, giá, sao và sắp xếp sách; mục **Recommended for you** ở trang chủ và trang sách
+- Xem và viết đánh giá kèm ảnh; trang đánh giá toàn shop (`/reviews`)
 - Giỏ hàng cho cả khách vãng lai và thành viên, mã giảm giá cho thành viên
 - Đặt hàng COD hoặc chuyển khoản QR (khách vãng lai chỉ chuyển khoản); tra cứu đơn bằng mã đơn và email
 - Đăng ký xác thực email bằng OTP, quên mật khẩu
-- Tài khoản: đơn hàng, sổ địa chỉ, tài khoản ngân hàng, danh sách yêu thích, hồ sơ
+- Tài khoản: đơn hàng (xác nhận đã nhận, yêu cầu trả hàng, nhận hoàn tiền mô phỏng), lịch sử giao dịch, khiếu nại, đánh giá của tôi, tin nhắn đã gửi, bài viết đã lưu, sổ địa chỉ, tài khoản ngân hàng, yêu thích, hồ sơ và ảnh đại diện
 - Blog, liên hệ, đăng ký nhận tin
 
 **Quản trị (`/admin`)**
-- Dashboard và báo cáo doanh thu, đơn hàng, sách bán chạy
-- Quản lý sách, danh mục, tác giả; điều chỉnh tồn kho
-- Xử lý đơn hàng, xem khách hàng, duyệt đánh giá
-- Quản lý mã khuyến mãi, cấu hình cửa hàng
-- Tìm nhanh sách, đơn hàng, khách hàng
+- Dashboard và báo cáo (chọn khoảng ngày, gộp theo ngày/tuần/tháng, xuất CSV)
+- Quản lý sách (kèm bộ ảnh), danh mục, tác giả, nhà xuất bản
+- Tồn kho: điều chỉnh, phiếu nhập, lịch sử biến động
+- Xử lý đơn hàng (in phiếu giao), yêu cầu trả hàng, khiếu nại, tin liên hệ
+- Quản lý khách hàng (sửa, khóa/mở khóa), duyệt đánh giá, mã khuyến mãi, blog
+- Nhật ký hoạt động, cấu hình cửa hàng, tìm nhanh, chuông việc chờ xử lý
 
-> Chuyển khoản QR chưa tự động xác nhận thanh toán: đơn vẫn ở trạng thái chờ thanh toán.
+**Chưa có**
+- Webhook SePay: chuyển khoản thật chưa được tự động xác nhận, đơn vẫn chờ thanh toán (khi test có thể dùng thanh toán giả lập bên dưới).
+- Trang FAQ, Privacy, Terms mới là trang giữ chỗ. Hủy đăng ký nhận tin chưa có trang.
 
 ## Công nghệ
 
@@ -65,7 +69,11 @@ Các biến bắt buộc trong `backend/.env`:
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | Tạo bằng `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
 | `MAIL_HOST`, `MAIL_USER`, `MAIL_PASS`, `MAIL_FROM` | `MAIL_PASS` là App Password |
 
-Để đặt hàng bằng chuyển khoản, thêm `SEPAY_BANK` và `SEPAY_ACCOUNT` (chưa có trong `.env.example`).
+Để đặt hàng bằng chuyển khoản, điền `SEPAY_BANK` và `SEPAY_ACCOUNT`.
+
+Test trên máy mà chưa có SePay: đặt `PAYMENTS_SIMULATOR=true`. Đơn chuyển khoản sẽ hiện QR giữ chỗ cùng hai nút **Pay** và **Simulate fail**. Không bật khi nhận đơn thật.
+
+Tự hủy đơn hết hạn, hoàn kho đơn khách không nhận và tự hoàn tất đơn đã giao: đặt `ORDER_JOBS_ENABLED=true` (mặc định tắt). Job tác động lên **mọi đơn** trong database đang kết nối, kể cả đơn cũ đã quá hạn (đơn cũ không gửi email). Với database Supabase dùng chung, hãy thống nhất trong nhóm trước khi bật.
 
 API chạy tại `http://localhost:5000/api/v1`, tài liệu Swagger tại `http://localhost:5000/docs`.
 

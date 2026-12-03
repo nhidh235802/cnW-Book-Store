@@ -1,13 +1,66 @@
-// Account mutations and wishlist calls made from client components (User role).
+// Account, wishlist and recommendation calls made from client components.
 import type { Address, BankAccount, Order } from "@/types/order";
 import type { Book } from "@/types/book";
 import { api, browserRequest } from "./browser";
-import type { AddressDto, BankAccountDto, FavoriteDto, MemberOrderDto, UserProfileDto } from "./dto";
+import type {
+  AddressDto,
+  BankAccountDto,
+  BookSummaryDto,
+  ComplaintTypeDto,
+  FavoriteDto,
+  MemberComplaintDetailDto,
+  MemberOrderDetailDto,
+  MemberOrderDto,
+  MemberReturnDto,
+  MemberReviewDto,
+  UserProfileDto,
+} from "./dto";
 import { toAddress, toBook, toOrder } from "./mappers";
 
-/** PATCH /users/me */
-export function updateProfile(input: { fullName: string; phone: string | null; birthDate: string | null }) {
+/** PATCH /users/me. Send `avatarUrl` only when it changes: a new one must be your own upload, null removes it. */
+export function updateProfile(input: {
+  fullName: string;
+  phone: string | null;
+  birthDate: string | null;
+  avatarUrl?: string | null;
+}) {
   return api.patch<UserProfileDto>("/users/me", input);
+}
+
+/** POST /uploads/avatar — returns the public URL to save on the profile. */
+export async function uploadAvatar(file: File): Promise<string> {
+  const form = new FormData();
+  form.set("file", file);
+  return (await api.post<{ url: string }>("/uploads/avatar", form)).url;
+}
+
+// ---- Recommendations -------------------------------------------------------
+
+/** GET /recommendations: personal when signed in, popular books for guests. */
+export async function fetchRecommendations(limit: number): Promise<Book[]> {
+  return (await api.get<BookSummaryDto[]>("/recommendations", { limit })).map(toBook);
+}
+
+// ---- Blog ------------------------------------------------------------------
+
+/** GET /me/saved-articles/{postId} */
+export async function fetchArticleSaved(postId: string): Promise<boolean> {
+  return (await api.get<{ saved: boolean }>(`/me/saved-articles/${postId}`)).saved;
+}
+
+/** POST /me/saved-articles/{postId} (saving twice is fine). */
+export function saveArticle(postId: string) {
+  return api.post<unknown>(`/me/saved-articles/${postId}`);
+}
+
+/** DELETE /me/saved-articles/{postId} */
+export function unsaveArticle(postId: string) {
+  return api.delete<unknown>(`/me/saved-articles/${postId}`);
+}
+
+/** POST /blog/posts/{slug}/view — counts one read. */
+export function recordPostView(slug: string) {
+  return api.post<unknown>(`/blog/posts/${encodeURIComponent(slug)}/view`);
 }
 
 // ---- Addresses -------------------------------------------------------------
@@ -69,6 +122,69 @@ export async function fetchOrders(page: number, limit: number): Promise<{ orders
     orders: pages.flatMap((result) => result.data.map(toOrder)).slice(0, limit),
     total: pages[0].meta?.total ?? 0,
   };
+}
+
+/** POST /users/me/orders/{orderNumber}/complete — "I received it"; ends the right to return. */
+export function completeOrder(orderNumber: string) {
+  return api.post<MemberOrderDetailDto>(`/users/me/orders/${encodeURIComponent(orderNumber)}/complete`);
+}
+
+// ---- Returns and refunds ---------------------------------------------------
+
+/** POST /uploads/support-evidence — returns the private path to send with the request. */
+export async function uploadEvidence(file: File): Promise<string> {
+  const form = new FormData();
+  form.set("file", file);
+  return (await api.post<{ url: string }>("/uploads/support-evidence", form)).url;
+}
+
+/** POST /users/me/return-requests — returns the whole order. */
+export function createReturnRequest(input: { orderId: string; reason: string; imageUrls: string[] }) {
+  return api.post<MemberReturnDto>("/users/me/return-requests", { ...input, sealConfirmed: true });
+}
+
+/** POST /users/me/return-requests/{id}/refund — the (simulated) refund happens at once. */
+export function submitRefund(
+  returnId: string,
+  input: { bankName: string; bankAccountNumber: string; bankAccountName: string; saveAsDefault: boolean },
+) {
+  return api.post<MemberReturnDto>(`/users/me/return-requests/${encodeURIComponent(returnId)}/refund`, input);
+}
+
+// ---- Complaints ------------------------------------------------------------
+
+/** POST /users/me/complaints; `imageUrls` are the paths returned by `uploadEvidence`. */
+export function createComplaint(input: {
+  type: ComplaintTypeDto;
+  orderId?: string;
+  subject: string;
+  content: string;
+  imageUrls: string[];
+}) {
+  return api.post<MemberComplaintDetailDto>("/users/me/complaints", input);
+}
+
+// ---- Reviews ---------------------------------------------------------------
+
+/** The member's one review of this book, or null. */
+export async function fetchMyReview(bookId: string): Promise<MemberReviewDto | null> {
+  const { data } = await browserRequest<MemberReviewDto[]>("/users/me/reviews", { query: { bookId, limit: 1 } });
+  return data[0] ?? null;
+}
+
+/** POST /uploads/reviews — returns the public URL to send with the review. */
+export async function uploadReviewPhoto(file: File): Promise<string> {
+  const form = new FormData();
+  form.set("file", file);
+  return (await api.post<{ url: string }>("/uploads/reviews", form)).url;
+}
+
+/** POST /books/{bookId}/reviews; it stays hidden until an admin approves it. */
+export function createReview(
+  bookId: string,
+  input: { rating: number; title?: string; content?: string; imageUrls: string[] },
+) {
+  return api.post<MemberReviewDto>(`/books/${encodeURIComponent(bookId)}/reviews`, input);
 }
 
 // ---- Wishlist --------------------------------------------------------------

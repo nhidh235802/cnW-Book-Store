@@ -19,7 +19,9 @@ import { UserRole } from '../../entities';
 import {
   AdjustStockDto,
   AdminInventoryQueryDto,
+  AdminStockImportQueryDto,
   CreateStockImportDto,
+  InventoryBookDto,
   InventoryRowDto,
   InventoryStatsDto,
   StockImportDetailDto,
@@ -92,10 +94,13 @@ export class AdminInventoryController {
   }
 
   @Get('imports')
-  @ApiOperation({ summary: 'Danh sách phiếu nhập kho' })
+  @ApiOperation({
+    summary: 'Danh sách phiếu nhập kho',
+    description: 'Lọc `q` (nhà cung cấp/ghi chú); sort `created`/`cost` (mặc định mới nhất).',
+  })
   @ApiPaged(StockImportRowDto, 'Trang phiếu nhập')
   @ApiErrors(E.unauthorized(), E.forbidden(), E.validation({}))
-  listImports(@Query() query: PageQueryDto) {
+  listImports(@Query() query: AdminStockImportQueryDto) {
     return this.service.listImports(query);
   }
 
@@ -106,6 +111,16 @@ export class AdminInventoryController {
   @ApiErrors(E.unauthorized(), E.forbidden(), E.notFound('phiếu nhập'), E.validation({}))
   importDetail(@Param('id', uuidPipe) id: string) {
     return this.service.importDetail(id);
+  }
+
+  // Khai báo sau các route tĩnh (`stats`, `imports`) để không nuốt chúng.
+  @Get(':bookId')
+  @bookIdParam()
+  @ApiOperation({ summary: 'Tồn kho một sách (kể cả sách đã xóa mềm)' })
+  @ApiData(InventoryBookDto, { description: 'Tồn kho của sách' })
+  @ApiErrors(E.unauthorized(), E.forbidden(), E.notFound('sách'), E.validation({}))
+  book(@Param('bookId', uuidPipe) bookId: string) {
+    return this.service.book(bookId);
   }
 
   @Post(':bookId/adjustments')

@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import { IsEnum, IsIn, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 import { PageQueryDto } from '../../common/dto/page.dto';
 import { UserRole, UserStatus } from '../../entities';
@@ -34,7 +35,8 @@ export class UpdateUserStatusDto {
   @IsIn([UserStatus.Active, UserStatus.Locked])
   status: UserStatus.Active | UserStatus.Locked;
 
-  @ApiPropertyOptional({ description: 'Lý do, ghi vào nhật ký' })
+  @ApiPropertyOptional({ description: 'Lý do, ghi vào nhật ký (cắt khoảng trắng; để trống coi như không có)' })
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() || undefined : value))
   @IsOptional()
   @IsString()
   @MaxLength(500)

@@ -1,4 +1,5 @@
 import { pagingQuery, type ListState } from '@/admin/components/list/server-list'
+import type { BulkDeleteResult } from '@/admin/components/list/use-bulk-delete'
 import { http } from '@/admin/lib/http'
 import type { AuthorInput, AuthorRow } from './types'
 
@@ -15,7 +16,7 @@ function toRow({ bio, ...dto }: AuthorDto): AuthorRow {
   return { ...dto, biography: bio ?? '' }
 }
 
-/** PUT ghi đè cả bản ghi nên luôn gửi đủ, kể cả avatarUrl mà form không sửa. */
+/** PUT ghi đè cả bản ghi nên luôn gửi đủ. */
 function toBody(input: AuthorInput) {
   return { name: input.name, bio: input.biography || null, avatarUrl: input.avatarUrl }
 }
@@ -36,4 +37,7 @@ export const authorsApi = {
 
   /** 409 nếu tác giả còn sách. */
   remove: (id: string) => http.delete(`/admin/authors/${id}`),
+
+  /** 200 kể cả khi một số id lỗi — xem `failed`. */
+  bulkRemove: (ids: string[]) => http.post<BulkDeleteResult>('/admin/authors/bulk-action', { action: 'delete', ids }),
 }

@@ -4,6 +4,7 @@ import type { ListSpec, Option } from '@/admin/components/list/server-list'
 export const CATEGORY_SORTS: readonly Option[] = [
   { value: 'updated_desc', label: 'Recently updated' },
   { value: 'name_asc', label: 'Name A–Z' },
+  { value: 'order_asc', label: 'Shop order' },
   { value: 'books_desc', label: 'Most books' },
   { value: 'books_asc', label: 'Fewest books' },
 ]

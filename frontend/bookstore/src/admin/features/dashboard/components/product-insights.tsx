@@ -23,10 +23,12 @@ const LOW_STOCK_COLUMNS: Column<LowStockBook>[] = [
 interface ProductInsightsProps {
   topBooks: readonly BestSeller[]
   lowStockBooks: readonly LowStockBook[]
+  /** Vd. "Last 30 days": khoảng của bảng bán chạy. */
+  periodName: string
 }
 
 /** Tab "Product insights" trên Dashboard: sách bán chạy + sách sắp hết hàng. */
-export function ProductInsights({ topBooks, lowStockBooks }: ProductInsightsProps) {
+export function ProductInsights({ topBooks, lowStockBooks, periodName }: ProductInsightsProps) {
   return (
     <div className="grid gap-5 xl:grid-cols-2">
       <Card>
@@ -35,7 +37,7 @@ export function ProductInsights({ topBooks, lowStockBooks }: ProductInsightsProp
           columns={TOP_BOOK_COLUMNS}
           rows={topBooks}
           getRowKey={(book) => book.bookId}
-          emptyMessage="No completed orders in the last 30 days."
+          emptyMessage={`No completed orders in the ${periodName.toLowerCase()}.`}
         />
       </Card>
       <Card>

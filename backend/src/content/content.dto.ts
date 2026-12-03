@@ -1,19 +1,35 @@
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
   IsBoolean,
   IsEmail,
   IsEnum,
+  IsIn,
+  IsNotIn,
   IsOptional,
   IsString,
+  IsUrl,
   IsUUID,
   Matches,
   MaxLength,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 import { PageQueryDto } from '../common/dto/page.dto';
 import { BlogPostStatus, ContactMessageStatus } from '../entities';
+
+/** Cắt khoảng trắng hai đầu trước khi kiểm tra: chuỗi toàn dấu cách bị coi là rỗng. */
+const Trim = () =>
+  Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
+
+/** Không gửi thì bỏ qua; gửi `null` vẫn bị kiểm tra (khác `@IsOptional`). */
+const IfSent = () => ValidateIf((_, value) => value !== undefined);
+
+export const BLOG_SORTS = ['created', 'published', 'title', 'views'] as const;
+/** `GET /blog/posts/featured|popular` đã chiếm hai slug này. */
+const RESERVED_SLUGS = ['featured', 'popular'];
 
 export class BlogListQueryDto extends PageQueryDto {
   @ApiPropertyOptional({ maxLength: 100 })
@@ -40,10 +56,18 @@ export class AdminBlogListQueryDto extends BlogListQueryDto {
   @IsString()
   @MaxLength(100)
   q?: string;
+
+  @ApiPropertyOptional({
+    description: `\`<tên>_<asc|desc>\`, tên: ${BLOG_SORTS.join(', ')}. Mặc định \`created_desc\`.`,
+  })
+  @IsOptional()
+  @IsString()
+  sort?: string;
 }
 
 export class SaveBlogPostDto {
   @ApiProperty({ maxLength: 200 })
+  @Trim()
   @IsString()
   @MinLength(1)
   @MaxLength(200)
@@ -54,6 +78,7 @@ export class SaveBlogPostDto {
   @MinLength(1)
   @MaxLength(220)
   @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
+  @IsNotIn(RESERVED_SLUGS)
   slug: string;
 
   @ApiPropertyOptional()
@@ -62,14 +87,19 @@ export class SaveBlogPostDto {
   @MaxLength(1000)
   excerpt?: string | null;
 
-  @ApiProperty()
+  @ApiProperty({ maxLength: 50000, description: 'HTML; được làm sạch khi lưu' })
   @IsString()
   @MinLength(1)
+  @MaxLength(50000)
   content: string;
 
   @ApiPropertyOptional()
   @IsOptional()
-  @IsString()
+  @IsUrl({
+    require_tld: false,
+    require_protocol: true,
+    protocols: ['http', 'https'],
+  })
   @MaxLength(2048)
   coverImageUrl?: string | null;
 
@@ -80,7 +110,7 @@ export class SaveBlogPostDto {
   topic?: string | null;
 
   @ApiPropertyOptional({ type: [String], maxItems: 20 })
-  @IsOptional()
+  @IfSent()
   @IsArray()
   @ArrayMaxSize(20)
   @IsString({ each: true })
@@ -88,17 +118,32 @@ export class SaveBlogPostDto {
   tags?: string[];
 
   @ApiPropertyOptional({ enum: BlogPostStatus })
-  @IsOptional()
+  @IfSent()
   @IsEnum(BlogPostStatus)
   status?: BlogPostStatus;
 
   @ApiPropertyOptional()
-  @IsOptional()
+  @IfSent()
   @IsBoolean()
   isFeatured?: boolean;
 }
 
-export class UpdateBlogPostDto extends PartialType(SaveBlogPostDto) {}
+// skipNullProperties: false → `title: null` bị từ chối thay vì đi xuống DB thành lỗi 500.
+export class UpdateBlogPostDto extends PartialType(SaveBlogPostDto, {
+  skipNullProperties: false,
+}) {}
+
+export class BlogStatsDto {
+  @ApiProperty() total: number;
+  @ApiProperty() draft: number;
+  @ApiProperty() published: number;
+  @ApiProperty() archived: number;
+}
+
+export class BlogViewResponseDto {
+  @ApiProperty() slug: string;
+  @ApiProperty() viewCount: number;
+}
 
 export class BlogPostResponseDto {
   @ApiProperty() id: string;
@@ -121,6 +166,7 @@ export class BlogPostResponseDto {
 
 export class ContactMessageDto {
   @ApiProperty({ maxLength: 100 })
+  @Trim()
   @IsString()
   @MinLength(1)
   @MaxLength(100)
@@ -138,12 +184,14 @@ export class ContactMessageDto {
   phone?: string;
 
   @ApiProperty({ maxLength: 200 })
+  @Trim()
   @IsString()
   @MinLength(1)
   @MaxLength(200)
   subject: string;
 
   @ApiProperty({ maxLength: 5000 })
+  @Trim()
   @IsString()
   @MinLength(1)
   @MaxLength(5000)
@@ -211,6 +259,19 @@ export class AdminContactQueryDto extends PageQueryDto {
   @IsString()
   @MaxLength(100)
   q?: string;
+
+  @ApiPropertyOptional({ enum: ['created_desc', 'created_asc'] })
+  @IsOptional()
+  @IsIn(['created_desc', 'created_asc'])
+  sort?: 'created_desc' | 'created_asc';
+}
+
+export class ContactStatsDto {
+  @ApiProperty() total: number;
+  @ApiProperty() new: number;
+  @ApiProperty() inProgress: number;
+  @ApiProperty() replied: number;
+  @ApiProperty() closed: number;
 }
 
 export class UpdateContactStatusDto {
@@ -221,6 +282,7 @@ export class UpdateContactStatusDto {
 
 export class ReplyContactDto {
   @ApiProperty({ maxLength: 5000 })
+  @Trim()
   @IsString()
   @MinLength(1)
   @MaxLength(5000)

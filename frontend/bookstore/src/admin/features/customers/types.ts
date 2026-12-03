@@ -5,6 +5,7 @@ export interface Customer {
   name: string
   email: string
   phone: string | null
+  avatarUrl: string | null
   registeredAt: string
   status: CustomerStatus
 }
@@ -15,6 +16,12 @@ export interface CustomerRow extends Customer {
   completedCount: number
   totalSpent: number
   lastOrderAt: string | null
+}
+
+export interface CustomerInput {
+  fullName: string
+  /** null = xóa số điện thoại */
+  phone: string | null
 }
 
 /** Số khách theo trạng thái, thêm tổng ở `all` (cho các tab). */

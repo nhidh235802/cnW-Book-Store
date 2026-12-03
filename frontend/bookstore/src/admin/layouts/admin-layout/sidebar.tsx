@@ -8,11 +8,12 @@ import { NAV_GROUPS } from './nav-items'
 
 interface SidebarProps {
   adminName: string
+  adminAvatar: string | null
   /** Gọi khi bấm một mục menu (để đóng sidebar trên mobile). */
   onNavigate?: () => void
 }
 
-export function Sidebar({ adminName, onNavigate }: SidebarProps) {
+export function Sidebar({ adminName, adminAvatar, onNavigate }: SidebarProps) {
   return (
     <aside className="flex h-full w-64 flex-col bg-sidebar px-3 py-5 text-white">
       <div className="px-2">
@@ -46,7 +47,7 @@ export function Sidebar({ adminName, onNavigate }: SidebarProps) {
       </nav>
 
       <div className="mt-4 flex items-center gap-3 rounded-lg bg-sidebar-muted px-3 py-3">
-        <Avatar name={adminName} />
+        <Avatar name={adminName} src={adminAvatar} />
         <div className="min-w-0">
           <p className="truncate text-sm font-medium">{adminName}</p>
           <p className="truncate text-xs text-white/60">Administrator</p>

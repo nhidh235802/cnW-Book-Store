@@ -11,7 +11,7 @@ import { BestSellersQueryDto, ReportRangeQueryDto } from './admin-reports.dto';
 const CACHE_TTL_SECONDS = 180;
 const GROUP_BY_SQL = { day: 'day', week: 'week', month: 'month' } as const;
 
-/** A08 — Báo cáo doanh thu / đơn hàng / sản phẩm / coupon. Mọi GET (trừ export) cache Redis 180s. */
+/** A08 — Báo cáo doanh thu / đơn hàng / sản phẩm / coupon. Cache Redis 180s theo tham số. */
 @Injectable()
 export class AdminReportsService {
   constructor(
@@ -156,7 +156,7 @@ export class AdminReportsService {
          join orders o on o.id = cu.order_id
          where cu.released_at is null and o.created_at >= $1 and o.created_at < $2
          group by c.id, c.code, c.description, c.discount_type
-         order by used_count desc`,
+         order by used_count desc, c.code`,
         [from, to],
       )).map((r: Record<string, unknown>) => ({
         code: r.code,

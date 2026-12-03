@@ -5,6 +5,12 @@ import { PageQueryDto } from '../../common/dto/page.dto';
 const DATE_RULE = /^\d{4}-\d{2}-\d{2}$/;
 
 export class AdminAuditLogQueryDto extends PageQueryDto {
+  @ApiPropertyOptional({ description: 'Tìm theo tên/email admin, hành động hoặc id đối tượng' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  q?: string;
+
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()
   @IsUUID()

@@ -17,7 +17,8 @@ type Props = PageProps<"/checkout/confirmation/[orderNumber]">;
 async function OrderDetails({ params, searchParams }: Props) {
   const orderNumber = decodeURIComponent((await params).orderNumber);
   const { token } = await searchParams;
-  const order = await getOrderConfirmation(orderNumber, typeof token === "string" ? token : undefined);
+  const guestToken = typeof token === "string" ? token : undefined;
+  const order = await getOrderConfirmation(orderNumber, guestToken);
 
   if (!order) {
     return (
@@ -35,21 +36,31 @@ async function OrderDetails({ params, searchParams }: Props) {
   }
 
   const transfer = pendingTransfer(order);
+  // Only a bank transfer that was never paid gets an order cancelled.
+  const cancelled = order.status === "cancelled";
 
   return (
     <>
-      <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-foreground text-white">
-        <Icon name="check" size={24} />
-      </span>
-      <p className="eyebrow mt-6">Thank you</p>
-      <h1 className="mt-2 font-serif text-3xl">Your order is placed</h1>
+      {!cancelled && (
+        <>
+          <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-foreground text-white">
+            <Icon name="check" size={24} />
+          </span>
+          <p className="eyebrow mt-6">Thank you</p>
+        </>
+      )}
+      <h1 className="mt-2 font-serif text-3xl">{cancelled ? "Order cancelled" : "Your order is placed"}</h1>
       <p className="mt-4 text-sm leading-relaxed text-muted">
         Order <span className="font-medium text-foreground">{order.orderNumber}</span>.{" "}
-        {transfer ? "Please complete the bank transfer below." : "We’ll email you as it moves along."}
+        {cancelled
+          ? "It was not paid in time. If you have already paid, please contact us with this order number."
+          : transfer
+            ? "Please complete the bank transfer below."
+            : "We’ll email you as it moves along."}
       </p>
       {transfer && (
         <div className="mt-8">
-          <BankTransferCard transfer={transfer} />
+          <BankTransferCard transfer={transfer} token={guestToken} />
         </div>
       )}
       <div className="mt-8 grid gap-6 text-left sm:grid-cols-2">

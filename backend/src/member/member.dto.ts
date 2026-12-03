@@ -140,6 +140,10 @@ export class MemberReviewsQueryDto extends MemberPageDto {
   @IsOptional()
   @IsEnum(ContentStatus)
   status?: ContentStatus;
+  @ApiPropertyOptional({ format: 'uuid', description: 'Review của một sách' })
+  @IsOptional()
+  @IsUUID()
+  bookId?: string;
 }
 export class MemberComplaintsQueryDto extends MemberPageDto {
   @ApiPropertyOptional({ enum: ComplaintStatus })

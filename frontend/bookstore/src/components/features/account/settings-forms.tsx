@@ -1,13 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/common/button";
 import { Field } from "@/components/common/input";
+import { usePhotoUpload } from "@/components/common/photo-picker";
+import { AuthorAvatar } from "@/components/features/author/author-card";
 import { changePassword } from "@/lib/api/auth";
 import { errorMessage } from "@/lib/api/client";
 import { leaveTo } from "@/lib/auth/session";
-import { updateProfile } from "@/lib/api/me";
+import { updateProfile, uploadAvatar } from "@/lib/api/me";
 import { PASSWORD_HINT, PASSWORD_MAX_LENGTH, passwordProblem } from "@/lib/utils/password";
 import type { User } from "@/types/order";
 
@@ -39,9 +41,38 @@ function Status({ ok, error }: { ok?: string; error?: string }): ReactNode {
   return null;
 }
 
+const AVATAR_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const AVATAR_MAX_MEGABYTES = 2;
+
+/**
+ * The photo picked on the form but not saved yet: a new file, "remove", or null for no change.
+ * Nothing is uploaded until the profile is saved.
+ */
+type AvatarChange = { file: File; preview: string } | "remove" | null;
+
 /** PATCH /users/me. The email cannot be changed. */
 export function ProfileForm({ user }: { user: User }) {
   const router = useRouter();
+  const upload = usePhotoUpload(uploadAvatar);
+  const [savedAvatar, setSavedAvatar] = useState(user.avatarUrl);
+  const [avatar, setAvatar] = useState<AvatarChange>(null);
+  const [avatarError, setAvatarError] = useState<string>();
+  const shownAvatar = avatar === "remove" ? undefined : (avatar?.preview ?? savedAvatar);
+
+  function pickAvatar(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    // Lets the same file be picked again.
+    event.target.value = "";
+    if (!file) return;
+    if (!AVATAR_TYPES.includes(file.type) || file.size > AVATAR_MAX_MEGABYTES * 1024 * 1024) {
+      return setAvatarError(`The photo must be JPEG, PNG or WebP, up to ${AVATAR_MAX_MEGABYTES} MB.`);
+    }
+    setAvatarError(undefined);
+    const reader = new FileReader();
+    reader.onload = () => setAvatar({ file, preview: String(reader.result) });
+    reader.readAsDataURL(file);
+  }
+
   const { onSubmit, submitting, status } = useSubmit(async (form) => {
     const data = new FormData(form);
     const birthDate = String(data.get("birthDate") ?? "") || null;
@@ -49,11 +80,16 @@ export function ProfileForm({ user }: { user: User }) {
     if (birthDate && birthDate > new Date().toLocaleDateString("en-CA")) {
       throw new Error("Date of birth cannot be in the future.");
     }
-    await updateProfile({
+    const changed =
+      avatar === null ? {} : { avatarUrl: avatar === "remove" ? null : (await upload([avatar.file]))[0] };
+    const saved = await updateProfile({
       fullName: String(data.get("fullName") ?? "").trim(),
       phone: String(data.get("phone") ?? "").trim() || null,
       birthDate,
+      ...changed,
     });
+    setSavedAvatar(saved.avatarUrl ?? undefined);
+    setAvatar(null);
     router.refresh();
     return "Profile updated.";
   });
@@ -61,6 +97,39 @@ export function ProfileForm({ user }: { user: User }) {
   return (
     <form onSubmit={onSubmit} className="space-y-4 rounded-sm border border-line bg-surface p-6">
       <h2 className="font-serif text-xl">Profile</h2>
+      <div className="flex flex-wrap items-center gap-4">
+        <AuthorAvatar name={user.fullName} photoUrl={shownAvatar} />
+        {/* min-w-0: the native file input is wider than a 320px screen leaves room for. */}
+        <div className="min-w-0 space-y-2">
+          <label className="flex flex-col gap-1.5">
+            <span className="text-xs font-medium text-foreground">Profile photo</span>
+            <input
+              type="file"
+              accept={AVATAR_TYPES.join(",")}
+              disabled={submitting}
+              onChange={pickAvatar}
+              className="text-xs file:mr-3 file:border file:border-line file:bg-surface file:px-3 file:py-2 file:text-xs"
+            />
+          </label>
+          {shownAvatar && (
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => setAvatar(savedAvatar ? "remove" : null)}
+              className="text-xs text-muted underline underline-offset-4"
+            >
+              Remove photo
+            </button>
+          )}
+          {avatarError ? (
+            <p className="text-xs text-[#9a3a2a]">{avatarError}</p>
+          ) : (
+            <p className="text-xs text-muted">
+              JPEG, PNG or WebP, up to {AVATAR_MAX_MEGABYTES} MB. Applied when you save.
+            </p>
+          )}
+        </div>
+      </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Full name" name="fullName" defaultValue={user.fullName} maxLength={100} required />
         <Field label="Date of birth" name="birthDate" type="date" defaultValue={user.birthDate} />

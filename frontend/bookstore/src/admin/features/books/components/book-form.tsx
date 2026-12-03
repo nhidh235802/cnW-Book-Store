@@ -21,6 +21,7 @@ import { PUBLICATION_STATUS } from '../constants'
 import type { Book, BookDetails, BookInput } from '../types'
 import { BookDetailsDialog } from './book-details-dialog'
 import { CoverPicker } from './cover-picker'
+import { GalleryPicker } from './gallery-picker'
 
 interface BookFormProps {
   /** Không truyền = tạo mới; có = chỉnh sửa. */
@@ -43,6 +44,8 @@ export function BookForm({ book, options, submitLabel, pending, error, onSubmit 
   const [coverUrl, setCoverUrl] = useState(book?.coverUrl ?? null)
   const [details, setDetails] = useState<BookDetails>(book?.details ?? DEFAULT_BOOK_DETAILS)
   const [uploading, setUploading] = useState(false)
+  const [imageUrls, setImageUrls] = useState(book?.imageUrls ?? [])
+  const [addingImages, setAddingImages] = useState(false)
   const [detailsOpen, setDetailsOpen] = useState(false)
   const isEdit = book !== undefined
 
@@ -50,7 +53,7 @@ export function BookForm({ book, options, submitLabel, pending, error, onSubmit 
     const nextErrors = validateBookForm(form.values, details, links, isEdit)
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length === 0) {
-      onSubmit(toBookInput(form.values, details, links, coverUrl))
+      onSubmit(toBookInput(form.values, details, links, coverUrl, imageUrls))
     }
   }
 
@@ -135,6 +138,18 @@ export function BookForm({ book, options, submitLabel, pending, error, onSubmit 
               </CardBody>
             </Card>
 
+            <Card>
+              <CardHeader title="Gallery" />
+              <CardBody>
+                <GalleryPicker
+                  value={imageUrls}
+                  onChange={setImageUrls}
+                  uploading={addingImages}
+                  onUploadingChange={setAddingImages}
+                />
+              </CardBody>
+            </Card>
+
             <Button variant="secondary" className="w-full" onClick={() => setDetailsOpen(true)}>
               Additional book details
             </Button>
@@ -164,7 +179,7 @@ export function BookForm({ book, options, submitLabel, pending, error, onSubmit 
           <ButtonLink to={paths.books} variant="secondary">
             Cancel
           </ButtonLink>
-          <Button type="submit" disabled={pending || uploading}>
+          <Button type="submit" disabled={pending || uploading || addingImages}>
             {pending ? 'Saving…' : submitLabel}
           </Button>
         </Card>

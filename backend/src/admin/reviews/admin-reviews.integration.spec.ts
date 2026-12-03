@@ -34,7 +34,7 @@ describe.skipIf(!hasTestDb)('Review and complaint moderation on local Postgres',
     ds = await openTestDb();
     service = new AdminReviewsService(ds.getRepository(Review), mail);
     complaints = new AdminComplaintsService(ds.getRepository(Complaint), mail, {
-      evidenceUrls: async () => [],
+      availableEvidenceUrls: async () => ({ urls: [], missing: 0 }),
     } as unknown as StorageService);
   }, 30000);
 

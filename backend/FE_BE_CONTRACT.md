@@ -48,7 +48,7 @@ interface PagedResponse<T> {
 /** Phản hồi lỗi (mọi API). Dữ liệu sai → HTTP 422 + details. */
 interface ApiError {
   error: {
-    code: string;       // danh sách đầy đủ: docs/API.md mục 6 (VALIDATION_ERROR, INVALID_CREDENTIALS, INVALID_OTP, OTP_EXPIRED, INVALID_REFRESH_TOKEN, EMAIL_NOT_VERIFIED, ACCOUNT_LOCKED, ADMIN_ONLY, …)
+    code: string;       // danh sách đầy đủ: docs/API.md mục 6 (VALIDATION_ERROR, INVALID_CREDENTIALS, INVALID_OTP, OTP_EXPIRED, INVALID_REFRESH_TOKEN, EMAIL_NOT_VERIFIED, ACCOUNT_LOCKED, ADMIN_ONLY, CUSTOMER_ONLY, …)
     message: string;
     details?: { field: string; message: string }[];
   };
@@ -144,6 +144,7 @@ interface ResetPasswordRequest { email: string; otp: string; newPassword: string
 
 ```ts
 // POST /admin/auth/login  (body LoginRequest) -> AuthResponse; 403 { error: { code: 'ADMIN_ONLY' } } nếu không phải admin
+// POST /auth/login không nhận admin: 403 { error: { code: 'CUSTOMER_ONLY' } }
 // POST /admin/auth/refresh, POST /admin/auth/logout   (cookie riêng: admin_refresh_token)
 // Lỗi đăng nhập đáng chú ý: 403 error.code = 'EMAIL_NOT_VERIFIED' -> chuyển sang bước nhập OTP;
 //                           403 error.code = 'ACCOUNT_LOCKED'; 429 khi sai mật khẩu 5 lần (khóa 15 phút)

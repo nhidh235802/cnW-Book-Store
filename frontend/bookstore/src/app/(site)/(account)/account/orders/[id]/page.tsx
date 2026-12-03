@@ -10,7 +10,9 @@ import { OrderAutoRefresh } from "@/components/features/order/order-auto-refresh
 import { OrderStatusBadge } from "@/components/features/order/order-card";
 import { BankTransferCard } from "@/components/features/order/bank-transfer-card";
 import { OrderTimeline } from "@/components/features/order/order-timeline";
-import { getOrderByNumber } from "@/lib/api/account";
+import { OrderActions } from "@/components/features/order/order-actions";
+import { ReturnPanel } from "@/components/features/order/return-panel";
+import { getBankAccounts, getOrderByNumber, getReturnRequest } from "@/lib/api/account";
 import { formatDate } from "@/lib/utils/format-date";
 import { formatPrice } from "@/lib/utils/format-price";
 import { isOrderOpen } from "@/lib/utils/order-status";
@@ -21,6 +23,9 @@ export const metadata: Metadata = { title: "Order" };
 async function OrderDetailPageContent({ params }: { params: PageProps<"/account/orders/[id]">["params"] }) {
   const order = await getOrderByNumber((await params).id);
   if (!order) notFound();
+  const returnRequest = order.returnRequestId ? await getReturnRequest(order.returnRequestId) : undefined;
+  // Only needed to prefill the refund form.
+  const bankAccounts = order.needsRefundForm ? await getBankAccounts() : [];
 
   return (
     <section>
@@ -36,6 +41,16 @@ async function OrderDetailPageContent({ params }: { params: PageProps<"/account/
 
       <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
         <div className="space-y-6">
+          {returnRequest && <ReturnPanel request={returnRequest} bankAccounts={bankAccounts} />}
+          {(order.canComplete || order.canRequestReturn) && (
+            <OrderActions
+              orderId={order.orderId}
+              orderNumber={order.orderNumber}
+              canComplete={order.canComplete}
+              canRequestReturn={order.canRequestReturn}
+              returnDeadline={order.returnDeadline}
+            />
+          )}
           <ul className="divide-y divide-line rounded-sm border border-line bg-surface px-5">
             {order.items.map((item) => (
               <li key={item.bookId} className="flex items-center gap-4 py-4">
@@ -76,6 +91,12 @@ async function OrderDetailPageContent({ params }: { params: PageProps<"/account/
             <p className="eyebrow mb-2">Payment</p>
             <p className="text-sm">{order.paymentSummary}</p>
           </div>
+          <Link
+            href={`/account/complaints/new?order=${order.orderNumber}`}
+            className="inline-block text-xs text-muted underline underline-offset-4 hover:text-foreground"
+          >
+            Report a problem with this order
+          </Link>
         </div>
       </div>
     </section>

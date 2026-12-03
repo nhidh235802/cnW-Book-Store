@@ -37,6 +37,9 @@ export const promotionsApi = {
 
   update: (id: string, input: PromotionInput) => http.put(`/admin/coupons/${id}`, toBody(input)),
 
+  /** Bật / tắt mã mà không phải gửi lại cả form. */
+  setActive: (id: string, isActive: boolean) => http.patch(`/admin/coupons/${id}/status`, { isActive }),
+
   /** Chỉ xóa được mã chưa từng dùng; ngược lại backend trả 409. */
   remove: (id: string) => http.delete(`/admin/coupons/${id}`),
 }

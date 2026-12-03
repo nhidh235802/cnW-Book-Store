@@ -1,6 +1,7 @@
 import { pagingQuery, type ListState } from '@/admin/components/list/server-list'
 import type { SelectOption } from '@/admin/components/ui/form'
 import { http } from '@/admin/lib/http'
+import { uploadAdminImage } from '@/admin/lib/upload'
 import type { Book, BookInput, BookRow, PublicationStatus } from './types'
 
 interface Brief {
@@ -28,6 +29,7 @@ interface BookDetailDto extends BookRowDto {
   pageCount: number | null
   publishYear: number | null
   language: string
+  imageUrls: string[]
 }
 
 interface LookupsDto {
@@ -59,13 +61,14 @@ function toRow(dto: BookRowDto, lowStockThreshold: number): BookRow {
   }
 }
 
-/** PUT ghi đè cả bản ghi nên luôn gửi đủ mọi trường (trừ ảnh gallery: không gửi = giữ nguyên). */
+/** PUT ghi đè cả bản ghi nên luôn gửi đủ mọi trường. */
 function toBody({ details, ...input }: BookInput) {
   return {
     title: input.title,
     price: input.price,
     status: input.status,
     coverUrl: input.coverUrl,
+    imageUrls: input.imageUrls,
     authorIds: input.authorIds,
     categoryIds: input.categoryIds,
     publisherId: details.publisherId,
@@ -115,6 +118,7 @@ export const booksApi = {
       stock: dto.stock,
       status: dto.status,
       coverUrl: dto.coverUrl,
+      imageUrls: dto.imageUrls,
       details: {
         publisherId: dto.publisher?.id ?? null,
         publishYear: dto.publishYear,
@@ -150,9 +154,5 @@ export const booksApi = {
   update: (id: string, input: BookInput) => http.put(`/admin/books/${id}`, toBody(input)),
 
   /** Upload ảnh bìa, trả về URL để gửi kèm khi lưu sách. */
-  async uploadCover(file: File): Promise<string> {
-    const form = new FormData()
-    form.append('file', file)
-    return (await http.post<{ url: string }>('/admin/uploads/images', form)).url
-  },
+  uploadCover: uploadAdminImage,
 }

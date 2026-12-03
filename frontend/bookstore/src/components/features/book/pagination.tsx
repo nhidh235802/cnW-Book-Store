@@ -7,9 +7,11 @@ interface PaginationProps {
   totalPages: number;
   basePath: string;
   params: Record<string, string | undefined>;
+  /** Id of the element to land on, for a list lower down the page. */
+  hash?: string;
 }
 
-export function Pagination({ page, totalPages, basePath, params }: PaginationProps) {
+export function Pagination({ page, totalPages, basePath, params, hash }: PaginationProps) {
   if (totalPages <= 1) return null;
 
   function href(target: number) {
@@ -19,7 +21,7 @@ export function Pagination({ page, totalPages, basePath, params }: PaginationPro
     }
     if (target > 1) query.set("page", String(target));
     const qs = query.toString();
-    return qs ? `${basePath}?${qs}` : basePath;
+    return (qs ? `${basePath}?${qs}` : basePath) + (hash ? `#${hash}` : "");
   }
 
   const cell = "flex size-9 items-center justify-center rounded-[3px] border text-sm";

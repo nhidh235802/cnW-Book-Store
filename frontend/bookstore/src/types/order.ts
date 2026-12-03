@@ -76,6 +76,8 @@ export interface OrderTimelineStep {
 }
 
 export interface Order {
+  /** The API wants the id (not the number) to open a return request or a complaint. */
+  orderId: string;
   /** Orders are looked up by number everywhere in the storefront. */
   orderNumber: string;
   date: string;
@@ -83,9 +85,15 @@ export interface Order {
   total: number;
   shipToName: string;
   items: OrderItem[];
+  /** A return was approved and the customer still has to say where the money goes. */
+  needsRefundForm: boolean;
 }
 
 export interface OrderDetail extends Order {
+  canComplete: boolean;
+  canRequestReturn: boolean;
+  returnDeadline: string | null;
+  returnRequestId?: string;
   subtotal: number;
   shipping: number;
   discount: number;
@@ -97,6 +105,11 @@ export interface OrderDetail extends Order {
 }
 
 export interface BankTransfer {
+  orderNumber: string;
+  /** "failed": the last attempt did not go through and can be retried. */
+  status: "pending" | "failed";
+  /** Test setups only: show the buttons that fake the bank's answer. */
+  simulator: boolean;
   amount: number;
   reference: string;
   /** Null once the QR code has expired. */

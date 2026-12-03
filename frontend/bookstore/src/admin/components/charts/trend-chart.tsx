@@ -58,6 +58,14 @@ export function TrendChart({
 
   // Hiển thị tối đa ~8 nhãn trục X để không bị chồng chữ.
   const labelEvery = Math.ceil(points.length / 8)
+  // Điểm dày (vd. 90 ngày) thì chỉ vẽ chấm đang rê, và cột phải hẹp lại để không đè nhau.
+  const dense = columnWidth < 14
+  const barWidth = Math.max(1, Math.min(16, columnWidth - 2))
+  // Nhãn đều nhau, luôn có nhãn cuối; bỏ nhãn đứng quá gần nhãn cuối.
+  const lastIndex = points.length - 1
+  const hasLabel = (index: number) =>
+    index === lastIndex || (index % labelEvery === 0 && lastIndex - index >= labelEvery)
+
   const active = activeIndex === null ? null : { point: points[activeIndex], coord: coords[activeIndex] }
 
   return (
@@ -105,9 +113,9 @@ export function TrendChart({
             return (
               <rect
                 key={point.label}
-                x={coords[index].x - 8}
+                x={coords[index].x - barWidth / 2}
                 y={baseline - height}
-                width={16}
+                width={barWidth}
                 height={height}
                 fill={isLast ? 'var(--color-accent-soft)' : 'var(--color-neutral-bg)'}
               />
@@ -117,26 +125,29 @@ export function TrendChart({
         <path d={areaPath} fill={`url(#${gradientId})`} />
         <path d={linePath} fill="none" stroke={colors.line} strokeWidth={2} />
 
-        {coords.map((coord, index) => (
-          <circle
-            key={points[index].label}
-            cx={coord.x}
-            cy={coord.y}
-            r={index === activeIndex ? 5 : 4}
-            fill={colors.dot}
-            stroke={colors.dotStroke}
-            strokeWidth={1.5}
-          />
-        ))}
+        {coords.map((coord, index) =>
+          dense && index !== activeIndex ? null : (
+            <circle
+              key={points[index].label}
+              cx={coord.x}
+              cy={coord.y}
+              r={index === activeIndex ? 5 : 4}
+              fill={colors.dot}
+              stroke={colors.dotStroke}
+              strokeWidth={1.5}
+            />
+          ),
+        )}
 
         {/* Nhãn trục X */}
         {points.map((point, index) =>
-          index % labelEvery === 0 || index === points.length - 1 ? (
+          hasLabel(index) ? (
             <text
               key={point.label}
               x={coords[index].x}
               y={HEIGHT - 10}
-              textAnchor="middle"
+              // Cột hẹp thì nhãn cuối canh phải, nếu không sẽ bị cắt ở mép.
+              textAnchor={index === lastIndex && dense ? 'end' : 'middle'}
               className={cn('text-[11px]', index === activeIndex ? 'fill-ink font-semibold' : 'fill-ink-muted')}
             >
               {point.label}

@@ -44,6 +44,8 @@ export function BookFiltersPanel({ filters, facets, sort }: BookFiltersPanelProp
     current.minPrice ?? current.maxPrice,
     current.minRating,
     current.inStock,
+    current.authorId,
+    current.publisherId,
   ].filter((value) => value !== undefined).length;
 
   return (
@@ -87,6 +89,22 @@ export function BookFiltersPanel({ filters, facets, sort }: BookFiltersPanelProp
           ))}
         </Group>
 
+        <NameFilter
+          title="Authors"
+          name="authorId"
+          options={facets.authors}
+          chosen={current.authorId}
+          onChoose={(authorId) => update({ authorId })}
+        />
+
+        <NameFilter
+          title="Publishers"
+          name="publisherId"
+          options={facets.publishers}
+          chosen={current.publisherId}
+          onChoose={(publisherId) => update({ publisherId })}
+        />
+
         {facets.priceRange && (
           <Group title="Price range">
             <PriceRange
@@ -128,6 +146,37 @@ export function BookFiltersPanel({ filters, facets, sort }: BookFiltersPanelProp
         </Group>
       </div>
     </aside>
+  );
+}
+
+interface NameFilterProps {
+  title: string;
+  name: string;
+  options: BookFacets["authors"];
+  chosen: string | undefined;
+  onChoose: (id: string | undefined) => void;
+}
+
+/** A long list of names, one of which can be ticked. */
+function NameFilter({ title, name, options, chosen, onChoose }: NameFilterProps) {
+  if (options.length === 0) return null;
+  return (
+    <Group title={title}>
+      <div className="max-h-48 space-y-2.5 overflow-y-auto pr-1">
+        {options.map((option) => (
+          <Option
+            key={option.id}
+            type="checkbox"
+            name={name}
+            checked={chosen === option.id}
+            onSelect={(checked) => onChoose(checked ? option.id : undefined)}
+            count={option.count}
+          >
+            {option.name}
+          </Option>
+        ))}
+      </div>
+    </Group>
   );
 }
 

@@ -5,6 +5,7 @@ import {
   IsArray,
   IsIn,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -38,6 +39,19 @@ export class AdminInventoryQueryDto extends PageQueryDto {
   stockState?: 'in' | 'low' | 'out';
 
   @ApiPropertyOptional({ example: 'stock_asc', description: 'Tên: stock, title, updated' })
+  @IsOptional()
+  @Matches(/^[a-z_]+_(asc|desc)$/, { message: 'sort phải dạng <tên>_<asc|desc>' })
+  sort?: string;
+}
+
+export class AdminStockImportQueryDto extends PageQueryDto {
+  @ApiPropertyOptional({ description: 'Tìm theo nhà cung cấp hoặc ghi chú (không phân biệt dấu)' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  q?: string;
+
+  @ApiPropertyOptional({ example: 'created_desc', description: 'Tên: created, cost' })
   @IsOptional()
   @Matches(/^[a-z_]+_(asc|desc)$/, { message: 'sort phải dạng <tên>_<asc|desc>' })
   sort?: string;
@@ -96,6 +110,8 @@ export class CreateStockImportDto {
   @IsArray()
   @ArrayMinSize(1)
   @ArrayMaxSize(100)
+  // Chặn phần tử null/không phải object: ValidateNested bỏ qua null, service sẽ đọc `null.bookId` → 500.
+  @IsObject({ each: true })
   @ValidateNested({ each: true })
   @Type(() => ImportItemDto)
   items: ImportItemDto[];
@@ -132,6 +148,17 @@ export class InventoryRowDto {
   @ApiProperty() updatedAt: Date;
 }
 
+export class InventoryBookDto {
+  @ApiProperty({ format: 'uuid' }) bookId: string;
+  @ApiProperty() title: string;
+  @ApiProperty() slug: string;
+  @ApiProperty({ nullable: true }) coverUrl: string | null;
+  @ApiProperty() status: string;
+  @ApiProperty() stock: number;
+  @ApiProperty({ description: 'true: sách đã xóa mềm (không nhập/điều chỉnh được nữa)' }) deleted: boolean;
+  @ApiProperty({ type: [InventoryRefDto] }) authors: InventoryRefDto[];
+}
+
 export class StockMovementRowDto {
   @ApiProperty() id: string;
   @ApiProperty() type: string;
@@ -139,6 +166,8 @@ export class StockMovementRowDto {
   @ApiProperty() stockAfter: number;
   @ApiProperty({ nullable: true }) refType: string | null;
   @ApiProperty({ nullable: true, format: 'uuid' }) refId: string | null;
+  @ApiProperty({ nullable: true, description: 'order/return: mã đơn; import: tên nhà cung cấp' })
+  refLabel: string | null;
   @ApiProperty({ nullable: true }) note: string | null;
   @ApiProperty({ nullable: true }) createdByName: string | null;
   @ApiProperty() createdAt: Date;

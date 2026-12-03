@@ -3,12 +3,12 @@ import Link from "next/link";
 import { Icon } from "@/components/common/icon";
 import { PageHeader } from "@/components/common/section-header";
 import { BlogCard, BlogIllustration, BlogMeta } from "@/components/features/blog/blog-card";
-import { getBlogPosts, getFeaturedPost } from "@/lib/api/catalog";
+import { getBlogPosts, getFeaturedPost, getPopularPosts } from "@/lib/api/catalog";
 
 export const metadata: Metadata = { title: "The Literary Journal" };
 
 export default async function BlogsPage() {
-  const [featuredPost, posts] = await Promise.all([getFeaturedPost(), getBlogPosts(13)]);
+  const [featuredPost, posts, popular] = await Promise.all([getFeaturedPost(), getBlogPosts(13), getPopularPosts()]);
   const featured = featuredPost ?? posts[0];
   const rest = posts.filter((post) => post.id !== featured?.id).slice(0, 12);
 
@@ -42,6 +42,28 @@ export default async function BlogsPage() {
             <BlogCard key={post.id} post={post} />
           ))}
         </div>
+        {popular.length > 0 && (
+          <section aria-labelledby="most-read">
+            <h2 id="most-read" className="mb-4 font-serif text-2xl">
+              Most read
+            </h2>
+            <ol className="divide-y divide-line rounded-sm border border-line bg-surface px-5">
+              {popular.map((post, index) => (
+                <li key={post.id} className="flex gap-4 py-4">
+                  <span aria-hidden="true" className="font-serif text-2xl text-muted">
+                    {index + 1}
+                  </span>
+                  <div className="min-w-0">
+                    <BlogMeta post={post} />
+                    <Link href={`/blogs/${post.slug}`} className="mt-1 block font-serif text-lg hover:underline">
+                      {post.title}
+                    </Link>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
       </div>
     </>
   );

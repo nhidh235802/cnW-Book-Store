@@ -1,12 +1,13 @@
 import { pagingQuery, type ListState } from '@/admin/components/list/server-list'
 import { http } from '@/admin/lib/http'
-import type { Customer, CustomerCounts, CustomerRow, CustomerStatus } from './types'
+import type { Customer, CustomerCounts, CustomerInput, CustomerRow, CustomerStatus } from './types'
 
 interface UserDto {
   id: string
   email: string
   fullName: string
   phone: string | null
+  avatarUrl: string | null
   status: CustomerStatus
   createdAt: string
 }
@@ -21,6 +22,7 @@ function toCustomer(dto: UserDto): Customer {
     name: dto.fullName,
     email: dto.email,
     phone: dto.phone,
+    avatarUrl: dto.avatarUrl,
     registeredAt: dto.createdAt,
     status: dto.status,
   }
@@ -61,4 +63,10 @@ export const customersApi = {
     ])
     return { ...toCustomer(dto), ...stats }
   },
+
+  update: (id: string, input: CustomerInput) => http.put(`/admin/customers/${id}`, input),
+
+  /** Khóa thu hồi mọi phiên; mở khóa trả về `active` hoặc `unverified`. Lý do được ghi vào nhật ký. */
+  setStatus: (id: string, status: 'active' | 'locked', reason: string) =>
+    http.patch(`/admin/customers/${id}/status`, { status, reason: reason || undefined }),
 }

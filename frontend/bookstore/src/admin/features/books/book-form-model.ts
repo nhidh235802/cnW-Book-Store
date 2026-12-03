@@ -15,6 +15,8 @@ export const BOOK_LIMITS = {
   description: 20_000,
   /** Số tác giả / số danh mục tối đa của một sách. */
   links: 10,
+  /** Số ảnh gallery tối đa. */
+  images: 10,
 } as const
 
 // ---------- Form chính ----------
@@ -149,6 +151,7 @@ export function toBookInput(
   details: BookDetails,
   links: BookLinks,
   coverUrl: string | null,
+  imageUrls: string[],
 ): BookInput {
   return {
     title: values.title.trim(),
@@ -158,6 +161,7 @@ export function toBookInput(
     stock: Number(values.stock),
     status: values.status,
     coverUrl,
+    imageUrls,
     details,
   }
 }

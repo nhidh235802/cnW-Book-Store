@@ -30,7 +30,9 @@ function CategoryEditorForm({ category, lookups, onClose }: Omit<CategoryEditorP
     name: category?.name ?? '',
     slug: category?.slug ?? '',
     parentId: category?.parentId ?? '',
+    sortOrder: String(category?.sortOrder ?? 0),
   })
+  const [orderError, setOrderError] = useState<string>()
   // Khi tạo mới, slug tự sinh theo tên cho tới khi người dùng tự sửa slug.
   const [slugTouched, setSlugTouched] = useState(category !== null)
   const [nameError, setNameError] = useState<string>()
@@ -51,15 +53,17 @@ function CategoryEditorForm({ category, lookups, onClose }: Omit<CategoryEditorP
 
   async function handleSubmit() {
     const name = form.values.name.trim()
-    if (!name) {
-      setNameError('Name is required.')
-      return
-    }
+    const sortOrder = Number(form.values.sortOrder)
+    const validOrder = form.values.sortOrder.trim() !== '' && Number.isInteger(sortOrder) && sortOrder >= 0 && sortOrder <= 10000
+    setNameError(name ? undefined : 'Name is required.')
+    setOrderError(validOrder ? undefined : 'Enter a whole number from 0 to 10000.')
+    if (!name || !validOrder) return
     const input: CategoryInput = {
       name,
       // Tên toàn ký tự không Latinh cho slug rỗng: bỏ trường để backend tự sinh (hoặc giữ slug cũ).
       slug: slugify(form.values.slug || name) || undefined,
       parentId: form.values.parentId || null,
+      sortOrder,
     }
     if (await save.run(input)) onClose()
   }
@@ -94,6 +98,9 @@ function CategoryEditorForm({ category, lookups, onClose }: Omit<CategoryEditorP
           disabled={hasChildren}
           {...form.field('parentId')}
         />
+      </Field>
+      <Field label="Shop order" error={orderError} hint="Smaller numbers come first in the shop.">
+        <Input type="number" min={0} max={10000} step={1} {...form.field('sortOrder')} />
       </Field>
       {category && <p className="text-xs text-ink-muted">Updated {formatDate(category.updatedAt)}</p>}
       <FormError message={save.error} />

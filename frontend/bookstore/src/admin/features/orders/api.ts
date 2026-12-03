@@ -9,6 +9,7 @@ import type {
   OrderCounts,
   OrderDetail,
   OrderItem,
+  OrderReturn,
   PaymentMethod,
   PaymentStatus,
 } from './types'
@@ -36,11 +37,41 @@ interface OrderDetailDto extends OrderRowDto {
   discountAmount: number
   shippingFee: number
   couponCode: string | null
-  payment: { transferRef: string | null; gatewayTransactionId: string | null } | null
+  payment: {
+    amount: number
+    transferRef: string | null
+    qrCodeUrl: string | null
+    expiresAt: string | null
+    paidAt: string | null
+    gatewayTransactionId: string | null
+  } | null
+  returnRequest: OrderReturn | null
+  paidAt: string | null
+  confirmedAt: string | null
+  shippedAt: string | null
+  refusedAt: string | null
+  deliveredAt: string | null
+  completedAt: string | null
+  cancelledAt: string | null
+  returnedAt: string | null
 }
+
+/** Cột mốc thời gian của đơn và nhãn hiển thị. */
+const MILESTONES = [
+  ['createdAt', 'Placed'],
+  ['paidAt', 'Paid'],
+  ['confirmedAt', 'Confirmed'],
+  ['shippedAt', 'Shipped'],
+  ['refusedAt', 'Delivery refused'],
+  ['deliveredAt', 'Delivered'],
+  ['completedAt', 'Completed'],
+  ['cancelledAt', 'Cancelled'],
+  ['returnedAt', 'Returned'],
+] as const
 
 interface OrderHistoryDto {
   id: string
+  fromStatus: FulfillmentStatus | null
   toStatus: FulfillmentStatus
   actorType: 'user' | 'admin' | 'system'
   actorName: string | null
@@ -122,9 +153,22 @@ export const ordersApi = {
       discount: dto.discountAmount,
       shippingFee: dto.shippingFee,
       couponCode: dto.couponCode,
-      transactionId: dto.payment?.gatewayTransactionId ?? dto.payment?.transferRef ?? null,
+      payment: dto.payment && {
+        amount: dto.payment.amount,
+        transferRef: dto.payment.transferRef,
+        qrCodeUrl: dto.payment.qrCodeUrl,
+        expiresAt: dto.payment.expiresAt,
+        paidAt: dto.payment.paidAt,
+        transactionId: dto.payment.gatewayTransactionId,
+      },
+      returnRequest: dto.returnRequest,
+      milestones: MILESTONES.flatMap(([key, label]) => {
+        const at = dto[key]
+        return at ? [{ label, at }] : []
+      }).sort((a, b) => a.at.localeCompare(b.at)),
       history: history.map((event) => ({
         id: event.id,
+        from: event.fromStatus,
         status: event.toStatus,
         actor: event.actorName ?? ACTOR_LABELS[event.actorType],
         note: event.note,

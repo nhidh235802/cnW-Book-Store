@@ -119,11 +119,18 @@ export class StorageService {
     }
   }
 
-  /** Called only after authorizing access to the owning complaint/return request. */
-  async evidenceUrls(paths: string[] | null) {
-    return Promise.all(
+  /**
+   * Chỉ gọi sau khi đã kiểm tra quyền xem khiếu nại / yêu cầu trả hàng chứa ảnh.
+   * Một ảnh mất / không ký được không làm hỏng cả trang: trả các URL ký được và số ảnh thiếu.
+   */
+  async availableEvidenceUrls(paths: string[] | null) {
+    const results = await Promise.allSettled(
       (paths ?? []).map((path) => this.signedUrl('support-evidence', path)),
     );
+    const urls = results.flatMap((r) =>
+      r.status === 'fulfilled' ? [r.value] : [],
+    );
+    return { urls, missing: results.length - urls.length };
   }
 
   /** Cho bucket private: sinh Signed URL ngắn hạn (mặc định 30 phút). */

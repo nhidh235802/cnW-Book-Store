@@ -1,10 +1,13 @@
 import { useState } from 'react'
 import { Dialog, DialogActions } from '@/admin/components/ui/dialog'
 import { Field, Form, FormError, Input, Textarea } from '@/admin/components/ui/form'
+import { ImageUploadButton } from '@/admin/components/ui/image-upload-button'
 import { useAction } from '@/admin/hooks/use-action'
 import { useFormState } from '@/admin/hooks/use-form-state'
 import { formatDate } from '@/admin/lib/format'
+import { IMAGE_RULES } from '@/admin/lib/upload'
 import { authorsApi } from '../api'
+import { AuthorPhoto } from './author-photo'
 import type { Author, AuthorInput } from '../types'
 
 interface AuthorEditorProps {
@@ -29,6 +32,8 @@ function AuthorEditorForm({ author, onClose }: Omit<AuthorEditorProps, 'open'>) 
     biography: author?.biography ?? '',
   })
   const [nameError, setNameError] = useState<string>()
+  const [avatarUrl, setAvatarUrl] = useState(author?.avatarUrl ?? null)
+  const [uploading, setUploading] = useState(false)
   const save = useAction((input: AuthorInput) =>
     author ? authorsApi.update(author.id, input) : authorsApi.create(input),
   )
@@ -39,8 +44,8 @@ function AuthorEditorForm({ author, onClose }: Omit<AuthorEditorProps, 'open'>) 
       setNameError('Name is required.')
       return
     }
-    if (await save.run({ name, biography: form.values.biography.trim(), avatarUrl: author?.avatarUrl ?? null }))
-      onClose()
+    if (uploading) return
+    if (await save.run({ name, biography: form.values.biography.trim(), avatarUrl })) onClose()
   }
 
   return (
@@ -48,12 +53,32 @@ function AuthorEditorForm({ author, onClose }: Omit<AuthorEditorProps, 'open'>) 
       <Field label="Name" error={nameError}>
         <Input autoFocus maxLength={150} aria-invalid={nameError ? true : undefined} {...form.field('name')} />
       </Field>
+      <Field group label="Photo">
+        <div className="flex items-center gap-4">
+          <AuthorPhoto src={avatarUrl} name={form.values.name || 'Author'} size="lg" />
+          <div className="space-y-2">
+            <ImageUploadButton
+              label={avatarUrl ? 'Replace photo' : 'Upload photo'}
+              uploading={uploading}
+              onUploadingChange={setUploading}
+              onUploaded={setAvatarUrl}
+            />
+            {avatarUrl ? (
+              <button type="button" className="text-xs text-danger-fg hover:underline" onClick={() => setAvatarUrl(null)}>
+                Remove photo
+              </button>
+            ) : (
+              <p className="text-xs text-ink-muted">{IMAGE_RULES}</p>
+            )}
+          </div>
+        </div>
+      </Field>
       <Field label="Biography">
         <Textarea rows={5} {...form.field('biography')} />
       </Field>
       {author && <p className="text-xs text-ink-muted">Updated {formatDate(author.updatedAt)}</p>}
       <FormError message={save.error} />
-      <DialogActions onCancel={onClose} pending={save.pending} />
+      <DialogActions onCancel={onClose} pending={save.pending || uploading} />
     </Form>
   )
 }

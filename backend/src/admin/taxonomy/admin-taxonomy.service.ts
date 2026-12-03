@@ -15,6 +15,8 @@ import {
 
 /** `books` sắp theo số sách (cột tính `book_count` của truy vấn danh sách). */
 const SORTS = { name: 'd.name', created: 'd.createdAt', updated: 'd.updatedAt', books: 'book_count' };
+/** Chỉ danh mục có `sort_order` (thứ tự hiển thị trong shop). */
+const CATEGORY_SORTS = { ...SORTS, order: 'd.sortOrder' };
 
 type Kind = 'category' | 'author' | 'publisher';
 
@@ -56,7 +58,7 @@ export class AdminTaxonomyService {
     this.applyNameFilter(qb, q.q);
     if (q.level === 'top') qb.andWhere('d.parentId IS NULL');
     if (q.level === 'sub') qb.andWhere('d.parentId IS NOT NULL');
-    const { rows, total } = await this.listWithCounts(qb, q, { column: 'd.sortOrder', dir: 'ASC' }, 'd.name');
+    const { rows, total } = await this.listWithCounts(qb, q, { column: 'd.sortOrder', dir: 'ASC' }, 'd.name', CATEGORY_SORTS);
     return toPage(
       rows.map(({ entity, bookCount }) => this.toCategoryRow(entity, bookCount)),
       total,
@@ -123,8 +125,15 @@ export class AdminTaxonomyService {
     });
   }
 
+  /** Xóa danh mục con trước: chọn cả cha lẫn con thì cha mới xóa được. */
   async bulkDeleteCategories(ids: string[]) {
-    return this.bulkDelete(ids, (id) => this.deleteCategory(id));
+    const children = (await this.db.query(
+      'select id from categories where id = any($1::uuid[]) and parent_id is not null',
+      [ids],
+    )) as { id: string }[];
+    const first = new Set(children.map((c) => c.id));
+    const ordered = [...ids].sort((a, b) => Number(first.has(b)) - Number(first.has(a)));
+    return this.bulkDelete(ordered, (id) => this.deleteCategory(id));
   }
 
   // ---------- authors ----------
@@ -312,9 +321,10 @@ export class AdminTaxonomyService {
     q: TaxonomyQueryDto,
     fallback: SortOrder,
     tieBreaker: string,
+    sorts: Record<string, string> = SORTS,
   ) {
     const total = await qb.getCount();
-    const order = parseSort(q.sort, SORTS, fallback);
+    const order = parseSort(q.sort, sorts, fallback);
     qb.orderBy(order.column, order.dir).addOrderBy(tieBreaker, 'ASC').offset(q.skip).limit(q.limit);
     const { entities, raw } = await qb.getRawAndEntities();
     const rows = entities.map((entity, index) => ({

@@ -52,6 +52,8 @@ export interface AdminProfile {
   id: string
   email: string
   fullName: string
+  phone: string | null
+  avatarUrl: string | null
 }
 
 interface AuthResult {
@@ -155,7 +157,8 @@ async function toApiError(response: Response): Promise<ApiError> {
   }
 }
 
-async function send<T>(path: string, { method = 'GET', query, body }: RequestOptions = {}): Promise<Envelope<T>> {
+/** Gọi một lần; ném ApiError nếu backend từ chối. */
+async function call(path: string, { method = 'GET', query, body }: RequestOptions = {}): Promise<Response> {
   const headers = new Headers({ Accept: 'application/json' })
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
   const isForm = body instanceof FormData
@@ -175,16 +178,22 @@ async function send<T>(path: string, { method = 'GET', query, body }: RequestOpt
     )
   }
   if (!response.ok) throw await toApiError(response)
+  return response
+}
+
+async function send<T>(path: string, options?: RequestOptions): Promise<Envelope<T>> {
+  const response = await call(path, options)
   // DELETE có thể trả 204 / thân rỗng.
   const text = await response.text()
   return (text ? JSON.parse(text) : { data: undefined }) as Envelope<T>
 }
 
-async function request<T>(path: string, options?: RequestOptions): Promise<Envelope<T>> {
+/** Chạy một lời gọi cần đăng nhập: tự refresh một lần khi token hết hạn, mất phiên thì ném redirect. */
+async function withSession<T>(run: () => Promise<T>): Promise<T> {
   if (!(await session.restore())) throw redirectToLogin()
   const usedToken = accessToken
   try {
-    return await send<T>(path, options)
+    return await run()
   } catch (error) {
     if (!(error instanceof ApiError)) throw error
     // 403 giữa phiên = tài khoản không còn quyền admin (bị hạ quyền/khóa) → coi như hết phiên.
@@ -196,9 +205,11 @@ async function request<T>(path: string, options?: RequestOptions): Promise<Envel
     // Request khác vừa refresh xong thì dùng luôn token mới.
     const alreadyRenewed = accessToken !== null && accessToken !== usedToken
     if (!alreadyRenewed && !(await refreshSession())) throw redirectToLogin()
-    return send<T>(path, options)
+    return run()
   }
 }
+
+const request = <T>(path: string, options?: RequestOptions) => withSession(() => send<T>(path, options))
 
 /** Một trang kết quả từ danh sách phân trang của backend. */
 export interface Page<T> {
@@ -214,6 +225,8 @@ export const http = {
     const { data, meta } = await request<T[]>(path, { query })
     return { data, meta: meta ?? { page: 1, limit: data.length, total: data.length, totalPages: 1 } }
   },
+  /** Tải một file (vd. CSV), không phải envelope JSON. */
+  download: (path: string, query?: Query) => withSession(async () => (await call(path, { query })).blob()),
   delete: async <T = void>(path: string) => (await request<T>(path, { method: 'DELETE' })).data,
   post: async <T>(path: string, body?: unknown) => (await request<T>(path, { method: 'POST', body })).data,
   put: async <T>(path: string, body: unknown) => (await request<T>(path, { method: 'PUT', body })).data,

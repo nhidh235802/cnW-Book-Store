@@ -71,7 +71,7 @@ Hệ thống có 3 vai trò. Các mục đã loại khỏi phạm vi: 2FA, nhậ
 |---|---|---|---|---|
 | S01 | Gửi email bất đồng bộ | OTP, xác nhận đơn, đổi trạng thái, phản hồi khiếu nại | Hàng đợi BullMQ (Redis), thử lại khi lỗi, có giới hạn tốc độ. Email là kênh thông báo duy nhất | P1 |
 | S04 | Tính lại số liệu tổng hợp | Có review/yêu thích mới | Cập nhật `rating_avg`, `rating_count`, `favorite_count`. Đã làm bằng trigger trong CSDL (mục 4.9) | P1 |
-| S05 | Tính xu hướng gợi ý | Hằng ngày | Hoãn, làm sau bằng code JS (cùng M15); chưa có bảng lưu | P2 |
+| S05 | Tính xu hướng gợi ý | Hằng ngày | Không cần job: M15 tính ngay khi gọi `GET /recommendations`; chưa có bảng lưu | P2 |
 | S07 | Tự động hủy đơn banking hết hạn | 10 phút sau khi tạo đơn banking | BullMQ delayed job: `UPDATE orders SET status='cancelled' WHERE id=? AND status='pending_payment'`; nếu 0 rows thì skip (đã confirmed). Cộng lại stock + `stock_movements (cancel_release)` + hoàn lượt coupon + `payments.status='expired'` + `order_status_history` + email thông báo | P1 |
 | S08 | Tự hoàn kho đơn không nhận hàng | `refused_restock_days` (7 ngày) sau khi đơn vào `delivery_refused` | Job định kỳ: `UPDATE orders SET status='returned' WHERE id=? AND status='delivery_refused'`; nếu 0 rows thì skip. Cộng lại stock + `stock_movements (refused_return)`; COD: `payments` `pending` → `failed`; banking đã trả: `payments` giữ `success`, khách mất tiền; ghi `order_status_history` (system) + email | P1 |
 | S09 | Tự hoàn tất đơn đã giao | `return_window_days` (7 ngày) sau `delivered` mà không có yêu cầu trả hàng | `delivered` → `completed` (khách cũng có thể tự bấm hoàn tất sớm). Đơn guest chuyển `completed` ngay khi `delivered` | P1 |
@@ -147,7 +147,7 @@ Database chặn mọi bước chuyển sai thứ tự bằng trigger `trg_orders
 | Mã giảm giá | Luật cứng: chi tiêu tối thiểu, phương thức thanh toán (có thể trống), thời gian, tổng lượt, lượt mỗi người. Tăng `used_count` bằng UPDATE có điều kiện trong cùng transaction tạo đơn. Hoàn lượt coupon khi đơn banking tự hủy (`released_at = now()`, `used_count - 1`) |
 | Review | Mỗi người một review cho mỗi sách, không bắt buộc đã mua; hiển thị sau khi admin duyệt; nhãn Đã mua hàng tính lúc viết dựa trên đơn `delivered`/`completed` chứa sách đó; nhãn là snapshot |
 | Yêu thích | `favorites` lưu theo người dùng; `favorite_count` cập nhật bằng trigger; API sách trả thêm cờ `is_favorited` cho người đăng nhập |
-| Gợi ý | Hoãn, làm sau bằng code JS (xem M15); chưa có bảng riêng |
+| Gợi ý | `GET /recommendations` tính trực tiếp từ đơn mua và yêu thích (xem M15, không dùng lượt xem); chưa có bảng riêng |
 | Vai trò của Redis | Refresh token và phiên; OTP email (TTL 10 phút) và bộ đếm giới hạn; hàng đợi BullMQ (gửi email, delayed job auto-cancel); cache trang chủ và báo cáo |
 | Việc do code backend đảm nhiệm | Giới hạn 10 địa chỉ/người; tăng `view_count` có chống nhiễu; đổi địa chỉ mặc định trong một transaction; kiểm tra hạn trả hàng (`return_window_days`) và chủ đơn trước khi tạo yêu cầu; điền `reviewed_by`/`reviewed_at`/`returned_at` và các mốc thời gian của đơn; đối chiếu `payments` với `orders` trong cùng transaction; tính `refund_amount`; (trigger DB đã chặn bước chuyển sai, backend vẫn nên kiểm tra để trả lỗi rõ); tính nhãn Đã mua hàng; tăng `sold_count` khi chuyển `delivered`; xác thực chữ ký webhook Sepay |
 
@@ -700,7 +700,7 @@ npx supabase db push                   # áp dụng toàn bộ migration lên Su
 | Module | Trạng thái | API/luồng đã có |
 |---|---|---|
 | System và Auth | Hoàn tất | Health/settings; đăng ký, xác thực OTP, đăng nhập, refresh/logout, hồ sơ đang đăng nhập; cổng Auth Admin riêng |
-| Catalog public | Hoàn tất | 16 GET cho home, gợi ý tìm kiếm, sách, facets, danh mục, tác giả, nhà xuất bản và review đã duyệt |
+| Catalog public | Hoàn tất | 18 GET cho home, gợi ý tìm kiếm, gợi ý sách, sách, facets, danh mục, tác giả, nhà xuất bản và review đã duyệt |
 | Catalog Admin | Hoàn tất | CRUD sách, danh mục, tác giả, nhà xuất bản, lookups và upload ảnh sách |
 | Cart | Hoàn tất | 7 API giỏ hàng Guest/Member, cập nhật/xóa, merge và áp dụng coupon |
 | Checkout & Order | Hoàn tất phần quote/đặt/tra cứu | 5 route gồm payment methods, quote, tạo đơn, confirmation và tra cứu đơn Guest; QR banking được tạo với `expiresAt` |
@@ -715,18 +715,18 @@ npx supabase db push                   # áp dụng toàn bộ migration lên Su
 - `unique (user_id, book_id)` giới hạn một review mỗi Member/sách kể cả khi review đã bị từ chối. Không có API sửa/xóa.
 - Member đọc danh sách tại `GET /users/me/reviews` (có lọc status/sort) và chi tiết tại `GET /users/me/reviews/{id}`; chi tiết gồm lý do từ chối.
 - Admin xem thống kê/danh sách/chi tiết, duyệt hoặc từ chối qua `/admin/reviews`; từ chối cần lý do. Duyệt/từ chối được audit; từ chối gửi email `review-rejected`.
-- Public chỉ đọc review `approved` qua `GET /books/{slug}/reviews`; có lọc số sao, có ảnh, đã mua và phân trang. Trigger tính lại `rating_avg`/`rating_count` chỉ từ review đã duyệt.
+- Public đọc review `approved` toàn shop qua `GET /reviews`, hoặc theo sách qua `GET /books/{slug}/reviews`; có lọc số sao, có ảnh, đã mua và phân trang. Trigger tính lại `rating_avg`/`rating_count` chỉ từ review đã duyệt.
 
-**Route review cần hợp nhất:** hiện code đăng ký đồng thời `POST /books/:bookId/reviews` trong MemberModule và `POST /books/:slug/reviews` trong ContentModule. Hai route có cùng mẫu URL POST; route Content còn bỏ qua bước xác thực quyền sở hữu ảnh. API canonical là route Member dùng UUID. Cần gỡ/hợp nhất route Content trước khi coi gửi review là ổn định; xem ghi chú ở mục 5.20 `API.md`.
+**Route review (đã dọn 03/12/2026):** route trùng `POST /books/:slug/reviews` của ContentModule đã gỡ. Khi còn, nó được nạp trước nên chặn luôn route Member (gửi bằng UUID sách nhận 404). `src/routes.spec.ts` chặn việc khai báo trùng route.
 
 ### 8.2 Blog, trang tĩnh, liên hệ và newsletter
 
 | API | Trường dữ liệu chính | Nghiệp vụ |
 |---|---|---|
-| `POST /admin/blog/posts`, `PATCH /admin/blog/posts/{id}` | `title`, `slug`, `content`; tùy chọn `excerpt`, `coverImageUrl`, `topic`, `tags[]`, `status`, `isFeatured` | Admin tạo/cập nhật bài; status draft/published/archived. Xem công khai qua `GET /blog/posts`, `/featured`, `/popular`, `/{slug}` |
+| `POST /admin/blog/posts`, `PATCH /admin/blog/posts/{id}` | `title`, `slug`, `content`; tùy chọn `excerpt`, `coverImageUrl`, `topic`, `tags[]`, `status`, `isFeatured` | Admin tạo/cập nhật bài; status draft/published/archived. HTML được làm sạch khi lưu và khi đọc công khai. Xem công khai qua `GET /blog/posts`, `/featured`, `/popular`, `/{slug}`; lượt xem ghi bằng `POST /blog/posts/{slug}/view` |
 | `POST /admin/pages`, `PATCH /admin/pages/{id}` | `slug`, `title`, `content` | Admin cập nhật trang About/FAQ/chính sách; Guest đọc `GET /pages/{slug}` |
 | `POST /contact` | `name`, `email`, `subject`, `message`; `phone?` | Guest/Member gửi; Guest nhận token tra cứu, Member xem trong tài khoản |
-| `POST /admin/contact-messages/{id}/reply` | `reply` | Lưu phản hồi để người gửi xem trong hệ thống; không gửi email |
+| `POST /admin/contact-messages/{id}/reply` | `reply` | Lưu phản hồi để người gửi xem trong hệ thống; không gửi email. Tin `closed` phải mở lại trước. `replied` ⇒ có `admin_reply`; `new`/`in_progress` ⇒ chưa có |
 | `POST /newsletter/subscribe` | `email` | Đăng ký ngay, không gửi email xác nhận; trả token hủy |
 | `POST /newsletter/unsubscribe` | `token` | Hủy đăng ký; DB chỉ lưu hash token |
 | `/me/saved-articles` | `postId` trên POST/DELETE; `page`, `limit` trên GET | Member lưu bài blog; đây không phải tính năng lưu sách mua sau |
@@ -736,11 +736,11 @@ npx supabase db push                   # áp dụng toàn bộ migration lên Su
 | Hạng mục | Trạng thái / việc còn thiếu |
 |---|---|
 | Webhook SePay | Chưa có route nhận webhook, xác thực chữ ký và áp dụng kết quả giao dịch vào `payments`/`orders`. Để cuối theo quyết định nhóm |
-| S07 — hết hạn QR | Chưa có worker BullMQ tự hủy đơn banking, hoàn kho/coupon, cập nhật payment và lịch sử sau khi QR hết hạn |
-| S08 — không nhận hàng | Chưa có worker tự chuyển đơn `delivery_refused` quá hạn sang `returned` và hoàn kho |
-| S09 — tự hoàn tất | Chưa có worker chuyển đơn `delivered` sang `completed` sau hạn trả hàng nếu không có yêu cầu trả |
-| Thanh toán lại | Schema cho phép `failed → pending` trước `expires_at`, nhưng hiện chưa có API/service endpoint dành riêng; cần chốt khi triển khai payment/webhook |
-| Gợi ý (M15/S05) | P2, hoãn; chưa có endpoint và xử lý bằng thuật toán |
+| S07 — hết hạn QR | Đã có (03/12/2026), bật bằng `ORDER_JOBS_ENABLED`. Làm bằng quét định kỳ 30 giây thay cho một delayed job mỗi đơn: sống qua khởi động lại và Redis khác nhau; đơn có thể hủy trễ tối đa 30 giây, thanh toán vẫn tự kiểm tra `expires_at` |
+| S08 — không nhận hàng | Đã có (03/12/2026), cùng lượt quét |
+| S09 — tự hoàn tất | Đã có (03/12/2026), cùng lượt quét |
+| Thanh toán lại | Đã có (03/12/2026): `POST /orders/{orderNumber}/retry-payment` chuyển `failed → pending` trước `expires_at` |
+| Gợi ý (M15/S05) | Đã có (03/12/2026): `GET /recommendations`; chỉ dùng mua và yêu thích, không dùng lượt xem |
 | Tính năng ngoài phạm vi hiện tại | Thông báo trong ứng dụng, wishlist mở rộng/lưu sách mua sau, 2FA/Google Login, đọc thử và book requests không triển khai |
 
-Như vậy, backend đã hoàn tất phần lớn API nghiệp vụ và các màn quản trị. Phần lớn còn lại nằm ở xử lý thanh toán thực nhận và tự động hóa trạng thái đơn; route Review nêu ở mục 8.1 cần được dọn trước khi nhóm tích hợp FE.
+Như vậy, backend đã hoàn tất phần lớn API nghiệp vụ và các màn quản trị. Phần lớn còn lại nằm ở xử lý thanh toán thực nhận (webhook).

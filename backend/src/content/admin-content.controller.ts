@@ -31,7 +31,9 @@ import {
   AdminBlogListQueryDto,
   AdminContactQueryDto,
   BlogPostResponseDto,
+  BlogStatsDto,
   ContactMessageResponseDto,
+  ContactStatsDto,
   DeleteResponseDto,
   ReplyContactDto,
   SaveBlogPostDto,
@@ -65,6 +67,14 @@ export class AdminContentController {
   @ApiErrors(E.unauthorized(), E.forbidden(), E.validation())
   posts(@Query() query: AdminBlogListQueryDto) {
     return this.service.adminPosts(query);
+  }
+
+  @Get('blog/posts/stats')
+  @ApiOperation({ summary: 'Số bài blog theo trạng thái' })
+  @ApiData(BlogStatsDto, { description: 'Thống kê bài blog' })
+  @ApiErrors(E.unauthorized(), E.forbidden())
+  postStats() {
+    return this.service.postStats();
   }
 
   @Post('blog/posts')
@@ -265,6 +275,14 @@ export class AdminContentController {
     return this.service.adminContacts(query);
   }
 
+  @Get('contact-messages/stats')
+  @ApiOperation({ summary: 'Số tin liên hệ theo trạng thái' })
+  @ApiData(ContactStatsDto, { description: 'Thống kê tin liên hệ' })
+  @ApiErrors(E.unauthorized(), E.forbidden())
+  contactStats() {
+    return this.service.contactStats();
+  }
+
   @Get('contact-messages/:id')
   @idDoc()
   @ApiOperation({ summary: 'Chi tiết tin liên hệ' })
@@ -276,7 +294,11 @@ export class AdminContentController {
 
   @Patch('contact-messages/:id/status')
   @idDoc()
-  @ApiOperation({ summary: 'Cập nhật trạng thái xử lý tin liên hệ' })
+  @ApiOperation({
+    summary: 'Cập nhật trạng thái xử lý tin liên hệ',
+    description:
+      'Tin đã trả lời chỉ nhận `replied|closed`; tin chưa trả lời chỉ nhận `new|in_progress|closed`.',
+  })
   @ApiData(ContactMessageResponseDto, {
     description: 'Tin liên hệ đã cập nhật',
   })
@@ -292,14 +314,16 @@ export class AdminContentController {
     @CurrentUser() admin: AuthUser,
     @Req() req: Request,
   ) {
-    const before = await this.service.adminContact(id);
-    const contact = await this.service.updateContactStatus(id, dto);
+    const { previousStatus, contact } = await this.service.updateContactStatus(
+      id,
+      dto,
+    );
     await this.audit.log({
       adminId: admin.id,
       action: 'contact.status_update',
       entityType: 'contact_message',
       entityId: id,
-      oldValues: { status: before.status },
+      oldValues: { status: previousStatus },
       newValues: { status: contact.status },
       req,
     });
@@ -321,6 +345,7 @@ export class AdminContentController {
     E.forbidden(),
     E.notFound('liên hệ'),
     E.validation(),
+    E.conflict('Liên hệ đã đóng'),
   )
   async reply(
     @Param('id', uuidPipe) id: string,
@@ -328,14 +353,17 @@ export class AdminContentController {
     @CurrentUser() admin: AuthUser,
     @Req() req: Request,
   ) {
-    const before = await this.service.adminContact(id);
-    const contact = await this.service.replyContact(id, dto, admin.id);
+    const { previousStatus, contact } = await this.service.replyContact(
+      id,
+      dto,
+      admin.id,
+    );
     await this.audit.log({
       adminId: admin.id,
       action: 'contact.reply',
       entityType: 'contact_message',
       entityId: id,
-      oldValues: { status: before.status },
+      oldValues: { status: previousStatus },
       newValues: { status: contact.status, repliedAt: contact.repliedAt },
       req,
     });

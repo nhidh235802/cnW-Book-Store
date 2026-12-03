@@ -4,6 +4,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { DataSource, In } from 'typeorm';
 import {
   ActorType,
@@ -17,6 +18,7 @@ import { toPage } from '../common/dto/page.dto';
 import { paymentWindow } from '../checkout/checkout.service';
 import { SettingsService } from '../settings/settings.service';
 import { MailService } from '../mail/mail.service';
+import { paymentSimulatorEnabled } from '../payments/payments.config';
 import { MemberOrdersQueryDto, TransactionsQueryDto } from './member.dto';
 
 export function orderActions(
@@ -45,6 +47,7 @@ export class MemberOrdersService {
     private readonly db: DataSource,
     private readonly settings: SettingsService,
     private readonly mail: MailService,
+    private readonly config: ConfigService,
   ) {}
 
   async list(userId: string, q: MemberOrdersQueryDto) {
@@ -106,6 +109,7 @@ export class MemberOrdersService {
       expiresAt: p?.expiresAt ?? null,
       qrExpired,
       qrCodeUrl: qrExpired ? null : (p?.qrCodeUrl ?? null),
+      paymentSimulator: paymentSimulatorEnabled(this.config),
       deliveredAt: o.deliveredAt,
       completedAt: o.completedAt,
       items: o.items.map((i) => ({

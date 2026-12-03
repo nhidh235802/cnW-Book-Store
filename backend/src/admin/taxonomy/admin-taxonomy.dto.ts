@@ -35,7 +35,7 @@ export class TaxonomyQueryDto extends PageQueryDto {
 
   @ApiPropertyOptional({
     example: 'updated_desc',
-    description: 'Tên: name, created, updated, books (số sách) + `_asc|_desc`',
+    description: 'Tên: name, created, updated, books (số sách), riêng danh mục có thêm order (thứ tự shop) + `_asc|_desc`',
   })
   @IsOptional()
   @Matches(/^[a-z_]+_(asc|desc)$/, { message: 'sort phải dạng <tên>_<asc|desc>' })

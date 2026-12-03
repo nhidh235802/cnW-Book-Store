@@ -94,7 +94,7 @@ export function Newsletter() {
 
           <p className="mt-4 text-meta text-mist/70">
             No marketing noise or ephemeral promotions. Read our{" "}
-            <Link href="/about#privacy" className="underline hover:text-mist">
+            <Link href="/privacy" className="underline hover:text-mist">
               Privacy Charter
             </Link>
             . Unsubscribe with a single click at any time.

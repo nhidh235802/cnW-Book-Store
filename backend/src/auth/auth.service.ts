@@ -173,6 +173,10 @@ export class AuthService {
     if (scope === 'admin' && user.role !== UserRole.Admin) {
       throw forbidden(ErrorCode.AdminOnly, 'Tài khoản không có quyền quản trị');
     }
+    // Ngược lại, web khách không nhận admin: các route member chỉ cho role `user`.
+    if (scope === 'user' && user.role === UserRole.Admin) {
+      throw forbidden(ErrorCode.CustomerOnly, 'Tài khoản quản trị phải đăng nhập ở trang quản trị');
+    }
 
     await this.users.touchLogin(user.id);
     return this.authResult(user, await this.tokens.issuePair(user));
@@ -200,6 +204,10 @@ export class AuthService {
     // Vai trò lấy từ DB: bị hạ quyền thì token mới không còn quyền admin.
     if (scope === 'admin' && user.role !== UserRole.Admin) {
       throw unauthorized(ErrorCode.InvalidRefreshToken, 'Tài khoản không có quyền quản trị');
+    }
+    // Được cấp quyền admin, hoặc đã đăng nhập web khách từ trước: phiên khách kết thúc.
+    if (scope === 'user' && user.role === UserRole.Admin) {
+      throw unauthorized(ErrorCode.InvalidRefreshToken, 'Tài khoản quản trị không dùng web khách');
     }
     return this.authResult(user, await this.tokens.issuePair(user));
   }

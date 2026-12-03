@@ -31,20 +31,36 @@ BookDetails { publisherId: string|null; publishYear: number|null; pageCount: num
 BookRow     { id; slug; title; authorName; categoryName; price; salePrice: number|null; stock;
               lowStockThreshold; status; coverUrl: string|null; updatedAt }
 Book        { id; title; authorIds: string[]; categoryIds: string[]; price; stock; status;
-              coverUrl: string|null; details: BookDetails }
+              coverUrl: string|null; imageUrls: string[]; details: BookDetails }
 BookInput = Omit<Book,'id'>
 StockLevel = 'in_stock'|'low_stock'|'out_of_stock'        // derived, books/constants.ts
 
 // categories
-Category       { id; name; slug; parentId: string|null; updatedAt }
+Category       { id; name; slug; parentId: string|null; sortOrder; updatedAt }
 CategoryRow    extends Category { parentName: string|null; bookCount }
 CategoryLookup { id; name; parentId: string|null }
-CategoryInput  = Pick<Category,'name'|'parentId'> & { slug?: string }
+CategoryInput  = Pick<Category,'name'|'parentId'|'sortOrder'> & { slug?: string }
+
+// publishers
+Publisher      { id; name; slug; bookCount; updatedAt }
+PublisherInput { name; slug?: string }
+
+// blog
+PostStatus = 'draft'|'published'|'archived'
+PostInput  { title; slug; excerpt: string|null; content; coverImageUrl: string|null; topic: string|null;
+             tags: string[]; status: PostStatus; isFeatured }
+Post extends PostInput { id; viewCount; publishedAt: string|null; createdAt }
+
+// messages
+MessageStatus  = 'new'|'in_progress'|'replied'|'closed'
+ContactMessage { id; userId: string|null; name; email; phone: string|null; subject; message; status;
+                 adminReply: string|null; repliedAt: string|null; createdAt }
 
 // customers
 CustomerStatus = 'active'|'unverified'|'locked'
-Customer    { id; name; email; phone: string|null; registeredAt; status }
+Customer    { id; name; email; phone: string|null; avatarUrl: string|null; registeredAt; status }
 CustomerRow extends Customer { orderCount; completedCount; totalSpent; lastOrderAt: string|null }
+CustomerInput { fullName; phone: string|null }   // PUT /admin/customers/{id}
 
 // dashboard
 LowStockBook = Pick<BookRow,'id'|'title'|'stock'|'lowStockThreshold'>
@@ -52,6 +68,14 @@ LowStockBook = Pick<BookRow,'id'|'title'|'stock'|'lowStockThreshold'>
 // inventory
 InventoryRow   { id; title; authorName; categoryName; stock; lowStockThreshold; updatedAt }
 InventoryStats { all; low; out }
+AdjustmentType  = 'increase'|'decrease'|'set'
+StockBook       { id; title; authorName; stock }
+StockBookDetail extends StockBook { deleted }
+MovementType    = 'import'|'sale'|'cancel_release'|'return'|'refused_return'|'adjustment'
+StockMovement   { id; type; quantity; stockAfter; reference: {label; to}|null; note; createdByName; createdAt }
+StockImportRow  { id; supplierName; note; totalCost; itemCount; createdByName; createdAt }
+StockImport extends StockImportRow { items: {bookId; title; quantity; unitCost}[] }
+StockImportInput { supplierName; note; items: {bookId; quantity; unitCost}[] }
 
 // orders
 FulfillmentStatus = 'pending_payment'|'pending_confirmation'|'confirmed'|'shipping'|
@@ -62,9 +86,27 @@ PaymentMethod     = 'cod'|'banking'
 Order       { id; code; customerId: string|null; customerName; customerEmail; placedAt;
               itemCount; total; status; paymentStatus; paymentMethod }
 OrderItem   { bookId; title; unitPrice; quantity; lineTotal }
-OrderEvent  { id; status; actor; note: string|null; at }
+OrderEvent  { id; from: FulfillmentStatus|null; status; actor; note: string|null; at }
+OrderPayment { amount; transferRef: string|null; qrCodeUrl: string|null; expiresAt: string|null;
+               paidAt: string|null; transactionId: string|null }
+OrderReturn  { id; status: ReturnStatus; refundAmount: number|null; createdAt }
 OrderDetail extends Order { items; recipient: {name; phone; address}; customerNote: string|null;
-              subtotal; discount; shippingFee; couponCode: string|null; transactionId: string|null; history }
+              subtotal; discount; shippingFee; couponCode: string|null; payment: OrderPayment|null;
+              returnRequest: OrderReturn|null; milestones: {label; at}[]; history }
+
+// returns
+ReturnStatus  = 'requested'|'approved'|'rejected'|'completed'
+ReturnRequest { id; status; orderId; orderCode; customerId; customerName; customerEmail; reason;
+                orderTotal; subtotal; discount; refundAmount: number|null; createdAt; reviewedAt: string|null }
+ReturnDetail extends ReturnRequest { imageUrls: string[]; missingImages; sealConfirmed; adminNote: string|null;
+                bank: {name; number; holder}|null; refundedAt: string|null; items }
+
+// complaints
+ComplaintStatus = 'new'|'in_progress'|'resolved'|'rejected'
+ComplaintType   = 'order'|'product'|'payment'|'service'|'other'
+Complaint { id; code; type; subject; status; customerId; customerName; customerEmail; orderCode: string|null; createdAt }
+ComplaintDetail extends Complaint { content; imageUrls: string[]; missingImages; reply: string|null;
+                resolvedAt: string|null; order: {id; code; status: FulfillmentStatus}|null }
 FulfillmentUpdate { status: AdminTargetStatus; note }
 
 // promotions
@@ -75,9 +117,23 @@ Promotion   { id; code; description; discountType; discountValue; maxDiscount: n
               usageLimit: number|null; perUserLimit; usedCount; isActive; status; updatedAt }
 PromotionInput = Omit<Promotion,'id'|'usedCount'|'status'|'updatedAt'>
 
-// reports
+// reports (range.ts: GroupBy = 'day'|'week'|'month'; DateRange {from; to}; ReportRange extends DateRange {groupBy})
 ReportInterval { label; axisLabel; orders; revenue }
+ReportSummary  { totalRevenue; completedOrders; totalOrders; averageOrderValue; newCustomers;
+                 bankingExpiredRate: number|null; pendingRefundAmount }
+OrderStatusCounts = Record<FulfillmentStatus, number>
 BestSeller     { bookId; title; quantitySold; revenue }
+CouponUse      { code; description: string|null; discountType; usedCount; totalDiscount }
+ExportReport   = 'revenue'|'orders-over-time'|'orders-by-status'|'best-sellers'|'coupons'
+
+// audit (sent as the backend answers)
+AuditEntry { id; adminName: string|null; adminEmail: string|null; action; entityType; entityId: string|null;
+             oldValues: Record<string,unknown>|null; newValues: Record<string,unknown>|null;
+             ip: string|null; userAgent: string|null; createdAt }
+
+// notifications
+PendingItem { label; to; count }
+PendingWork { total; items: PendingItem[] }
 
 // reviews
 ReviewStatus = 'pending'|'approved'|'rejected'
@@ -86,7 +142,8 @@ Review { id; title; body; bookTitle; customerName; customerEmail; isVerifiedPurc
          reviewedByName: string|null; reviewedAt: string|null }
 
 // settings
-AdminAccount   { fullName; email }
+AdminAccount   { fullName; email; phone: string|null; avatarUrl: string|null }
+ProfileInput   { fullName; phone: string|null; avatarUrl?: string|null }   // admin: PATCH /users/me
 PasswordChange { currentPassword; newPassword }
 StoreSettings  { shippingFee; lowStockThreshold; returnWindowDays; bankingQrTtlMinutes; refusedRestockDays }
 ```
@@ -99,19 +156,43 @@ List pages also use `*Counts` types (`Record<status | 'all', number>`) for tab n
 AuthorDto     { id; name; bio: string|null; avatarUrl: string|null; bookCount; updatedAt }
 BookRowDto    { id; title; slug; price; salePrice: number|null; coverUrl: string|null; status; stock;
                 publisher: Brief|null; authors: Brief[]; categories: Brief[]; updatedAt }   // Brief {id; name}
-BookDetailDto extends BookRowDto { description: string|null; pageCount: number|null; publishYear: number|null; language }
+BookDetailDto extends BookRowDto { description: string|null; pageCount: number|null; publishYear: number|null; language;
+                imageUrls: string[] }
 LookupsDto    { categories; authors: Brief[]; publishers: Brief[] }
 BulkResult    { succeeded; failed: {id; reason}[] }
-UserDto       { id; email; fullName; phone: string|null; status; createdAt }   // customer rows add the purchase stats
+UserDto       { id; email; fullName; phone: string|null; avatarUrl: string|null; status; createdAt }   // customer rows add the purchase stats
 InventoryRowDto   { bookId; title; stock; authors; categories; lowStockThreshold; updatedAt }
 InventoryStatsDto { totalBooks; lowStock; outOfStock }
+BookStockDto  { bookId; title; stock; authors; deleted }
+MovementDto   { id; type; quantity; stockAfter; refType; refId; refLabel; note; createdByName; createdAt }
+                // stock imports are used as sent: StockImportRow / StockImport
 OrderRowDto   { id; code; status; paymentMethod; paymentStatus;
                 customer?: { userId: string|null; fullName: string|null; email };
                 recipientName; itemCount; totalAmount; createdAt }
 OrderDetailDto extends OrderRowDto { items; recipientPhone; shipAddressLine; note: string|null; subtotal;
                 discountAmount; shippingFee; couponCode: string|null;
-                payment: { transferRef: string|null; gatewayTransactionId: string|null } | null }
-OrderHistoryDto { id; toStatus; actorType: 'user'|'admin'|'system'; actorName: string|null; note: string|null; createdAt }
+                payment: { amount; transferRef: string|null; qrCodeUrl: string|null; expiresAt: string|null;
+                           paidAt: string|null; gatewayTransactionId: string|null } | null;
+                returnRequest: OrderReturn|null; paidAt; confirmedAt; shippedAt; refusedAt; deliveredAt;
+                completedAt; cancelledAt; returnedAt }          // timestamps: string|null
+OrderHistoryDto { id; fromStatus: FulfillmentStatus|null; toStatus; actorType: 'user'|'admin'|'system';
+                  actorName: string|null; note: string|null; createdAt }
+ReturnRowDto    { id; status; reason; refundAmount: number|null; sealConfirmed; createdAt; reviewedAt: string|null;
+                  order: {id; code; totalAmount; subtotal; discountAmount}; user: {id; fullName; email} }
+ReturnDetailDto extends ReturnRowDto { imageUrls: string[]; missingImages; adminNote: string|null;
+                  bankName: string|null; bankAccountNumber: string|null; bankAccountName: string|null;
+                  refundTransferredAt: string|null; items }
+ComplaintRowDto { id; code; type; subject; status; user: {id; fullName; email}; orderCode: string|null; createdAt }
+ComplaintDetailDto extends ComplaintRowDto { content; imageUrls: string[]; missingImages;
+                  resolutionNote: string|null; resolvedAt: string|null; order: {id; code; status}|null }
+                  // blog posts and contact messages are used as sent: Post / ContactMessage
+ComplaintStatsDto { total; new; inProgress; resolved; rejected }
+MessageStatsDto   { total; new; inProgress; replied; closed }
+PostStatsDto      { total; draft; published; archived }
+SummaryDto        { revenue; orders; newCustomers; booksSold }   // each {value; changePct: number|null}
+LowStockDto       { bookId; title; stock; threshold }
+RevenuePoint      { period; revenue }
+OrdersPoint       { period; orderCount }
 CouponDto     extends Omit<Promotion,'status'|'description'> { description: string|null; state }
 ReviewDto     { id; rating; title: string|null; content: string|null; imageUrls: string[]|null;
                 isVerifiedPurchase; status; rejectReason: string|null; book: {title}; user: {fullName; email};
@@ -119,9 +200,10 @@ ReviewDto     { id; rating; title: string|null; content: string|null; imageUrls:
 SearchDto     { books: {id; title; stock; authors: string[]}[];
                 orders: {id; code; status; totalAmount; recipientName}[];
                 users: {id; fullName; email; status}[] }
+NotificationsDto { returnRequests; complaints; contactMessages; reviews; orders; total }   // GET /admin/notifications
 StoreSettingsDto { return_window_days; shipping_fee; low_stock_threshold;
                    banking_qr_ttl_minutes; refused_restock_days }    // snake_case on GET
-AdminProfile  { id; email; fullName }
+AdminProfile  { id; email; fullName; phone: string|null; avatarUrl: string|null }
 ```
 
 ### 1.3 Storefront: `src/types/*.ts` (view models)
@@ -136,10 +218,10 @@ StockStatus = 'in_stock'|'low_stock'|'out_of_stock'
 Book      { id; slug; title; authorId?; authorName; categoryId?; categoryName?; categorySlug?;
             price; originalPrice?; rating; reviewCount; favoriteCount?; badge?; isNewArrival?;
             stockStatus; coverUrl?; cover: CoverStyle }
-BookDetail extends Book { description; stock; pages; publisher; publishedYear?; language }
-Review    { id; userName; rating; title; content; date; verifiedPurchase; imageUrls: string[] }
-BookFilters { category?; minPrice?; maxPrice?; minRating?; inStock? }
-BookFacets  { categories: {id;slug;name;count}[]; priceRange?: {min;max}; inStockCount }
+BookDetail extends Book { description; stock; pages; publisher; publisherId?; publishedYear?; language; images: string[] }
+Review    { id; userName; rating; title; content; date; verifiedPurchase; imageUrls: string[]; book?: {slug; title} }
+BookFilters { category?; minPrice?; maxPrice?; minRating?; inStock?; authorId?; publisherId? }
+BookFacets  { categories: {id;slug;name;count}[]; authors, publishers: {id;name;count}[]; priceRange?: {min;max}; inStockCount }
 BookSort = 'featured'|'newest'|'price-asc'|'price-desc'|'rating'
 
 // order.ts
@@ -152,15 +234,17 @@ BankAccount { id; bankName; accountNumber; accountName; isDefault }
 OrderStatus = (same 9 values as FulfillmentStatus)
 OrderItem { bookId; title; price; quantity; cover; coverUrl? }
 OrderTimelineStep { step; title; description; at?; state: 'done'|'active'|'pending' }
-Order     { orderNumber; date; status; total; shipToName; items }
-OrderDetail extends Order { subtotal; shipping; discount; shippingAddress; paymentSummary; timeline; transfer? }
-BankTransfer { amount; reference; qrCodeUrl: string|null; expiresAt: string|null }
+Order     { orderId; orderNumber; date; status; total; shipToName; items; needsRefundForm }
+OrderDetail extends Order { canComplete; canRequestReturn; returnDeadline: string|null; returnRequestId?;
+                            subtotal; shipping; discount; shippingAddress; paymentSummary; timeline; transfer? }
+BankTransfer { orderNumber; status: 'pending'|'failed'; simulator; amount; reference; qrCodeUrl: string|null;
+               expiresAt: string|null }
 TrackedOrder { orderNumber; status; timeline }
 User      { id; fullName; email; phone; birthDate; memberSince; avatarUrl? }
 
 // blog.ts
 BlogPost  { id; slug; title; excerpt; topic; author; date; readMinutes; tone; imageUrl? }
-BlogPostDetail extends BlogPost { contentHtml; tags: string[] }
+BlogPostDetail extends BlogPost { contentHtml; tags: string[] }   // contentHtml is sanitised by the backend
 ```
 
 ### 1.4 Storefront: `src/lib/api/dto.ts` (wire shapes) and request inputs
@@ -173,26 +257,44 @@ BookSummaryDto { id; slug; title; coverUrl: string|null; authors?; price; salePr
 BookDetailDto  extends BookSummaryDto { description: string|null; images: {id;url;sortOrder}[];
                  categories; publisher: BriefDto|null; pageCount: number|null; publishYear: number|null; language }
 ReviewDto { id; author: {id; fullName; avatarUrl: string|null}; rating; title: string|null;
-            content: string|null; imageUrls: string[]; isVerifiedPurchase; createdAt }
+            content: string|null; imageUrls: string[]; isVerifiedPurchase; createdAt;
+            book?: {id; slug; title; coverUrl: string|null} }          // book: GET /reviews only
 CategoryDto extends BriefDto { parentId: string|null; sortOrder; children?: CategoryDto[] }
 AuthorDto   extends BriefDto { bio: string|null; avatarUrl: string|null }
-BookFacetsDto { categories; authors; availability: {value; count}[]; priceRange: {min: number|null; max: number|null} }
+SuggestionsDto { books: {id;slug;title}[]; authors: BriefDto[]; publishers: BriefDto[] }
+// GET /recommendations?limit= (1–20) returns BookSummaryDto[] with no meta; called from the browser, personal when signed in.
+BookFacetsDto { categories; authors; publishers; availability: {value; count}[]; priceRange: {min: number|null; max: number|null} }
 BlogPostDto { id; slug; title; excerpt: string|null; content; topic: string|null; tags: string[];
-              author?: {id; fullName}; coverImageUrl: string|null; publishedAt: string|null; createdAt }
+              author?: {id; fullName}; coverImageUrl: string|null; publishedAt: string|null; createdAt; viewCount: number }
+SavedArticleDto { savedAt; post: BlogPostDto }
+ContactMessageDto { id; subject; message; status: 'new'|'in_progress'|'replied'|'closed';
+                    adminReply: string|null; repliedAt: string|null; createdAt }
 UserProfileDto { id; fullName; email; phone: string|null; avatarUrl: string|null; birthDate: string|null; createdAt }
 AddressDto     { id; label: string|null; recipientName; phone; addressLine; isDefault }
 BankAccountDto { id; bankName; accountNumber; accountName; isDefault }
 CartItemDto { id; book: BookSummaryDto; quantity; selected; warning? }
 CartDto     { items; selectedSubtotal; cartToken? }
-MemberOrderDto { orderId; orderNumber; status; method; paymentStatus; recipientName; recipientPhone;
+MemberOrderActionsDto { deliveredAt: string|null; returnDeadline: string|null; canRequestReturn; canComplete;
+                        needsRefundForm; returnRequest: {id; status; refundAmount: number|null}|null }
+MemberOrderDto extends MemberOrderActionsDto { orderId; orderNumber; status; method; paymentStatus; recipientName; recipientPhone;
                  shippingAddress; items: {bookId; title; coverUrl: string|null; quantity; unitPrice; lineTotal}[];
                  subtotal; discountAmount; shippingFee; totalAmount; createdAt;
-                 transferRef: string|null; qrCodeUrl: string|null; expiresAt: string|null; qrExpired }
+                 transferRef: string|null; qrCodeUrl: string|null; expiresAt: string|null; qrExpired; paymentSimulator }
 MemberOrderDetailDto extends MemberOrderDto { timeline: {status; at}[] }
 FavoriteDto { bookId; createdAt; book: BookSummaryDto }
 AvailablePaymentMethodDto { code; name }
 QuoteDto { subtotal; shippingFee; discountAmount; totalAmount }
-PlacedOrderDto extends Omit<MemberOrderDto,'createdAt'> { trackingToken? }
+PlacedOrderDto extends Omit<MemberOrderDto,'createdAt'|keyof MemberOrderActionsDto> { trackingToken? }
+MemberReturnDto { id; orderId; orderCode; status; reason; refundAmount: number|null; adminNote: string|null;
+                  createdAt; reviewedAt: string|null; refundTransferredAt: string|null; imageUrls: string[];
+                  sealConfirmed; bankName: string|null; bankAccountNumber: string|null; bankAccountName: string|null }
+TransactionDto  { id; kind: 'payment'|'refund'; orderId; orderCode; amount; status; method: 'cod'|'banking'|null; at }
+MemberComplaintDto { id; code; orderId: string|null; orderCode: string|null; type; subject; status; createdAt }
+MemberComplaintDetailDto extends MemberComplaintDto { content; imageUrls: string[]; resolutionNote: string|null;
+                  resolvedAt: string|null }
+MemberReviewDto { id; bookId; bookTitle: string|null; bookSlug: string|null; rating; title: string|null;
+                  content: string|null; imageUrls: string[]; isVerifiedPurchase;
+                  status: 'pending'|'approved'|'rejected'; rejectReason: string|null; createdAt }
 TrackOrderDto { orderNumber; status; timeline }
 ```
 
@@ -200,7 +302,7 @@ Request inputs:
 
 ```ts
 RegisterInput    { fullName; email; password; confirmPassword }
-ProfileInput     { fullName; phone: string|null; birthDate: string|null }
+ProfileInput     { fullName; phone: string|null; birthDate: string|null; avatarUrl?: string|null }
 AddressInput     { label: string|null; recipientName; phone; addressLine; isDefault }
 BankAccountInput = Omit<BankAccount,'id'>
 PlaceOrderInput  { payment:{method}; expectedTotal; idempotencyKey; couponCode?; note?;
@@ -228,8 +330,13 @@ Legend: ✅ matches · ➖ not modelled in the FE (see Part 4).
 | `discount_type` | percent, fixed | `DiscountType` | ✅ |
 | `actor_type` | user, admin, system | `OrderHistoryDto.actorType` | ✅ |
 | `user_role` | user, admin | none | ➖ the FE never reads `role` |
-| `stock_movement_type` | import, sale, cancel_release, return, refused_return, adjustment | none (stock adjust sends the API verb `type:'set'`) | ✅ the BE records it as `adjustment` |
-| `blog_post_status`, `contact_message_status`, `newsletter_status`, `return_status`, `complaint_type`, `complaint_status` | | none | ➖ |
+| `stock_movement_type` | import, sale, cancel_release, return, refused_return, adjustment | `MovementType` | ✅ stock adjust sends the API verbs `increase`/`decrease`/`set`, recorded as `adjustment` |
+| `return_status` | requested, approved, rejected, completed | `ReturnStatus`, `ReturnStatusDto` | ✅ |
+| `complaint_type` | order, product, payment, service, other | `ComplaintType`, `ComplaintTypeDto` | ✅ |
+| `complaint_status` | new, in_progress, resolved, rejected | `ComplaintStatus`, `ComplaintStatusDto` | ✅ |
+| `blog_post_status` | draft, published, archived | admin `PostStatus` | ✅ |
+| `contact_message_status` | new, in_progress, replied, closed | admin `MessageStatus`, `ContactMessageDto.status` | ✅ |
+| `newsletter_status` | active, unsubscribed | none | ➖ |
 
 Derived unions with no DB enum: `PromotionStatus` (`state` derived from `isActive`/`startsAt`/`endsAt`), `StockLevel`, `StockStatus`, `CartWarning`. `AdminTargetStatus` is the subset of `order_status` an admin may set (§2.5 / §3.1).
 
@@ -237,25 +344,29 @@ Derived unions with no DB enum: `PromotionStatus` (`state` derived from `isActiv
 
 | DB table | FE type(s) | Field-level result |
 |---|---|---|
-| **users** | Admin `Customer`, `UserDto`, `AdminProfile`; Storefront `UserProfileDto`, `User` | ✅ `full_name`, `phone` (nullable), `status`, `created_at`, `birth_date`. ➖ `role`, `last_login_at`, `locked_until`; `avatar_url` in Admin |
+| **users** | Admin `Customer`, `UserDto`, `AdminProfile`; Storefront `UserProfileDto`, `User` | ✅ `full_name`, `phone` (nullable), `status`, `created_at`, `birth_date`, `avatar_url`. ➖ `role`, `last_login_at`, `locked_until` |
 | **addresses** | `AddressDto`, `Address`, `AddressInput` | ✅ the view model renames to `fullName`/`line1` (presentation only) |
 | **user_bank_accounts** | `BankAccountDto`, `BankAccount`, `BankAccountInput` | ✅ |
 | **categories** | Admin `Category*`; Storefront `CategoryDto`, `Category` | ✅ `childNames` is derived from the child categories |
 | **authors** | Admin `Author*`, `AuthorDto`; Storefront `AuthorDto`, `Author` | ✅ Admin renames `bio→biography` and maps both ways |
-| **publishers** | `Brief`, `BriefDto` | ✅ only id/name/slug are used |
+| **publishers** | `Brief`, `BriefDto`, admin `Publisher` | ✅ |
 | **books** | Admin `Book*`; Storefront `Book*` | ✅ including `favorite_count` (storefront cards and detail), `rating_avg`, `rating_count`. ➖ `view_count`, `sold_count`, `deleted_at` |
 | **book_images** | `BookDetailDto.images` | ✅ |
 | **favorites** | `FavoriteDto` | ✅ |
 | **carts / cart_items** | `CartDto`, `CartItemDto`, `CartItem` | ✅ `observed_price` stays internal and surfaces as `warning: price_changed` |
 | **coupons** | Admin `Promotion`, `CouponDto` | ✅ all columns except `created_by`; `description` null ↔ `''` |
-| **orders** | Admin `Order*`; Storefront `MemberOrderDto`, `PlacedOrderDto`, `Order*` | ✅ the storefront identifies orders by `code` (`orderNumber`) only. ➖ status timestamps (the history covers them), `idempotency_key`, `coupon_id` |
+| **orders** | Admin `Order*`; Storefront `MemberOrderDto`, `PlacedOrderDto`, `Order*` | ✅ the storefront identifies orders by `code` (`orderNumber`) only. the admin order page shows the status timestamps. ➖ `idempotency_key`, `coupon_id` |
 | **order_items** | Admin `OrderItem`; Storefront `MemberOrderDto.items` | ✅ |
-| **order_status_history** | `OrderHistoryDto`, `OrderEvent`; Storefront `timeline` | ✅ `from_status`, `actor_id` not modelled |
-| **payments** | embedded in the order shapes | ✅ ➖ `paid_at`, `webhook_received_at` |
+| **order_status_history** | `OrderHistoryDto`, `OrderEvent`; Storefront `timeline` | ✅ `from_status` is shown by the admin. ➖ `actor_id` |
+| **payments** | embedded in the order shapes, `TransactionDto` | ✅ ➖ `webhook_received_at` |
+| **return_requests** | admin `Return*`; Storefront `MemberReturnDto` | ✅ |
+| **complaints** | admin `Complaint*`; Storefront `MemberComplaint*` | ✅ |
+| **stock_imports / stock_import_items** | admin `StockImport*` | ✅ |
+| **stock_movements** | admin `StockMovement`, `MovementDto` | ✅ |
 | **reviews** | Admin `Review`; Storefront `Review` | ✅ including `image_urls`, `reviewed_by`/`reviewed_at` (admin) |
-| **blog_posts** | Storefront `BlogPost*` | ✅ ➖ `is_featured`, `view_count`, `status` |
+| **blog_posts** | Storefront `BlogPost*`, admin `Post` | ✅ (storefront reads `view_count` only to hide unread posts from "Most read") |
 | **system_settings** | Admin `StoreSettings` | ✅ exactly the 5 seeded keys |
-| **contact_messages** | contact form payload | ✅ |
+| **contact_messages** | contact form payload, `ContactMessageDto`, admin `ContactMessage` | ✅ |
 | **newsletter_subscribers** | `{email}` | ✅ |
 
 ### 2.3 Length and format limits enforced by FE forms vs DB columns
@@ -295,7 +406,7 @@ Derived unions with no DB enum: `PromotionStatus` (`state` derived from `isActiv
 | **M3** | `Category.description`: no such column (it held child names) | **Fixed.** Renamed `childNames`; the page looks the same |
 | **M4** | `Author.meta`, `Book.format`, `Book.subtitle`, `ratingBreakdown`, `recommendPercent`: mock leftovers | **Fixed.** Removed, with the "Format" row |
 | **M5** | No `favoriteCount` / `isFavorited` (G01, G02) | **Fixed** for the count: shown on book cards and the book page. It comes from the cached catalogue, so it can lag by a few minutes, including right after the reader taps the heart. `isFavorited` is **not read on purpose**: catalogue pages are cached for every visitor, so the heart state comes from `/users/me/favorites` |
-| **M6** | Review photos never shown (G04, A05) | **Fixed** in the admin dialog and on the storefront book page (`http(s)` URLs only). The G04 filter "has photos" still has no UI |
+| **M6** | Review photos never shown (G04, A05) | **Fixed** in the admin dialog and on the storefront book page (`http(s)` URLs only). The G04 filters (stars, has photos, verified) are on the book page and `/reviews` |
 | **M7** | `ratingAvg` is `numeric` in the DB | **No change needed.** The BE entity converts it to a number |
 | **M8** | `Order.id` held the order number | **Fixed.** `id` removed; `orderNumber` is the only identifier |
 | **M9** | No birth date on the profile (M12 spec) | **Fixed.** Shown and editable in account settings |
@@ -323,23 +434,14 @@ Derived unions with no DB enum: `PromotionStatus` (`state` derived from `isActiv
 
 ## Part 4. DB entities with no FE type
 
-Not mismatches: spec features the FE has not built yet. The `D` numbers refer to [admin-api-progress.md](admin-api-progress.md).
+Not mismatches: spec features without a screen. What was left out on purpose is listed in [admin-api-progress.md](admin-api-progress.md).
 
 | DB table / feature | Spec | Admin FE | Storefront FE |
 |---|---|---|---|
-| `return_requests` | M08, M19, A07 | no returns queue (D01) | no return or refund form |
-| `complaints` | M16, A06 | no screen (D02) | none |
-| `stock_imports`, `stock_movements` | A01 | no import form or history (D03) | n/a |
-| `publishers` management | A01 | read-only lookup (D05) | n/a |
-| Customer lock/unlock and edit | A09 | read-only (D04) | n/a |
-| `audit_logs` | A04 | none | n/a |
-| `blog_posts` (CMS), `static_pages` | §8.2 | none | blog read-only; no static-page types |
-| `saved_articles` | §8.2 | n/a | none |
-| `contact_messages` replies | §8.2 | none | send only |
+| `audit_logs` | A04 | read-only screen (`/admin/audit-logs`) | n/a |
+| `static_pages` | §8.2 | none | none (`/faq`, `/privacy`, `/terms` are front-end placeholders) |
 | `newsletter_subscribers` unsubscribe | §8.2 | n/a | subscribe only |
-| Review submission, `GET /users/me/reviews` | M09 | n/a | no write or "my reviews" UI |
 | `coupon_usages`, `payment_webhook_events`, `cart_merges` | | n/a | BE-internal |
-| Transaction history (`payments` + `return_requests`) | M19 | n/a | none |
 
 ---
 

@@ -2,6 +2,7 @@ import arrowUpRight from "@/assets/icons/arrow-up-right.svg";
 import { SectionHeader } from "@/components/common/section-header";
 import { BlogCard } from "@/components/features/blog/blog-card";
 import { BookCard } from "@/components/features/book/book-card";
+import { RecommendedBooks } from "@/components/features/book/recommended-books";
 import { CategoryCard } from "@/components/features/category/category-card";
 import { CuratorNote } from "@/components/features/home/curator-note";
 import { Hero } from "@/components/features/home/hero";
@@ -69,6 +70,8 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      <RecommendedBooks />
 
       <CuratorNote />
 

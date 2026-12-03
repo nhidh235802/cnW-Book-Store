@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { BookCover } from "@/components/common/book-cover";
 import { Button, ButtonLink } from "@/components/common/button";
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Field, TextAreaField, inputStyles } from "@/components/common/input";
 import { AddressLines } from "@/components/features/address/address-card";
 import { AddressFields, phoneProblem, readAddress } from "@/components/features/address/address-fields";
@@ -149,6 +150,8 @@ export function CheckoutView({ guest, addresses: savedAddresses }: CheckoutViewP
   const [quote, setQuote] = useState<{ key: string; value?: QuoteDto; error?: unknown }>();
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string>();
+  /** The submitted form, while the customer is asked to confirm. */
+  const [confirming, setConfirming] = useState<FormData>();
   const attempt = useRef<{ payload: string; key: string }>(undefined);
 
   useEffect(() => {
@@ -226,10 +229,23 @@ export function CheckoutView({ guest, addresses: savedAddresses }: CheckoutViewP
     return { addressId: saved.id };
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!method || !totals) return;
     const data = new FormData(event.currentTarget);
+    setError(undefined);
+    // Report a typing mistake before asking the customer to confirm.
+    const problem = guest || addressId === NEW_ADDRESS ? phoneProblem(readAddress(data).phone) : undefined;
+    if (problem) {
+      setError(problem);
+      return;
+    }
+    setConfirming(data);
+  }
+
+  async function submitOrder(data: FormData) {
+    setConfirming(undefined);
+    if (!method || !totals) return;
     setSubmitting(true);
     setError(undefined);
     try {
@@ -264,115 +280,128 @@ export function CheckoutView({ guest, addresses: savedAddresses }: CheckoutViewP
   }
 
   return (
-    <form onSubmit={handleSubmit} className="grid gap-10 lg:grid-cols-[1fr_360px]">
-      <div className="space-y-10">
-        <fieldset>
-          <legend className="mb-4 font-serif text-xl">{guest ? "Contact and delivery" : "Shipping address"}</legend>
-          {guest && (
-            <div className="mb-4 space-y-4">
-              <p className="text-sm text-muted">
-                Checking out as a guest.{" "}
-                <a href="/login?next=/checkout" className="text-foreground underline underline-offset-4">
-                  Sign in
-                </a>{" "}
-                to use saved addresses, promo codes and cash on delivery.
-              </p>
-              <Field label="Email" name="email" type="email" autoComplete="email" maxLength={254} required />
-            </div>
-          )}
-          {addresses.length > 0 && (
-            <div className="space-y-2">
-              {addresses.map((address) => (
+    <>
+      <ConfirmDialog
+        open={confirming !== undefined}
+        title="Place this order?"
+        confirmLabel="Place order"
+        cancelLabel="Not yet"
+        onConfirm={() => confirming && submitOrder(confirming)}
+        onClose={() => setConfirming(undefined)}
+      >
+        Once placed, an order <strong className="text-foreground">can’t be cancelled</strong>.
+        {totals && <> You are ordering for {formatPrice(totals.totalAmount)}.</>}
+      </ConfirmDialog>
+      <form onSubmit={handleSubmit} className="grid gap-10 lg:grid-cols-[1fr_360px]">
+        <div className="space-y-10">
+          <fieldset>
+            <legend className="mb-4 font-serif text-xl">{guest ? "Contact and delivery" : "Shipping address"}</legend>
+            {guest && (
+              <div className="mb-4 space-y-4">
+                <p className="text-sm text-muted">
+                  Checking out as a guest.{" "}
+                  <a href="/login?next=/checkout" className="text-foreground underline underline-offset-4">
+                    Sign in
+                  </a>{" "}
+                  to use saved addresses, promo codes and cash on delivery.
+                </p>
+                <Field label="Email" name="email" type="email" autoComplete="email" maxLength={254} required />
+              </div>
+            )}
+            {addresses.length > 0 && (
+              <div className="space-y-2">
+                {addresses.map((address) => (
+                  <OptionRow
+                    key={address.id}
+                    name="addressId"
+                    value={address.id}
+                    checked={addressId === address.id}
+                    onChange={() => setAddressId(address.id)}
+                  >
+                    <span className="mb-1 block text-xs font-semibold tracking-wide uppercase">{address.label}</span>
+                    <AddressLines address={address} />
+                  </OptionRow>
+                ))}
                 <OptionRow
-                  key={address.id}
                   name="addressId"
-                  value={address.id}
-                  checked={addressId === address.id}
-                  onChange={() => setAddressId(address.id)}
+                  value={NEW_ADDRESS}
+                  checked={addressId === NEW_ADDRESS}
+                  onChange={() => setAddressId(NEW_ADDRESS)}
                 >
-                  <span className="mb-1 block text-xs font-semibold tracking-wide uppercase">{address.label}</span>
-                  <AddressLines address={address} />
+                  Ship to a new address
+                </OptionRow>
+              </div>
+            )}
+            {addressId === NEW_ADDRESS && (
+              <div className="mt-4 space-y-4">
+                <AddressFields />
+                {!guest && (
+                  <label className="flex items-center gap-2 text-xs text-muted">
+                    <input type="checkbox" name="isDefault" className="accent-foreground" /> Save as my default address
+                  </label>
+                )}
+              </div>
+            )}
+          </fieldset>
+
+          <fieldset>
+            <legend className="mb-4 font-serif text-xl">Payment</legend>
+            <div className="space-y-2">
+              {methods.map((option) => (
+                <OptionRow
+                  key={option.code}
+                  name="payment"
+                  value={option.code}
+                  checked={method === option.code}
+                  onChange={() => setMethod(option.code)}
+                >
+                  {PAYMENT_NAMES[option.code] ?? option.name}
                 </OptionRow>
               ))}
-              <OptionRow
-                name="addressId"
-                value={NEW_ADDRESS}
-                checked={addressId === NEW_ADDRESS}
-                onChange={() => setAddressId(NEW_ADDRESS)}
-              >
-                Ship to a new address
-              </OptionRow>
             </div>
-          )}
-          {addressId === NEW_ADDRESS && (
-            <div className="mt-4 space-y-4">
-              <AddressFields />
-              {!guest && (
-                <label className="flex items-center gap-2 text-xs text-muted">
-                  <input type="checkbox" name="isDefault" className="accent-foreground" /> Save as my default address
-                </label>
-              )}
-            </div>
-          )}
-        </fieldset>
+          </fieldset>
 
-        <fieldset>
-          <legend className="mb-4 font-serif text-xl">Payment</legend>
-          <div className="space-y-2">
-            {methods.map((option) => (
-              <OptionRow
-                key={option.code}
-                name="payment"
-                value={option.code}
-                checked={method === option.code}
-                onChange={() => setMethod(option.code)}
-              >
-                {PAYMENT_NAMES[option.code] ?? option.name}
-              </OptionRow>
-            ))}
-          </div>
-        </fieldset>
-
-        <TextAreaField label="Order note (optional)" name="note" maxLength={500} className="max-w-xl" />
-      </div>
-
-      <aside className="h-fit rounded-sm border border-line bg-surface p-6">
-        <h2 className="font-serif text-xl">Your order</h2>
-        <ul className="mt-5 space-y-4">
-          {lines.map((item) => (
-            <li key={item.id} className="flex items-center gap-3">
-              <div className="w-12 shrink-0">
-                <BookCover title={item.title} authorName="" cover={item.cover} image={item.coverUrl} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-serif text-sm">{item.title}</p>
-                <p className="text-xs text-muted">Qty {item.quantity}</p>
-              </div>
-              <span className="text-sm">{formatPrice(item.lineSubtotal)}</span>
-            </li>
-          ))}
-        </ul>
-        {!guest && (
-          <PromoCode applied={coupon} error={couponRejected ? quoteError : undefined} onChange={setCoupon} />
-        )}
-        <div className="mt-6 border-t border-line pt-5">
-          {totals ? (
-            <OrderSummaryRows
-              subtotal={totals.subtotal}
-              shipping={totals.shippingFee}
-              discount={totals.discountAmount}
-              total={totals.totalAmount}
-            />
-          ) : (
-            <p className="text-sm text-muted">{quoteError ? "The total is not available." : "Calculating the total…"}</p>
-          )}
+          <TextAreaField label="Order note (optional)" name="note" maxLength={500} className="max-w-xl" />
         </div>
-        {quoteError && !couponRejected && <p className="mt-4 text-xs text-[#9a3a2a]">{quoteError}</p>}
-        {error && <p className="mt-4 text-xs text-[#9a3a2a]">{error}</p>}
-        <Button type="submit" size="lg" className="mt-6 w-full" disabled={submitting || cart.pending || !totals}>
-          {submitting ? "Placing order…" : "Place order"}
-        </Button>
-      </aside>
-    </form>
+
+        <aside className="h-fit rounded-sm border border-line bg-surface p-6">
+          <h2 className="font-serif text-xl">Your order</h2>
+          <ul className="mt-5 space-y-4">
+            {lines.map((item) => (
+              <li key={item.id} className="flex items-center gap-3">
+                <div className="w-12 shrink-0">
+                  <BookCover title={item.title} authorName="" cover={item.cover} image={item.coverUrl} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-serif text-sm">{item.title}</p>
+                  <p className="text-xs text-muted">Qty {item.quantity}</p>
+                </div>
+                <span className="text-sm">{formatPrice(item.lineSubtotal)}</span>
+              </li>
+            ))}
+          </ul>
+          {!guest && (
+            <PromoCode applied={coupon} error={couponRejected ? quoteError : undefined} onChange={setCoupon} />
+          )}
+          <div className="mt-6 border-t border-line pt-5">
+            {totals ? (
+              <OrderSummaryRows
+                subtotal={totals.subtotal}
+                shipping={totals.shippingFee}
+                discount={totals.discountAmount}
+                total={totals.totalAmount}
+              />
+            ) : (
+              <p className="text-sm text-muted">{quoteError ? "The total is not available." : "Calculating the total…"}</p>
+            )}
+          </div>
+          {quoteError && !couponRejected && <p className="mt-4 text-xs text-[#9a3a2a]">{quoteError}</p>}
+          {error && <p className="mt-4 text-xs text-[#9a3a2a]">{error}</p>}
+          <Button type="submit" size="lg" className="mt-6 w-full" disabled={submitting || cart.pending || !totals}>
+            {submitting ? "Placing order…" : "Place order"}
+          </Button>
+        </aside>
+      </form>
+    </>
   );
 }

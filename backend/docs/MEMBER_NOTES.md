@@ -44,8 +44,8 @@ Remove-Item Env:MEMBER_DB_TEST
 
 ## Phần giữ lại giai đoạn sau
 
-Webhook SePay; API thanh toán lại; các worker S07/S08/S09; bốn API Cart hoãn trước đó. Review toàn shop và sửa/xóa review không nằm trong 30 endpoint lần này.
+Webhook SePay (API thanh toán lại và các job S07/S08/S09 đã có từ 03/12/2026); bốn API Cart hoãn trước đó. Review toàn shop và sửa/xóa review không nằm trong 30 endpoint lần này.
 
-Banking đang chờ chưa được tự xác nhận nếu chưa có webhook. Có thể kiểm chứng luồng giao hàng/trả hàng/hoàn tiền bằng COD. Khi triển khai S09, dùng quy tắc chặn yêu cầu requested/approved, không để yêu cầu rejected khiến đơn bị kẹt mãi ở delivered.
+Banking đang chờ chưa được tự xác nhận nếu chưa có webhook. Có thể kiểm chứng luồng giao hàng/trả hàng/hoàn tiền bằng COD. Job S09 chặn đơn có yêu cầu requested/approved; yêu cầu rejected không giữ đơn kẹt ở delivered.
 
 Ảnh đã upload nhưng người dùng bỏ form có thể còn trên Storage; chưa bổ sung tác vụ dọn ảnh mồ côi. Ảnh review ở bucket public theo thiết kế Storage hiện hành; trạng thái pending chỉ chặn xuất hiện trong API review công khai, không khiến URL ảnh thành private.

@@ -64,6 +64,9 @@ export interface BookDetail extends Book {
   publisher: string;
   publishedYear?: number;
   language: string;
+  publisherId?: string;
+  /** Extra photos, in the shop's order. */
+  images: string[];
 }
 
 export interface Review {
@@ -75,6 +78,8 @@ export interface Review {
   date: string;
   verifiedPurchase: boolean;
   imageUrls: string[];
+  /** Set on the shop-wide list, where each review is about a different book. */
+  book?: { slug: string; title: string };
 }
 
 /** Catalogue filters, as kept in the URL. */
@@ -85,6 +90,9 @@ export interface BookFilters {
   maxPrice?: number;
   minRating?: number;
   inStock?: boolean;
+  /** The API filters by one author and one publisher at a time. */
+  authorId?: string;
+  publisherId?: string;
 }
 
 /** Options and counts for the filter panel. */
@@ -92,6 +100,8 @@ export interface BookFacets {
   categories: { id: string; slug: string; name: string; count: number }[];
   /** Absent when no book matches the other filters. */
   priceRange?: { min: number; max: number };
+  authors: { id: string; name: string; count: number }[];
+  publishers: { id: string; name: string; count: number }[];
   inStockCount: number;
 }
 

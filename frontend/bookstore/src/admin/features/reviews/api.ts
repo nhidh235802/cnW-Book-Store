@@ -37,6 +37,11 @@ function toReview(dto: ReviewDto): Review {
   }
 }
 
+export interface BulkResult {
+  succeeded: number
+  failed: { id: string; reason: string }[]
+}
+
 export const reviewsApi = {
   /** Một trang đánh giá: backend tìm kiếm, lọc trạng thái/số sao, sắp xếp và phân trang. */
   async page(state: ListState) {
@@ -60,4 +65,8 @@ export const reviewsApi = {
   /** Lý do bắt buộc – được gửi email cho người viết. */
   reject: (id: string, rejectReason: string) =>
     http.patch(`/admin/reviews/${id}/status`, { status: 'rejected', rejectReason }),
+
+  /** Một lý do chung cho mọi review bị từ chối; mỗi người viết nhận một email. */
+  bulk: (action: 'approve' | 'reject', ids: string[], rejectReason?: string) =>
+    http.post<BulkResult>('/admin/reviews/bulk-action', { action, ids, rejectReason }),
 }

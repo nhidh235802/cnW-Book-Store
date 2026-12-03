@@ -6,5 +6,6 @@ import { CheckoutService } from './checkout.service';
   imports: [CartModule],
   controllers: [CheckoutController],
   providers: [CheckoutService],
+  exports: [CheckoutService],
 })
 export class CheckoutModule {}
