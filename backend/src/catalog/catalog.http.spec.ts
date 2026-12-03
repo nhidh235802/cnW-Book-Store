@@ -36,6 +36,8 @@ describe('Catalog HTTP and Swagger contract', () => {
     directory: vi.fn(async (_kind, q) => toPage([], 0, q)),
     related: vi.fn(async () => []),
     bookReviews: vi.fn(async (_slug, q) => toPage([], 0, q)),
+    latestReviews: vi.fn(async (q) => toPage([], 0, q)),
+    recommendations: vi.fn(async () => []),
     suggestions: vi.fn(async () => ({
       books: [],
       authors: [],
@@ -77,7 +79,7 @@ describe('Catalog HTTP and Swagger contract', () => {
     await app?.close();
   });
 
-  it('serves all 16 routes to guests with the shared envelope', async () => {
+  it('serves all 18 routes to guests with the shared envelope', async () => {
     const id = '00000000-0000-4000-8000-000000000001';
     const paths = [
       'home',
@@ -88,6 +90,7 @@ describe('Catalog HTTP and Swagger contract', () => {
       'books/example',
       'books/example/related',
       'books/example/reviews',
+      'reviews?rating=5&hasImage=true&verifiedOnly=false',
       'categories',
       'categories/example',
       'categories/example/books',
@@ -96,6 +99,7 @@ describe('Catalog HTTP and Swagger contract', () => {
       `authors/${id}/books`,
       'publishers',
       'search/suggestions?q=sach',
+      'recommendations',
     ];
     for (const path of paths) {
       const res = await request(app.getHttpServer()).get(`/api/v1/${path}`);
@@ -122,6 +126,16 @@ describe('Catalog HTTP and Swagger contract', () => {
     expect(invalid.status).toBe(401);
     expect(invalid.body.error.code).toBe('UNAUTHORIZED');
   });
+  it('personalises recommendations only for a signed-in visitor', async () => {
+    const get = (query = '') =>
+      request(app.getHttpServer()).get(`/api/v1/recommendations${query}`);
+    await get();
+    expect(catalog.recommendations).toHaveBeenLastCalledWith(5, undefined);
+    await get('?limit=8').set('Authorization', 'Bearer good');
+    expect(catalog.recommendations).toHaveBeenLastCalledWith(8, 'member');
+    expect((await get().set('Authorization', 'Bearer bad')).status).toBe(401);
+    expect((await get('?limit=21')).status).toBe(422);
+  });
   it('returns 422 for invalid UUID, legacy sort and unknown filter', async () => {
     for (const path of [
       'authors/not-uuid',
@@ -143,7 +157,7 @@ describe('Catalog HTTP and Swagger contract', () => {
       app,
       new DocumentBuilder().addBearerAuth().build(),
     );
-    expect(Object.keys(doc.paths)).toHaveLength(16);
+    expect(Object.keys(doc.paths)).toHaveLength(18);
     expect(doc.paths['/api/v1/books']?.get?.security).toEqual(
       expect.arrayContaining([{}, { bearer: [] }]),
     );

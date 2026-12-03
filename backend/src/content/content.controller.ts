@@ -19,6 +19,7 @@ import { ApiData, ApiErrors, ApiPaged, E } from '../common/swagger/api-docs';
 import {
   BlogListQueryDto,
   BlogPostResponseDto,
+  BlogViewResponseDto,
   ContactCreatedResponseDto,
   ContactMessageDto,
   ContactMessageResponseDto,
@@ -76,6 +77,21 @@ export class ContentController {
   @ApiErrors(E.notFound('bài viết'))
   detail(@Param('slug') slug: string) {
     return this.service.publicPost(slug);
+  }
+
+  @Public()
+  @Post('blog/posts/:slug/view')
+  @HttpCode(HttpStatus.OK)
+  @ApiParam({ name: 'slug' })
+  @ApiOperation({
+    summary: 'Ghi một lượt xem bài blog',
+    description:
+      'Trình duyệt gọi khi người đọc mở bài; `GET` chi tiết không đếm vì được lưu đệm.',
+  })
+  @ApiData(BlogViewResponseDto, { description: 'Lượt xem sau khi cộng' })
+  @ApiErrors(E.notFound('bài viết'))
+  view(@Param('slug') slug: string) {
+    return this.service.recordView(slug);
   }
 
   @Public()

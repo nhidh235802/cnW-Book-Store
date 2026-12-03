@@ -7,6 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { QueryFailedError } from 'typeorm';
 import type { ErrorDetail } from '../pipes/validation.pipe';
 
 const DEFAULT_CODES: Record<number, string> = {
@@ -32,6 +33,19 @@ interface ErrorBody {
 const isCustomCode = (v: unknown): v is string =>
   typeof v === 'string' && /^[A-Z][A-Z0-9_]+$/.test(v);
 
+/** SQLSTATE hay gặp từ Postgres, map sang lỗi nghiệp vụ thay vì 500. */
+const PG_ERRORS: Record<string, { status: number; code: string; message: string }> = {
+  '23505': { status: 409, code: 'CONFLICT', message: 'Giá trị đã tồn tại (trùng slug/mã)' },
+  '23503': { status: 409, code: 'CONFLICT', message: 'Bản ghi đang được tham chiếu bởi dữ liệu khác' },
+  '22003': { status: 422, code: 'VALIDATION_ERROR', message: 'Giá trị vượt quá giới hạn cho phép' },
+};
+
+function pgError(exception: unknown) {
+  if (!(exception instanceof QueryFailedError)) return undefined;
+  const raw = exception as unknown as { code?: string; driverError?: { code?: string } };
+  return PG_ERRORS[raw.driverError?.code ?? raw.code ?? ''];
+}
+
 /** Mọi lỗi trả về `{ error: { code, message, details? } }` (xem docs/API.md). */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -56,6 +70,12 @@ export class AllExceptionsFilter implements ExceptionFilter {
           ...(body.details ? { details: body.details } : {}),
         },
       });
+    }
+
+    const pg = pgError(exception);
+    if (pg) {
+      this.logger.warn(`${pg.code}: ${exception instanceof Error ? exception.message : ''}`);
+      return res.status(pg.status).json({ error: { code: pg.code, message: pg.message } });
     }
 
     this.logger.error(exception instanceof Error ? exception.stack : String(exception));

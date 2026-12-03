@@ -65,24 +65,29 @@ export class AdminComplaintsController {
       'Luồng: `new→in_progress|resolved|rejected`, `in_progress→resolved|rejected`; `resolved`/`rejected` là trạng thái cuối. `resolutionNote` bắt buộc khi `resolved|rejected`. Sau khi hoàn tất/từ chối, gửi mail `complaint-reply` cho khách. Ghi `audit_logs` (`complaint.status_change`).',
   })
   @ApiData(AdminComplaintDetailDto, { description: 'Khiếu nại sau khi đổi trạng thái' })
-  @ApiErrors(E.unauthorized(), E.forbidden(), E.notFound('khiếu nại'), E.validation({}))
+  @ApiErrors(
+    E.unauthorized(),
+    E.forbidden(),
+    E.notFound('khiếu nại'),
+    E.validation({}),
+    E.conflict('Khiếu nại vừa được người khác xử lý'),
+  )
   async setStatus(
     @CurrentUser() admin: AuthUser,
     @Param('id', uuidPipe) id: string,
     @Body() dto: UpdateComplaintStatusDto,
     @Req() req: Request,
   ) {
-    const before = await this.service.detail(id);
-    const after = await this.service.setStatus(id, dto);
+    const { previousStatus, complaint } = await this.service.setStatus(id, dto);
     await this.audit.log({
       adminId: admin.id,
       action: 'complaint.status_change',
       entityType: 'complaint',
       entityId: id,
-      oldValues: { status: before.status },
-      newValues: { status: after.status, resolutionNote: dto.resolutionNote ?? null },
+      oldValues: { status: previousStatus },
+      newValues: { status: complaint.status, resolutionNote: dto.resolutionNote ?? null },
       req,
     });
-    return after;
+    return complaint;
   }
 }

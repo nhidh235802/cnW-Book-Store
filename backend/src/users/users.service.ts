@@ -81,6 +81,11 @@ export class UsersService {
     return qb.skip(q.skip).take(q.take).getManyAndCount();
   }
 
+  /** Chỉ ghi hai cột này: `save()` cả bản ghi đã đọc trước đó có thể hoàn tác một lệnh khóa vừa xảy ra. */
+  async setContact(id: string, data: { fullName: string; phone: string | null }) {
+    await this.repo.update(id, data);
+  }
+
   async setStatus(id: string, status: UserStatus) {
     await this.repo.update(id, { status });
   }

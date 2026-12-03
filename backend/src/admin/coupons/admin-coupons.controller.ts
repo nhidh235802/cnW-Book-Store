@@ -53,7 +53,7 @@ export class AdminCouponsController {
   @ApiOperation({
     summary: 'Danh sách coupon',
     description:
-      'Lọc `q` (mã), `state` (active/scheduled/expired/disabled — dẫn xuất từ isActive/startsAt/endsAt), `discountType`; sort `created`/`starts`/`ends`/`used`.',
+      'Lọc `q` (mã hoặc mô tả), `state` (active/scheduled/expired/disabled — dẫn xuất từ isActive/startsAt/endsAt), `discountType`; sort `created`/`updated`/`code`/`starts`/`ends`/`used`.',
   })
   @ApiPaged(AdminCouponRowDto, 'Trang coupon')
   @ApiErrors(E.unauthorized(), E.forbidden(), E.validation({}))
@@ -112,8 +112,7 @@ export class AdminCouponsController {
     @Body() dto: SaveCouponDto,
     @Req() req: Request,
   ) {
-    const before = await this.service.detail(id);
-    await this.service.update(id, dto);
+    const before = await this.service.update(id, dto);
     const after = await this.service.detail(id);
     await this.audit.log({
       adminId: admin.id,
@@ -138,12 +137,13 @@ export class AdminCouponsController {
     @Body() dto: UpdateCouponStatusDto,
     @Req() req: Request,
   ) {
-    await this.service.setStatus(id, dto.isActive);
+    const { previousIsActive } = await this.service.setStatus(id, dto.isActive);
     await this.audit.log({
       adminId: admin.id,
       action: 'coupon.toggle',
       entityType: 'coupon',
       entityId: id,
+      oldValues: { isActive: previousIsActive },
       newValues: { isActive: dto.isActive },
       req,
     });
@@ -165,12 +165,13 @@ export class AdminCouponsController {
     E.validation({}),
   )
   async remove(@CurrentUser() admin: AuthUser, @Param('id', uuidPipe) id: string, @Req() req: Request) {
-    await this.service.remove(id);
+    const before = await this.service.remove(id);
     await this.audit.log({
       adminId: admin.id,
       action: 'coupon.delete',
       entityType: 'coupon',
       entityId: id,
+      oldValues: before,
       req,
     });
     return { message: 'Đã xóa coupon' };

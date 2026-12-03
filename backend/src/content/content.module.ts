@@ -2,10 +2,8 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import {
   BlogPost,
-  Book,
   ContactMessage,
   NewsletterSubscriber,
-  Review,
   SavedArticle,
   StaticPage,
 } from '../entities';
@@ -17,14 +15,11 @@ import {
 } from './content.controller';
 import { ContentService } from './content.service';
 import { MemberContentController } from './member-content.controller';
-import { MemberReviewsController } from './member-reviews.controller';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([
       BlogPost,
-      Book,
-      Review,
       SavedArticle,
       StaticPage,
       ContactMessage,
@@ -36,7 +31,6 @@ import { MemberReviewsController } from './member-reviews.controller';
     ContactController,
     NewsletterController,
     MemberContentController,
-    MemberReviewsController,
     AdminContentController,
   ],
   providers: [ContentService],

@@ -19,6 +19,10 @@ import {
 import { CartService } from '../cart/cart.service';
 import { MailService } from '../mail/mail.service';
 import { validationError } from '../common/errors';
+import {
+  paymentSimulatorEnabled,
+  PLACEHOLDER_QR_URL,
+} from '../payments/payments.config';
 import { PlaceDto, QuoteDto, TrackDto } from './checkout.dto';
 
 type GuestSnapshot = { digest: string; snapshot: string; remaining: string };
@@ -175,8 +179,10 @@ export class CheckoutService {
   private qr(code: string, amount: number) {
     const bank = this.config.get<string>('SEPAY_BANK'),
       acc = this.config.get<string>('SEPAY_ACCOUNT');
-    if (!bank?.trim() || !acc?.trim())
+    if (!bank?.trim() || !acc?.trim()) {
+      if (paymentSimulatorEnabled(this.config)) return PLACEHOLDER_QR_URL;
       throw new ServiceUnavailableException('Chưa cấu hình tài khoản nhận QR');
+    }
     const url = new URL('https://qr.sepay.vn/img');
     url.search = new URLSearchParams({
       bank,
@@ -225,6 +231,7 @@ export class CheckoutService {
       discountAmount: Number(row.discountAmount),
       qrExpired,
       qrCodeUrl: qrExpired ? null : row.qrCodeUrl,
+      paymentSimulator: paymentSimulatorEnabled(this.config),
       items: items.map((i: { unitPrice: string; lineTotal: string }) => ({
         ...i,
         unitPrice: Number(i.unitPrice),
@@ -399,7 +406,8 @@ export class CheckoutService {
         : {}),
     };
   }
-  async confirmation(user: string | undefined, code: string, token?: string) {
+  /** Chủ đơn (Member) hoặc người giữ trackingToken (Guest); sai thì 404 như đơn không tồn tại. */
+  async assertAccess(user: string | undefined, code: string, token?: string) {
     const [o] = await this.db.query(
       'select user_id from orders where code=$1',
       [code],
@@ -409,6 +417,9 @@ export class CheckoutService {
       (o.user_id ? o.user_id !== user : !this.validateToken(code, token))
     )
       throw new NotFoundException('Không tìm thấy đơn');
+  }
+  async confirmation(user: string | undefined, code: string, token?: string) {
+    await this.assertAccess(user, code, token);
     return this.detail(this.db.manager, code);
   }
   async track(d: TrackDto) {

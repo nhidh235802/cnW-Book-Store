@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { IsEmail, Length } from 'class-validator';
 import { lastValueFrom, of } from 'rxjs';
+import { QueryFailedError } from 'typeorm';
 import { describe, expect, it, vi } from 'vitest';
 import { Paginated, toPage } from './dto/page.dto';
 import { parseSort } from './dto/sort';
@@ -48,6 +49,19 @@ describe('AllExceptionsFilter', () => {
     );
     expect(status).toBe(422);
     expect(body.error).toMatchObject({ code: 'VALIDATION_ERROR', details });
+  });
+
+  it('maps Postgres constraint errors instead of returning 500', () => {
+    const pg = (code: string) => new QueryFailedError('insert', [], Object.assign(new Error('pg'), { code }));
+    const dup = run(pg('23505'));
+    expect(dup.status).toBe(409);
+    expect(dup.body.error.code).toBe('CONFLICT');
+    expect(run(pg('23503')).status).toBe(409);
+    const overflow = run(pg('22003'));
+    expect(overflow.status).toBe(422);
+    expect(overflow.body.error.code).toBe('VALIDATION_ERROR');
+    // Lỗi DB không nằm trong bảng map vẫn là 500.
+    expect(run(pg('42P01')).status).toBe(500);
   });
 
   it('maps 429 and unknown 5xx', () => {

@@ -16,9 +16,15 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+import { Transform } from 'class-transformer';
 import { PageQueryDto } from '../../common/dto/page.dto';
 
 const SLUG_RULE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/** Cắt khoảng trắng hai đầu (tên toàn khoảng trắng thì bị MinLength(1) chặn). */
+const trim = () => Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
+/** Slug rỗng = bỏ trống → tự sinh từ name (không bị `@Matches` chặn). */
+const emptyToUndefined = () => Transform(({ value }) => (value === '' ? undefined : value));
 
 export class TaxonomyQueryDto extends PageQueryDto {
   @ApiPropertyOptional({ description: 'Tìm theo tên (không phân biệt dấu)' })
@@ -27,20 +33,32 @@ export class TaxonomyQueryDto extends PageQueryDto {
   @MaxLength(100)
   q?: string;
 
-  @ApiPropertyOptional({ example: 'name_asc', description: 'Tên: name, created' })
+  @ApiPropertyOptional({
+    example: 'updated_desc',
+    description: 'Tên: name, created, updated, books (số sách), riêng danh mục có thêm order (thứ tự shop) + `_asc|_desc`',
+  })
   @IsOptional()
   @Matches(/^[a-z_]+_(asc|desc)$/, { message: 'sort phải dạng <tên>_<asc|desc>' })
   sort?: string;
 }
 
+export class CategoryQueryDto extends TaxonomyQueryDto {
+  @ApiPropertyOptional({ enum: ['top', 'sub'], description: 'top = danh mục gốc, sub = danh mục con' })
+  @IsOptional()
+  @IsIn(['top', 'sub'])
+  level?: 'top' | 'sub';
+}
+
 export class SaveCategoryDto {
   @ApiProperty({ maxLength: 100 })
+  @trim()
   @IsString()
   @MinLength(1)
   @MaxLength(100)
   name: string;
 
   @ApiPropertyOptional({ description: 'Bỏ trống → tự sinh từ name' })
+  @emptyToUndefined()
   @IsOptional()
   @Matches(SLUG_RULE, { message: 'slug chỉ gồm chữ thường, số và dấu gạch ngang' })
   @MaxLength(120)
@@ -64,12 +82,14 @@ export class SaveCategoryDto {
 
 export class SaveAuthorDto {
   @ApiProperty({ maxLength: 150 })
+  @trim()
   @IsString()
   @MinLength(1)
   @MaxLength(150)
   name: string;
 
   @ApiPropertyOptional({ description: 'Bỏ trống → tự sinh từ name' })
+  @emptyToUndefined()
   @IsOptional()
   @Matches(SLUG_RULE, { message: 'slug chỉ gồm chữ thường, số và dấu gạch ngang' })
   @MaxLength(160)
@@ -88,12 +108,14 @@ export class SaveAuthorDto {
 
 export class SavePublisherDto {
   @ApiProperty({ maxLength: 150 })
+  @trim()
   @IsString()
   @MinLength(1)
   @MaxLength(150)
   name: string;
 
   @ApiPropertyOptional({ description: 'Bỏ trống → tự sinh từ name' })
+  @emptyToUndefined()
   @IsOptional()
   @Matches(SLUG_RULE, { message: 'slug chỉ gồm chữ thường, số và dấu gạch ngang' })
   @MaxLength(160)

@@ -115,7 +115,7 @@ export class AuthController {
   @ApiOperation({
     summary: 'Đăng nhập (web khách)',
     description:
-      'Trả access token (15 phút) trong body, refresh token trong cookie HttpOnly. Tài khoản chưa xác thực: server gửi OTP và trả 403 `EMAIL_NOT_VERIFIED` để FE chuyển sang bước nhập OTP. Sai mật khẩu 5 lần liên tiếp khóa đăng nhập email đó 15 phút (429).',
+      'Không nhận tài khoản `role = admin` (dùng `/admin/auth/login`). Trả access token (15 phút) trong body, refresh token trong cookie HttpOnly. Tài khoản chưa xác thực: server gửi OTP và trả 403 `EMAIL_NOT_VERIFIED` để FE chuyển sang bước nhập OTP. Sai mật khẩu 5 lần liên tiếp khóa đăng nhập email đó 15 phút (429).',
   })
   @ApiData(AuthResultDto, {
     description: 'Đăng nhập thành công',
@@ -130,6 +130,7 @@ export class AuthController {
     E.forbidden({
       EMAIL_NOT_VERIFIED: 'Chưa xác thực email — đã gửi OTP, gọi `POST /auth/verify-otp`',
       ACCOUNT_LOCKED: 'Tài khoản bị admin khóa',
+      CUSTOMER_ONLY: 'Đúng mật khẩu nhưng là tài khoản admin',
     }, false),
     E.tooMany('Sai mật khẩu 5 lần liên tiếp — khóa 15 phút'),
   )
@@ -154,7 +155,7 @@ export class AuthController {
     status: 401,
     codes: {
       INVALID_REFRESH_TOKEN:
-        'Thiếu cookie, token sai/hết hạn/đã dùng, bị thu hồi (đăng xuất, đổi mật khẩu…) hoặc tài khoản không còn hoạt động',
+        'Thiếu cookie, token sai/hết hạn/đã dùng, bị thu hồi (đăng xuất, đổi mật khẩu…) hoặc tài khoản không còn hoạt động, hoặc là tài khoản admin',
     },
   })
   async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {

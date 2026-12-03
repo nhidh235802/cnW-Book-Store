@@ -53,7 +53,7 @@ export class AdminReviewsController {
   @ApiOperation({
     summary: 'Danh sách đánh giá',
     description:
-      'Lọc `status`, `rating` (1-5), `bookId`, `q` (tên sách không dấu / email người viết); sort `created`.',
+      'Lọc `status`, `rating` (1-5), `bookId`, `q` (tên sách, tiêu đề review, tên/email người viết); sort `created`/`rating`.',
   })
   @ApiPaged(AdminReviewRowDto, 'Trang đánh giá')
   @ApiErrors(E.unauthorized(), E.forbidden(), E.validation({}))
@@ -78,25 +78,30 @@ export class AdminReviewsController {
       '`rejectReason` bắt buộc khi `status = rejected`. Không cho đặt lại trạng thái đang có. Trigger DB tự tính lại `rating_avg`/`rating_count` của sách. Từ chối gửi mail `review-rejected` cho tác giả. Ghi `audit_logs` (`review.approve`/`review.reject`).',
   })
   @ApiData(AdminReviewRowDto, { description: 'Đánh giá sau khi đổi trạng thái' })
-  @ApiErrors(E.unauthorized(), E.forbidden(), E.notFound('đánh giá'), E.validation({}))
+  @ApiErrors(
+    E.unauthorized(),
+    E.forbidden(),
+    E.notFound('đánh giá'),
+    E.validation({}),
+    E.conflict('Đánh giá vừa được người khác xử lý'),
+  )
   async setStatus(
     @CurrentUser() admin: AuthUser,
     @Param('id', uuidPipe) id: string,
     @Body() dto: UpdateReviewStatusDto,
     @Req() req: Request,
   ) {
-    const before = await this.service.detail(id);
-    const after = await this.service.setStatus(id, dto, admin.id);
+    const { previousStatus, review } = await this.service.setStatus(id, dto, admin.id);
     await this.audit.log({
       adminId: admin.id,
       action: dto.status === 'approved' ? 'review.approve' : 'review.reject',
       entityType: 'review',
       entityId: id,
-      oldValues: { status: before.status },
-      newValues: { status: after.status, rejectReason: dto.rejectReason ?? null },
+      oldValues: { status: previousStatus },
+      newValues: { status: review.status, rejectReason: review.rejectReason },
       req,
     });
-    return after;
+    return review;
   }
 
   @Post('bulk-action')

@@ -23,6 +23,7 @@ import {
   AdminCategoryRowDto,
   AdminLookupsDto,
   AdminPublisherRowDto,
+  CategoryQueryDto,
   SaveAuthorDto,
   SaveCategoryDto,
   SavePublisherDto,
@@ -33,6 +34,12 @@ import {
 import { AdminTaxonomyService } from './admin-taxonomy.service';
 
 const uuidPipe = new ParseUUIDPipe({ errorHttpStatusCode: 422 });
+
+/** Giá trị ghi vào audit: bỏ id, thời gian và số đếm dẫn xuất. */
+const auditValues = (row: object) => {
+  const { id: _id, createdAt: _c, updatedAt: _u, bookCount: _n, parentName: _p, ...rest } = row as Record<string, unknown>;
+  return rest;
+};
 const idParam = (what: string) =>
   ApiParam({ name: 'id', format: 'uuid', description: `Id ${what}` });
 const crudErrors = (what: string) =>
@@ -52,11 +59,12 @@ export class AdminCategoriesController {
   @Get()
   @ApiOperation({
     summary: 'Danh sách danh mục',
-    description: 'Lọc `q`; sort `name`/`created` + `_asc|_desc` (mặc định theo `sortOrder`).',
+    description:
+      'Lọc `q`, `level` (`top` = gốc, `sub` = con); sort `name`/`created`/`updated`/`books` + `_asc|_desc` (mặc định theo `sortOrder`). `bookCount` không tính sách đã xóa.',
   })
   @ApiPaged(AdminCategoryRowDto, 'Trang danh mục')
   @ApiErrors(E.unauthorized(), E.forbidden(), E.validation({}))
-  list(@Query() query: TaxonomyQueryDto) {
+  list(@Query() query: CategoryQueryDto) {
     return this.service.listCategories(query);
   }
 
@@ -78,15 +86,16 @@ export class AdminCategoriesController {
   @ApiErrors(E.unauthorized(), E.forbidden(), E.conflict('Slug đã tồn tại'), E.validation({}))
   async create(@CurrentUser() admin: AuthUser, @Body() dto: SaveCategoryDto, @Req() req: Request) {
     const id = await this.service.createCategory(dto);
+    const created = await this.service.categoryDetail(id);
     await this.audit.log({
       adminId: admin.id,
       action: 'category.create',
       entityType: 'category',
       entityId: id,
-      newValues: { name: dto.name },
+      newValues: auditValues(created),
       req,
     });
-    return this.service.categoryDetail(id);
+    return created;
   }
 
   @Put(':id')
@@ -106,16 +115,18 @@ export class AdminCategoriesController {
     @Body() dto: SaveCategoryDto,
     @Req() req: Request,
   ) {
-    await this.service.updateCategory(id, dto);
+    const before = await this.service.updateCategory(id, dto);
+    const updated = await this.service.categoryDetail(id);
     await this.audit.log({
       adminId: admin.id,
       action: 'category.update',
       entityType: 'category',
       entityId: id,
-      newValues: { name: dto.name },
+      oldValues: before,
+      newValues: auditValues(updated),
       req,
     });
-    return this.service.categoryDetail(id);
+    return updated;
   }
 
   @Delete(':id')
@@ -133,12 +144,13 @@ export class AdminCategoriesController {
     E.validation({}),
   )
   async remove(@CurrentUser() admin: AuthUser, @Param('id', uuidPipe) id: string, @Req() req: Request) {
-    await this.service.deleteCategory(id);
+    const before = await this.service.deleteCategory(id);
     await this.audit.log({
       adminId: admin.id,
       action: 'category.delete',
       entityType: 'category',
       entityId: id,
+      oldValues: before,
       req,
     });
     return { message: 'Đã xóa danh mục' };
@@ -150,9 +162,16 @@ export class AdminCategoriesController {
   @ApiData(TaxonomyBulkResultDto, { description: 'Kết quả từng danh mục' })
   @ApiErrors(E.unauthorized(), E.forbidden(), E.validation({}))
   async bulkAction(@CurrentUser() admin: AuthUser, @Body() dto: TaxonomyBulkActionDto, @Req() req: Request) {
-    const result = await this.service.bulkDeleteCategories(dto.ids);
-    for (const id of dto.ids.filter((item) => !result.failed.some((f) => f.id === item))) {
-      await this.audit.log({ adminId: admin.id, action: 'category.bulk_delete', entityType: 'category', entityId: id, req });
+    const { deleted, ...result } = await this.service.bulkDeleteCategories(dto.ids);
+    for (const { id, before } of deleted) {
+      await this.audit.log({
+        adminId: admin.id,
+        action: 'category.bulk_delete',
+        entityType: 'category',
+        entityId: id,
+        oldValues: before,
+        req,
+      });
     }
     return result;
   }
@@ -170,7 +189,7 @@ export class AdminAuthorsController {
   ) {}
 
   @Get()
-  @ApiOperation({ summary: 'Danh sách tác giả', description: 'Lọc `q`; sort `name`/`created`.' })
+  @ApiOperation({ summary: 'Danh sách tác giả', description: 'Lọc `q`; sort `name`/`created`/`updated`/`books` + `_asc|_desc`.' })
   @ApiPaged(AdminAuthorRowDto, 'Trang tác giả')
   @ApiErrors(E.unauthorized(), E.forbidden(), E.validation({}))
   list(@Query() query: TaxonomyQueryDto) {
@@ -192,15 +211,16 @@ export class AdminAuthorsController {
   @ApiErrors(E.unauthorized(), E.forbidden(), E.conflict('Slug đã tồn tại'), E.validation({}))
   async create(@CurrentUser() admin: AuthUser, @Body() dto: SaveAuthorDto, @Req() req: Request) {
     const id = await this.service.createAuthor(dto);
+    const created = await this.service.authorDetail(id);
     await this.audit.log({
       adminId: admin.id,
       action: 'author.create',
       entityType: 'author',
       entityId: id,
-      newValues: { name: dto.name },
+      newValues: auditValues(created),
       req,
     });
-    return this.service.authorDetail(id);
+    return created;
   }
 
   @Put(':id')
@@ -220,16 +240,18 @@ export class AdminAuthorsController {
     @Body() dto: SaveAuthorDto,
     @Req() req: Request,
   ) {
-    await this.service.updateAuthor(id, dto);
+    const before = await this.service.updateAuthor(id, dto);
+    const updated = await this.service.authorDetail(id);
     await this.audit.log({
       adminId: admin.id,
       action: 'author.update',
       entityType: 'author',
       entityId: id,
-      newValues: { name: dto.name },
+      oldValues: before,
+      newValues: auditValues(updated),
       req,
     });
-    return this.service.authorDetail(id);
+    return updated;
   }
 
   @Delete(':id')
@@ -247,12 +269,13 @@ export class AdminAuthorsController {
     E.validation({}),
   )
   async remove(@CurrentUser() admin: AuthUser, @Param('id', uuidPipe) id: string, @Req() req: Request) {
-    await this.service.deleteAuthor(id);
+    const before = await this.service.deleteAuthor(id);
     await this.audit.log({
       adminId: admin.id,
       action: 'author.delete',
       entityType: 'author',
       entityId: id,
+      oldValues: before,
       req,
     });
     return { message: 'Đã xóa tác giả' };
@@ -264,9 +287,16 @@ export class AdminAuthorsController {
   @ApiData(TaxonomyBulkResultDto, { description: 'Kết quả từng tác giả' })
   @ApiErrors(E.unauthorized(), E.forbidden(), E.validation({}))
   async bulkAction(@CurrentUser() admin: AuthUser, @Body() dto: TaxonomyBulkActionDto, @Req() req: Request) {
-    const result = await this.service.bulkDeleteAuthors(dto.ids);
-    for (const id of dto.ids.filter((item) => !result.failed.some((f) => f.id === item))) {
-      await this.audit.log({ adminId: admin.id, action: 'author.bulk_delete', entityType: 'author', entityId: id, req });
+    const { deleted, ...result } = await this.service.bulkDeleteAuthors(dto.ids);
+    for (const { id, before } of deleted) {
+      await this.audit.log({
+        adminId: admin.id,
+        action: 'author.bulk_delete',
+        entityType: 'author',
+        entityId: id,
+        oldValues: before,
+        req,
+      });
     }
     return result;
   }
@@ -284,7 +314,7 @@ export class AdminPublishersController {
   ) {}
 
   @Get()
-  @ApiOperation({ summary: 'Danh sách nhà xuất bản', description: 'Lọc `q`; sort `name`/`created`.' })
+  @ApiOperation({ summary: 'Danh sách nhà xuất bản', description: 'Lọc `q`; sort `name`/`created`/`updated`/`books` + `_asc|_desc`.' })
   @ApiPaged(AdminPublisherRowDto, 'Trang nhà xuất bản')
   @ApiErrors(E.unauthorized(), E.forbidden(), E.validation({}))
   list(@Query() query: TaxonomyQueryDto) {
@@ -306,15 +336,16 @@ export class AdminPublishersController {
   @ApiErrors(E.unauthorized(), E.forbidden(), E.conflict('Slug đã tồn tại'), E.validation({}))
   async create(@CurrentUser() admin: AuthUser, @Body() dto: SavePublisherDto, @Req() req: Request) {
     const id = await this.service.createPublisher(dto);
+    const created = await this.service.publisherDetail(id);
     await this.audit.log({
       adminId: admin.id,
       action: 'publisher.create',
       entityType: 'publisher',
       entityId: id,
-      newValues: { name: dto.name },
+      newValues: auditValues(created),
       req,
     });
-    return this.service.publisherDetail(id);
+    return created;
   }
 
   @Put(':id')
@@ -334,16 +365,18 @@ export class AdminPublishersController {
     @Body() dto: SavePublisherDto,
     @Req() req: Request,
   ) {
-    await this.service.updatePublisher(id, dto);
+    const before = await this.service.updatePublisher(id, dto);
+    const updated = await this.service.publisherDetail(id);
     await this.audit.log({
       adminId: admin.id,
       action: 'publisher.update',
       entityType: 'publisher',
       entityId: id,
-      newValues: { name: dto.name },
+      oldValues: before,
+      newValues: auditValues(updated),
       req,
     });
-    return this.service.publisherDetail(id);
+    return updated;
   }
 
   @Delete(':id')
@@ -361,12 +394,13 @@ export class AdminPublishersController {
     E.validation({}),
   )
   async remove(@CurrentUser() admin: AuthUser, @Param('id', uuidPipe) id: string, @Req() req: Request) {
-    await this.service.deletePublisher(id);
+    const before = await this.service.deletePublisher(id);
     await this.audit.log({
       adminId: admin.id,
       action: 'publisher.delete',
       entityType: 'publisher',
       entityId: id,
+      oldValues: before,
       req,
     });
     return { message: 'Đã xóa nhà xuất bản' };

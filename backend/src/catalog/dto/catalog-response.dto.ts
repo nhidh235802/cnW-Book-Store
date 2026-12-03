@@ -65,6 +65,15 @@ export class CatalogReviewDto {
   @ApiProperty() isVerifiedPurchase: boolean;
   @ApiProperty({ type: String, format: 'date-time' }) createdAt: Date;
 }
+export class ReviewedBookDto {
+  @ApiProperty({ format: 'uuid' }) id: string;
+  @ApiProperty() slug: string;
+  @ApiProperty() title: string;
+  @ApiProperty({ type: String, nullable: true }) coverUrl: string | null;
+}
+export class CatalogShopReviewDto extends CatalogReviewDto {
+  @ApiProperty({ type: ReviewedBookDto }) book: ReviewedBookDto;
+}
 export class HomeDto {
   @ApiProperty({ type: [CategoryDto] }) categories: CategoryDto[];
   @ApiProperty({ type: [BookCardDto] }) bestSellers: BookCardDto[];

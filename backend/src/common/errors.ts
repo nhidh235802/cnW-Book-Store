@@ -15,6 +15,7 @@ export const ErrorCode = {
   EmailNotVerified: 'EMAIL_NOT_VERIFIED',
   AccountLocked: 'ACCOUNT_LOCKED',
   AdminOnly: 'ADMIN_ONLY',
+  CustomerOnly: 'CUSTOMER_ONLY',
 } as const;
 
 /** 422 gắn với một field cụ thể: FE hiển thị lỗi ngay dưới ô nhập. */

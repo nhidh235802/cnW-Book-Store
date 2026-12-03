@@ -1,64 +1,100 @@
-# 📚 CNW Book Store - Nền Tảng Thương Mại Điện Tử Bán Sách
+# 📚 CNW Book Store
 
-Hệ sinh thái ứng dụng thương mại điện tử phục vụ mua bán sách trực tuyến, bao gồm cổng thông tin khách hàng, trang quản trị (Admin Dashboard) và hệ thống Backend RESTful API tập trung.
+Website bán sách trực tuyến gồm trang mua sắm cho khách, trang quản trị và REST API.
 
-## 🛠️ Công Nghệ Sử Dụng (Tech Stack)
+## Tính năng chính
 
-| Phân hệ | Vai trò | Công nghệ chính | Cổng (Port) |
-| :--- | :--- | :--- | :---: |
-| **Backend** | API Server & Nghiệp vụ | **NestJS 12**, TypeScript, Supabase PostgreSQL, Supabase Storage, Multer, Sharp | `5000` |
-| **Bookstore** | Trang mua sắm (Khách) | **Next.js 16** (App Router), React 19, Tailwind CSS 4, React Compiler | `3000` |
-| **Admin Site** | Trang quản trị (Admin) | **Vite**, React 19, TypeScript | `5173` |
-| **Database & Media** | CSDL & Lưu trữ ảnh | **Supabase** (PostgreSQL 15+, Transaction Pooler, Storage Buckets) | Cloud |
+**Khách hàng**
+- Tìm (có gợi ý khi gõ), lọc theo danh mục, tác giả, nhà xuất bản, giá, sao và sắp xếp sách; mục **Recommended for you** ở trang chủ và trang sách
+- Xem và viết đánh giá kèm ảnh; trang đánh giá toàn shop (`/reviews`)
+- Giỏ hàng cho cả khách vãng lai và thành viên, mã giảm giá cho thành viên
+- Đặt hàng COD hoặc chuyển khoản QR (khách vãng lai chỉ chuyển khoản); tra cứu đơn bằng mã đơn và email
+- Đăng ký xác thực email bằng OTP, quên mật khẩu
+- Tài khoản: đơn hàng (xác nhận đã nhận, yêu cầu trả hàng, nhận hoàn tiền mô phỏng), lịch sử giao dịch, khiếu nại, đánh giá của tôi, tin nhắn đã gửi, bài viết đã lưu, sổ địa chỉ, tài khoản ngân hàng, yêu thích, hồ sơ và ảnh đại diện
+- Blog, liên hệ, đăng ký nhận tin
 
----
+**Quản trị (`/admin`)**
+- Dashboard và báo cáo (chọn khoảng ngày, gộp theo ngày/tuần/tháng, xuất CSV)
+- Quản lý sách (kèm bộ ảnh), danh mục, tác giả, nhà xuất bản
+- Tồn kho: điều chỉnh, phiếu nhập, lịch sử biến động
+- Xử lý đơn hàng (in phiếu giao), yêu cầu trả hàng, khiếu nại, tin liên hệ
+- Quản lý khách hàng (sửa, khóa/mở khóa), duyệt đánh giá, mã khuyến mãi, blog
+- Nhật ký hoạt động, cấu hình cửa hàng, tìm nhanh, chuông việc chờ xử lý
 
-## 🚀 Hướng Dẫn Khởi Chạy Nhanh (Quick Start)
+**Chưa có**
+- Webhook SePay: chuyển khoản thật chưa được tự động xác nhận, đơn vẫn chờ thanh toán (khi test có thể dùng thanh toán giả lập bên dưới).
+- Trang FAQ, Privacy, Terms mới là trang giữ chỗ. Hủy đăng ký nhận tin chưa có trang.
 
-### 1. Backend (NestJS API)
+## Công nghệ
+
+| Phần | Công nghệ |
+|---|---|
+| Backend | NestJS 12, TypeScript, TypeORM, class-validator, Swagger |
+| Cơ sở dữ liệu và lưu trữ | PostgreSQL và Storage của Supabase |
+| Cache và hàng đợi | Redis, BullMQ |
+| Xác thực, email, ảnh | JWT, argon2, Nodemailer, Sharp |
+| Frontend | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4; trang quản trị là SPA dùng React Router 7 |
+| Kiểm thử | Vitest |
+
+## Cách chạy
+
+### Cần có
+- Node.js 22.12 trở lên
+- Docker (để chạy Redis), hoặc một Redis cloud
+- Một project [Supabase](https://supabase.com)
+- Một tài khoản Gmail có App Password (để gửi OTP và email thông báo)
+
+### 1. Chuẩn bị Supabase
+1. Trong **SQL Editor**, chạy lần lượt các file trong [backend/supabase/migrations](backend/supabase/migrations) theo thứ tự tên file.
+2. (Tùy chọn) Chạy [seed_bookshop.sql](backend/supabase/data/seed_bookshop.sql) để có sách mẫu.
+3. Trong **Storage**, tạo các bucket: `books`, `avatars`, `reviews` (public) và `support-evidence` (private).
+
+### 2. Backend
 
 ```bash
 cd backend
-
-# Cài đặt thư viện
 npm install
-
-# Tạo file .env và cấu hình (lấy từ Google Drive nội bộ của nhóm)
-# File mẫu: xem tại DATABASE_STORAGE_GUIDE.md
-
-# Khởi chạy server ở chế độ dev
+cp .env.example .env      # rồi điền giá trị, xem bên dưới
+docker compose up -d      # Redis
 npm run start:dev
 ```
-> Server sẽ lắng nghe tại: `http://localhost:5000`
 
----
+Các biến bắt buộc trong `backend/.env`:
 
-### 2. Frontend Khách Hàng (Next.js Bookstore)
+| Biến | Ghi chú |
+|---|---|
+| `DATABASE_URL` | Transaction pooler của Supabase (cổng 6543) |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Lấy trong Project Settings |
+| `REDIS_URL` | Mặc định `redis://localhost:6379` |
+| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | Tạo bằng `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
+| `MAIL_HOST`, `MAIL_USER`, `MAIL_PASS`, `MAIL_FROM` | `MAIL_PASS` là App Password |
+
+Để đặt hàng bằng chuyển khoản, điền `SEPAY_BANK` và `SEPAY_ACCOUNT`.
+
+Test trên máy mà chưa có SePay: đặt `PAYMENTS_SIMULATOR=true`. Đơn chuyển khoản sẽ hiện QR giữ chỗ cùng hai nút **Pay** và **Simulate fail**. Không bật khi nhận đơn thật.
+
+Tự hủy đơn hết hạn, hoàn kho đơn khách không nhận và tự hoàn tất đơn đã giao: đặt `ORDER_JOBS_ENABLED=true` (mặc định tắt). Job tác động lên **mọi đơn** trong database đang kết nối, kể cả đơn cũ đã quá hạn (đơn cũ không gửi email). Với database Supabase dùng chung, hãy thống nhất trong nhóm trước khi bật.
+
+API chạy tại `http://localhost:5000/api/v1`, tài liệu Swagger tại `http://localhost:5000/docs`.
+
+### 3. Frontend
+
+Mở terminal thứ hai:
 
 ```bash
 cd frontend/bookstore
-
 npm install
+cp .env.example .env      # đặt API_URL=http://localhost:5000/api/v1
 npm run dev
 ```
-> Truy cập website tại: `http://localhost:3000`
 
----
+- Trang mua sắm: `http://localhost:3000`
+- Trang quản trị: `http://localhost:3000/admin`
 
-### 3. Frontend Quản Trị (Vite Admin Dashboard)
+### 4. Tạo tài khoản admin đầu tiên
 
-```bash
-cd frontend/AdminSiteBookStore
+Đăng ký một tài khoản trên trang mua sắm, xác thực OTP, rồi chạy trong SQL Editor:
 
-npm install
-npm run dev
+```sql
+update users set role = 'admin' where email = 'email-cua-ban';
 ```
-> Truy cập trang Admin tại: `http://localhost:5173`
-
----
-
-## 📖 Tài Liệu Kỹ Thuật Tham Khảo
-
-* [DATABASE_STORAGE_GUIDE.md](backend/DATABASE_STORAGE_GUIDE.md): Hướng dẫn kết nối Database, RLS, phân quyền 4 Buckets Supabase Storage và code mẫu NestJS.
-* [dbupdate.md](backend/dbupdate.md): Toàn bộ nghiệp vụ V2, luồng đơn hàng, thanh toán VietQR và trạng thái đơn.
-* [STRUCTURE.md](frontend/STRUCTURE.md): Chi tiết cấu trúc 2 ứng dụng Frontend.

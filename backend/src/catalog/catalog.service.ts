@@ -29,6 +29,46 @@ export const brief = (v: { id: string; name: string; slug: string }) => ({
 const pattern = (q: string) => `%${q.replace(/[\\%_]/g, '\\$&')}%`;
 const PRICE = 'COALESCE(b.sale_price, b.price)';
 
+/**
+ * M15: điểm = 2·(chung tác giả) + 1·(chung danh mục) + độ phổ biến, tính so với sách người dùng
+ * ($1, null = khách) đã đặt mua hoặc yêu thích; chính các sách đó bị loại. Độ phổ biến = (số bản
+ * giao trong 30 ngày + lượt yêu thích trong 30 ngày) chia cho giá trị cao nhất của sách đang bán.
+ * Không có gì để so thì còn lại thứ tự bán chạy chung. Không dùng lượt xem.
+ */
+const RECOMMENDATIONS_SQL = `
+  with mine as (
+    select book_id from favorites where user_id = $1::uuid
+    union
+    select i.book_id from order_items i join orders o on o.id = i.order_id
+      where o.user_id = $1::uuid
+        and o.status in ('pending_confirmation', 'confirmed', 'shipping', 'delivered', 'completed')
+  ),
+  my_authors as (select author_id from book_authors where book_id in (select book_id from mine)),
+  my_categories as (select category_id from book_categories where book_id in (select book_id from mine)),
+  recent as (
+    select book_id, sum(n) as n from (
+      select i.book_id, i.quantity as n from order_items i join orders o on o.id = i.order_id
+        where o.status in ('delivered', 'completed') and o.delivered_at >= now() - interval '30 days'
+      union all
+      select book_id, 1 from favorites where created_at >= now() - interval '30 days'
+    ) events group by book_id
+  ),
+  on_sale as (
+    select b.id, b.sold_count, b.created_at, coalesce(r.n, 0) as recent
+    from books b left join recent r on r.book_id = b.id
+    where b.status = 'active' and b.deleted_at is null
+  )
+  select s.id from on_sale s
+  where s.id not in (select book_id from mine)
+  order by
+    2 * exists(select 1 from book_authors a
+               where a.book_id = s.id and a.author_id in (select author_id from my_authors))::int
+    + exists(select 1 from book_categories c
+             where c.book_id = s.id and c.category_id in (select category_id from my_categories))::int
+    + coalesce(s.recent::numeric / nullif((select max(recent) from on_sale), 0), 0) desc,
+    s.sold_count desc, s.created_at desc, s.id
+  limit $2`;
+
 @Injectable()
 export class CatalogService {
   constructor(
@@ -147,21 +187,7 @@ export class CatalogService {
         .limit(q.limit)
         .getMany()
     ).map((b) => b.id);
-    const rows = ids.length
-      ? await this.books.find({
-          where: { id: In(ids), status: BookStatus.Active },
-          relations: { bookAuthors: { author: true } },
-        })
-      : [];
-    const byId = new Map(rows.map((b) => [b.id, b]));
-    return toPage(
-      await this.cards(
-        ids.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : [])),
-        userId,
-      ),
-      total,
-      q,
-    );
+    return toPage(await this.cardsByIds(ids, userId), total, q);
   }
 
   private async book(slug: string) {
@@ -230,15 +256,34 @@ export class CatalogService {
       .addOrderBy('b.soldCount', 'DESC')
       .addOrderBy('b.id', 'ASC')
       .limit(limit);
-    const ids = (await qb.getMany()).map((row) => row.id);
+    return this.cardsByIds(
+      (await qb.getMany()).map((row) => row.id),
+      userId,
+    );
+  }
+
+  /** Tải thẻ sách đang bán theo đúng thứ tự id đã chọn. */
+  private async cardsByIds(ids: string[], userId?: string) {
     const rows = ids.length
       ? await this.books.find({
           where: { id: In(ids), status: BookStatus.Active },
           relations: { bookAuthors: { author: true } },
         })
       : [];
+    const byId = new Map(rows.map((b) => [b.id, b]));
     return this.cards(
-      ids.flatMap((id) => rows.filter((row) => row.id === id)),
+      ids.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : [])),
+      userId,
+    );
+  }
+
+  async recommendations(limit: number, userId?: string) {
+    const rows: { id: string }[] = await this.books.query(RECOMMENDATIONS_SQL, [
+      userId ?? null,
+      limit,
+    ]);
+    return this.cardsByIds(
+      rows.map((r) => r.id),
       userId,
     );
   }
@@ -322,16 +367,13 @@ export class CatalogService {
     );
   }
 
-  async bookReviews(slug: string, q: ReviewQueryDto) {
-    const b = await this.book(slug);
+  /** Review đã duyệt theo bộ lọc, kèm người viết (chỉ các trường công khai). */
+  private reviewQuery(q: ReviewQueryDto) {
     const qb = this.reviews
       .createQueryBuilder('r')
       .innerJoinAndSelect('r.user', 'u')
       .select(['r', 'u.id', 'u.fullName', 'u.avatarUrl'])
-      .where('r.book_id = :id AND r.status = :status', {
-        id: b.id,
-        status: ContentStatus.Approved,
-      });
+      .where('r.status = :status', { status: ContentStatus.Approved });
     if (q.rating !== undefined)
       qb.andWhere('r.rating = :rating', { rating: q.rating });
     if (q.hasImage !== undefined)
@@ -342,27 +384,60 @@ export class CatalogService {
       qb.andWhere('r.is_verified_purchase = :verified', {
         verified: q.verifiedOnly,
       });
-    const [rows, total] = await qb
+    return qb
       .orderBy('r.createdAt', q.sort === 'created_asc' ? 'ASC' : 'DESC')
       .addOrderBy('r.id', 'ASC')
       .skip(q.skip)
-      .take(q.limit)
+      .take(q.limit);
+  }
+
+  private reviewView(r: Review) {
+    return {
+      id: r.id,
+      author: {
+        id: r.user.id,
+        fullName: r.user.fullName,
+        avatarUrl: r.user.avatarUrl,
+      },
+      bookId: r.bookId,
+      rating: r.rating,
+      title: r.title,
+      content: r.content,
+      imageUrls: r.imageUrls ?? [],
+      isVerifiedPurchase: r.isVerifiedPurchase,
+      createdAt: r.createdAt,
+    };
+  }
+
+  async bookReviews(slug: string, q: ReviewQueryDto) {
+    const b = await this.book(slug);
+    const [rows, total] = await this.reviewQuery(q)
+      .andWhere('r.book_id = :id', { id: b.id })
+      .getManyAndCount();
+    return toPage(
+      rows.map((r) => this.reviewView(r)),
+      total,
+      q,
+    );
+  }
+
+  /** Toàn shop (G04): chỉ sách còn bán; join thường nên sách đã xóa mềm cũng bị loại. */
+  async latestReviews(q: ReviewQueryDto) {
+    const [rows, total] = await this.reviewQuery(q)
+      .innerJoin('r.book', 'b', 'b.status = :active', {
+        active: BookStatus.Active,
+      })
+      .addSelect(['b.id', 'b.slug', 'b.title', 'b.coverUrl'])
       .getManyAndCount();
     return toPage(
       rows.map((r) => ({
-        id: r.id,
-        author: {
-          id: r.user.id,
-          fullName: r.user.fullName,
-          avatarUrl: r.user.avatarUrl,
+        ...this.reviewView(r),
+        book: {
+          id: r.book.id,
+          slug: r.book.slug,
+          title: r.book.title,
+          coverUrl: r.book.coverUrl,
         },
-        bookId: r.bookId,
-        rating: r.rating,
-        title: r.title,
-        content: r.content,
-        imageUrls: r.imageUrls ?? [],
-        isVerifiedPurchase: r.isVerifiedPurchase,
-        createdAt: r.createdAt,
       })),
       total,
       q,

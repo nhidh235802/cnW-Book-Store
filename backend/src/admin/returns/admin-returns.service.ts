@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, QueryFailedError, Repository } from 'typeorm';
 import { toPage } from '../../common/dto/page.dto';
@@ -31,10 +31,28 @@ export class AdminReturnsService {
   ) {}
 
   private baseQuery() {
-    return this.returns
-      .createQueryBuilder('r')
-      .leftJoinAndSelect('r.order', 'o')
-      .leftJoinAndSelect('r.user', 'u');
+    return (
+      this.returns
+        .createQueryBuilder('r')
+        // Tài khoản đã xóa mềm vẫn phải hiện: yêu cầu trả hàng của họ còn cần xử lý.
+        .withDeleted()
+        .leftJoinAndSelect('r.order', 'o')
+        .leftJoinAndSelect('r.user', 'u')
+    );
+  }
+
+  /** Số yêu cầu theo trạng thái, cho các tab. */
+  async stats() {
+    const rows = (await this.db.query(
+      'select status, count(*)::int as n from return_requests group by status',
+    )) as { status: ReturnStatus; n: number }[];
+    const counts = Object.fromEntries(Object.values(ReturnStatus).map((s) => [s, 0])) as Record<ReturnStatus, number>;
+    let total = 0;
+    for (const r of rows) {
+      counts[r.status] = r.n;
+      total += r.n;
+    }
+    return { ...counts, total };
   }
 
   async list(q: AdminReturnQueryDto) {
@@ -50,10 +68,14 @@ export class AdminReturnsService {
   async detail(id: string) {
     const r = await this.baseQuery().where('r.id = :id', { id }).getOne();
     if (!r) throw new NotFoundException('Không tìm thấy yêu cầu trả hàng');
-    const items = await this.db.getRepository(OrderItem).find({ where: { orderId: r.orderId } });
+    const items = await this.db
+      .getRepository(OrderItem)
+      .find({ where: { orderId: r.orderId }, order: { bookId: 'ASC' } });
+    const evidence = await this.storage.availableEvidenceUrls(r.imageUrls);
     return {
       ...this.toRow(r),
-      imageUrls: await this.storage.evidenceUrls(r.imageUrls),
+      imageUrls: evidence.urls,
+      missingImages: evidence.missing,
       adminNote: r.adminNote,
       bankName: r.bankName,
       bankAccountNumber: r.bankAccountNumber,
@@ -87,13 +109,13 @@ export class AdminReturnsService {
         )) as { id: string; status: ReturnStatus; order_id: string }[];
         if (!rows.length) throw new NotFoundException('Không tìm thấy yêu cầu trả hàng');
         if (rows[0].status !== ReturnStatus.Requested) {
-          throw validationError('decision', 'Yêu cầu đã được xử lý, không thể đổi quyết định');
+          throw new ConflictException('Yêu cầu đã được xử lý, không thể đổi quyết định');
         }
         const orderId = rows[0].order_id;
 
         const r = await em
           .getRepository(ReturnRequest)
-          .findOne({ where: { id }, relations: { order: true, user: true } });
+          .findOne({ where: { id }, relations: { order: true, user: true }, withDeleted: true });
         if (!r) throw new NotFoundException('Không tìm thấy yêu cầu trả hàng');
 
         if (dto.decision === 'reject') {
@@ -116,14 +138,15 @@ export class AdminReturnsService {
           [orderId],
         )) as unknown[];
         if (!Array.isArray(moved) || moved.length === 0) {
-          throw validationError('decision', 'Đơn không còn ở trạng thái delivered');
+          throw new ConflictException('Đơn không còn ở trạng thái delivered');
         }
         await em.query(
           'insert into order_status_history(order_id, from_status, to_status, actor_type, actor_id, note) values ($1,$2,$3,$4,$5,$6)',
           [orderId, OrderStatus.Delivered, OrderStatus.Returned, ActorType.Admin, adminId, 'Duyệt trả hàng'],
         );
 
-        const items = await em.getRepository(OrderItem).find({ where: { orderId } });
+        // Khóa sách theo id tăng dần như lúc đặt hàng, tránh deadlock.
+        const items = await em.getRepository(OrderItem).find({ where: { orderId }, order: { bookId: 'ASC' } });
         for (const item of items) {
           const stockRows = (await em.query('with updated as (update books set stock = stock + $1 where id = $2 returning stock) select stock from updated', [
             item.quantity,

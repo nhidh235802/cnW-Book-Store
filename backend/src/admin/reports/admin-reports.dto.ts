@@ -31,9 +31,15 @@ export class BestSellersQueryDto extends ReportRangeQueryDto {
   limit?: number;
 }
 
-export const EXPORT_REPORTS = ['revenue', 'orders-by-status', 'best-sellers'] as const;
+export const EXPORT_REPORTS = [
+  'revenue',
+  'orders-over-time',
+  'orders-by-status',
+  'best-sellers',
+  'coupons',
+] as const;
 
-export class ExportReportQueryDto extends ReportRangeQueryDto {
+export class ExportReportQueryDto extends BestSellersQueryDto {
   @ApiProperty({ enum: EXPORT_REPORTS })
   @IsIn(EXPORT_REPORTS)
   report: (typeof EXPORT_REPORTS)[number];
@@ -48,7 +54,7 @@ export class ReportSummaryDto {
   @ApiProperty() completedOrders: number;
   @ApiProperty({ description: 'Đơn tạo trong range (mọi trạng thái)' }) totalOrders: number;
   @ApiProperty({ description: 'totalRevenue / completedOrders, 0 nếu chia 0' }) averageOrderValue: number;
-  @ApiProperty({ description: 'Users role=user tạo trong range' }) newCustomers: number;
+  @ApiProperty({ description: 'Users role=user tạo trong range, đã xác thực email, chưa xóa' }) newCustomers: number;
 
   @ApiProperty({
     nullable: true,

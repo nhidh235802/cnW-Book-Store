@@ -80,6 +80,12 @@ export class MemberReviewView {
   @ApiProperty() id: string;
   @ApiProperty() bookId: string;
   @ApiProperty({ type: String, nullable: true }) bookTitle: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'null khi sách không còn bán (không có trang để mở)',
+  })
+  bookSlug: string | null;
   @ApiProperty() rating: number;
   @ApiProperty({ type: String, nullable: true }) title: string | null;
   @ApiProperty({ type: String, nullable: true }) content: string | null;
@@ -93,6 +99,7 @@ export class MemberComplaintView {
   @ApiProperty() id: string;
   @ApiProperty() code: string;
   @ApiProperty({ type: String, nullable: true }) orderId: string | null;
+  @ApiProperty({ type: String, nullable: true }) orderCode: string | null;
   @ApiProperty({ enum: ComplaintType }) type: ComplaintType;
   @ApiProperty() subject: string;
   @ApiProperty({ enum: ComplaintStatus }) status: ComplaintStatus;

@@ -43,7 +43,7 @@ export class AdminOrdersController {
   @ApiOperation({
     summary: 'Danh sách đơn hàng',
     description:
-      'Lọc `status`, `paymentMethod`, `q` (mã đơn / người nhận / SĐT / email), `from`/`to` (ngày tạo, giờ VN); sort `created`/`total`. `itemCount` = tổng số lượng cuốn.',
+      'Lọc `status`, `paymentMethod`, `q` (mã đơn / người nhận / SĐT / tên tài khoản / email), `from`/`to` (ngày tạo, giờ VN); sort `created`/`total`. `itemCount` = tổng số lượng cuốn.',
   })
   @ApiPaged(AdminOrderRowDto, 'Trang đơn hàng')
   @ApiErrors(E.unauthorized(), E.forbidden(), E.validation({}))
@@ -110,17 +110,16 @@ export class AdminOrdersController {
     @Body() dto: UpdateOrderStatusDto,
     @Req() req: Request,
   ) {
-    const before = await this.service.detail(id);
-    const after = await this.service.updateStatus(id, dto, admin.id);
+    const { previousStatus, order } = await this.service.updateStatus(id, dto, admin.id);
     await this.audit.log({
       adminId: admin.id,
       action: 'order.status_change',
       entityType: 'order',
       entityId: id,
-      oldValues: { status: before.status },
-      newValues: { status: after.status, note: dto.note ?? null },
+      oldValues: { status: previousStatus },
+      newValues: { status: order.status, note: dto.note ?? null },
       req,
     });
-    return after;
+    return order;
   }
 }

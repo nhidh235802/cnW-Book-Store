@@ -10,6 +10,7 @@ import {
   AdminReturnDetailDto,
   AdminReturnQueryDto,
   AdminReturnRowDto,
+  AdminReturnStatsDto,
   ReturnDecisionDto,
 } from './admin-returns.dto';
 import { AdminReturnsService } from './admin-returns.service';
@@ -39,6 +40,14 @@ export class AdminReturnsController {
     return this.service.list(query);
   }
 
+  @Get('stats')
+  @ApiOperation({ summary: 'Số yêu cầu theo trạng thái' })
+  @ApiData(AdminReturnStatsDto, { description: 'Đếm theo trạng thái' })
+  @ApiErrors(E.unauthorized(), E.forbidden())
+  stats() {
+    return this.service.stats();
+  }
+
   @Get(':id')
   @idParam()
   @ApiOperation({ summary: 'Chi tiết yêu cầu trả hàng' })
@@ -60,7 +69,13 @@ export class AdminReturnsController {
     ].join('\n'),
   })
   @ApiData(AdminReturnDetailDto, { description: 'Yêu cầu sau khi xử lý' })
-  @ApiErrors(E.unauthorized(), E.forbidden(), E.notFound('yêu cầu trả hàng'), E.validation({}))
+  @ApiErrors(
+    E.unauthorized(),
+    E.forbidden(),
+    E.notFound('yêu cầu trả hàng'),
+    E.validation({}),
+    E.conflict('Yêu cầu đã được xử lý hoặc đơn không còn delivered'),
+  )
   async decide(
     @CurrentUser() admin: AuthUser,
     @Param('id', uuidPipe) id: string,

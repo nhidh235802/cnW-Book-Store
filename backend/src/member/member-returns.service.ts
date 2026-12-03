@@ -101,9 +101,10 @@ export class MemberReturnsService {
       .getRepository(ReturnRequest)
       .findOne({ where: { id, userId }, relations: { order: true } });
     if (!r) throw new NotFoundException('Không tìm thấy yêu cầu trả hàng');
+    const evidence = await this.storage.availableEvidenceUrls(r.imageUrls);
     return {
       ...this.row(r),
-      imageUrls: await this.storage.evidenceUrls(r.imageUrls),
+      imageUrls: evidence.urls,
       sealConfirmed: r.sealConfirmed,
       bankName: r.bankName,
       bankAccountNumber: r.bankAccountNumber,

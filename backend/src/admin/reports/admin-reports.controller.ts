@@ -16,19 +16,9 @@ import {
   RevenuePointDto,
 } from './admin-reports.dto';
 import { AdminReportsService } from './admin-reports.service';
+import { toCsv } from './csv';
 
-const csvEscape = (v: unknown) => {
-  const s = v == null ? '' : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
-const toCsv = (rows: Record<string, unknown>[]) => {
-  if (!rows.length) return '';
-  const headers = Object.keys(rows[0]);
-  const lines = [headers.join(','), ...rows.map((r) => headers.map((h) => csvEscape(r[h])).join(','))];
-  return lines.join('\n');
-};
-
-/** A08 Báo cáo. Mọi GET (trừ export) cache Redis 180s theo tham số. */
+/** A08 Báo cáo. Số liệu cache Redis 180s theo tham số (export dùng chung cache). */
 @ApiTags('Admin / Reports')
 @ApiAuth()
 @Roles(UserRole.Admin)
@@ -92,25 +82,40 @@ export class AdminReportsController {
   @ApiOperation({
     summary: 'Xuất báo cáo CSV',
     description:
-      '`report=revenue|orders-by-status|best-sellers`. Trả file CSV (UTF-8 BOM, mở được bằng Excel). Không cache.',
+      '`report=revenue|orders-over-time|orders-by-status|best-sellers|coupons`, cùng `from`/`to`/`groupBy`/`limit` và cùng cache với endpoint tương ứng. Trả file CSV (UTF-8 BOM, mở được bằng Excel). Ô chữ luôn có ngoặc kép; chữ bắt đầu bằng `=`, `+`, `-`, `@` được chèn `\'` phía trước để bảng tính không chạy như công thức.',
   })
   @ApiProduces('text/csv')
   @ApiErrors(E.unauthorized(), E.forbidden(), E.validation({}))
   async export(@Query() query: ExportReportQueryDto, @Res() res: Response) {
-    let rows: Record<string, unknown>[];
-    if (query.report === 'revenue') {
-      rows = await this.service.revenue(query);
-    } else if (query.report === 'orders-by-status') {
-      const { counts } = await this.service.ordersByStatus(query);
-      rows = Object.entries(counts).map(([status, count]) => ({ status, count }));
-    } else {
-      rows = await this.service.bestSellers(query);
-    }
-    const csv = `﻿${toCsv(rows)}`;
+    const csv = `\uFEFF${await this.csv(query)}`;
     const from = query.from ?? 'auto';
     const to = query.to ?? 'auto';
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${query.report}-${from}-${to}.csv"`);
     res.send(csv);
+  }
+
+  private async csv(query: ExportReportQueryDto): Promise<string> {
+    switch (query.report) {
+      case 'revenue':
+        return toCsv(['period', 'revenue', 'orderCount'], await this.service.revenue(query));
+      case 'orders-over-time':
+        return toCsv(['period', 'orderCount'], await this.service.ordersOverTime(query));
+      case 'orders-by-status': {
+        const { counts } = await this.service.ordersByStatus(query);
+        const rows = Object.entries(counts).map(([status, count]) => ({ status, count }));
+        return toCsv(['status', 'count'], rows);
+      }
+      case 'best-sellers':
+        return toCsv(
+          ['bookId', 'title', 'slug', 'coverUrl', 'quantitySold', 'revenue'],
+          await this.service.bestSellers(query),
+        );
+      case 'coupons':
+        return toCsv(
+          ['code', 'description', 'discountType', 'usedCount', 'totalDiscount'],
+          await this.service.coupons(query),
+        );
+    }
   }
 }

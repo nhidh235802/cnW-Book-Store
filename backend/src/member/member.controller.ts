@@ -15,6 +15,8 @@ import {
   CurrentUser,
   type AuthUser,
 } from '../common/decorators/current-user.decorator';
+import { Roles } from '../common/decorators/roles.decorator';
+import { UserRole } from '../entities';
 import {
   ApiAuth,
   ApiData,
@@ -303,6 +305,7 @@ export class MemberContentController {
   E.notFound('dữ liệu thuộc tài khoản hiện tại'),
   E.conflict('Trùng dữ liệu hoặc trạng thái không cho phép thao tác'),
 )
+@Roles(UserRole.User)
 @Controller('books')
 export class MemberReviewsController {
   constructor(private readonly content: MemberContentService) {}

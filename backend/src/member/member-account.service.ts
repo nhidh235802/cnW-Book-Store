@@ -31,7 +31,12 @@ export class MemberAccountService {
   ) {}
 
   async updateProfile(userId: string, dto: ProfileUpdateDto) {
-    if (!Object.keys(dto).length)
+    // DTO đã qua pipe mang đủ mọi trường (không gửi = undefined): bỏ chúng đi, nếu không
+    // body rỗng vẫn lọt và bản ghi trả về mất các trường không gửi.
+    const changes = Object.fromEntries(
+      Object.entries(dto).filter(([, value]) => value !== undefined),
+    );
+    if (!Object.keys(changes).length)
       throw validationError('body', 'Cần ít nhất một trường cập nhật');
     if (dto.birthDate && dto.birthDate > new Date().toISOString().slice(0, 10))
       throw validationError('birthDate', 'Ngày sinh không được ở tương lai');
@@ -44,7 +49,7 @@ export class MemberAccountService {
       );
     return this.db.transaction(async (em) => {
       const u = await lockMember(em, userId);
-      Object.assign(u, dto);
+      Object.assign(u, changes);
       await em.getRepository(User).save(u);
       return {
         id: u.id,

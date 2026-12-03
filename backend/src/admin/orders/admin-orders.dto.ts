@@ -23,7 +23,7 @@ export class AdminOrderQueryDto extends PageQueryDto {
   @IsEnum(PaymentMethod)
   paymentMethod?: PaymentMethod;
 
-  @ApiPropertyOptional({ description: 'Tìm theo mã đơn, tên/SĐT người nhận, email khách' })
+  @ApiPropertyOptional({ description: 'Tìm theo mã đơn, tên/SĐT người nhận, tên tài khoản, email khách' })
   @IsOptional()
   @IsString()
   @MaxLength(100)

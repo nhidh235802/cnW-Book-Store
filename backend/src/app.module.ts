@@ -20,6 +20,8 @@ import { CheckoutModule } from './checkout/checkout.module';
 import { AdminModule } from './admin/admin.module';
 import { ContentModule } from './content/content.module';
 import { MemberModule } from './member/member.module';
+import { PaymentsModule } from './payments/payments.module';
+import { OrderJobsModule } from './order-jobs/order-jobs.module';
 
 @Module({
   imports: [
@@ -53,6 +55,8 @@ import { MemberModule } from './member/member.module';
     CatalogModule,
     CartModule,
     CheckoutModule,
+    PaymentsModule,
+    OrderJobsModule,
     AdminModule,
     ContentModule,
     MemberModule,

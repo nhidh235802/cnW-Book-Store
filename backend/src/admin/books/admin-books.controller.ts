@@ -47,7 +47,7 @@ export class AdminBooksController {
   @ApiOperation({
     summary: 'Danh sách sách (admin)',
     description:
-      'Lọc `q` (tên, không phân biệt dấu), `status`, `categoryId`, `authorId`, `publisherId`, `inStock`; sort: `created`, `updated`, `title`, `price`, `stock`, `sold` + `_asc|_desc`. Không gồm sách đã xóa mềm.',
+      'Lọc `q` (tên sách không phân biệt dấu, slug hoặc tên tác giả), `status`, `categoryId`, `authorId`, `publisherId`, `inStock`; sort: `created`, `updated`, `title`, `price` (giá bán thực tế), `stock`, `sold` + `_asc|_desc`. Không gồm sách đã xóa mềm.',
   })
   @ApiPaged(AdminBookRowDto, 'Trang sách')
   @ApiErrors(E.unauthorized(), E.forbidden(), E.validation({}))
@@ -79,15 +79,25 @@ export class AdminBooksController {
   )
   async create(@CurrentUser() admin: AuthUser, @Body() dto: CreateBookDto, @Req() req: Request) {
     const id = await this.service.create(dto, admin.id);
+    const book = await this.service.detail(id);
     await this.audit.log({
       adminId: admin.id,
       action: 'book.create',
       entityType: 'book',
       entityId: id,
-      newValues: { title: dto.title },
+      newValues: {
+        title: book.title,
+        slug: book.slug,
+        price: book.price,
+        salePrice: book.salePrice,
+        status: book.status,
+        stock: book.stock,
+        authorIds: book.authors.map((a) => a.id),
+        categoryIds: book.categories.map((c) => c.id),
+      },
       req,
     });
-    return this.service.detail(id);
+    return book;
   }
 
   @Put(':id')
@@ -111,13 +121,14 @@ export class AdminBooksController {
     @Body() dto: SaveBookDto,
     @Req() req: Request,
   ) {
-    await this.service.update(id, dto);
+    const { before, after } = await this.service.update(id, dto);
     await this.audit.log({
       adminId: admin.id,
       action: 'book.update',
       entityType: 'book',
       entityId: id,
-      newValues: { title: dto.title },
+      oldValues: before,
+      newValues: after,
       req,
     });
     return this.service.detail(id);
@@ -133,12 +144,13 @@ export class AdminBooksController {
   @ApiData(null, { description: 'Đã xóa' })
   @ApiErrors(E.unauthorized(), E.forbidden(), E.notFound('sách'), E.validation({}))
   async remove(@CurrentUser() admin: AuthUser, @Param('id', uuidPipe) id: string, @Req() req: Request) {
-    await this.service.remove(id);
+    const before = await this.service.remove(id);
     await this.audit.log({
       adminId: admin.id,
       action: 'book.delete',
       entityType: 'book',
       entityId: id,
+      oldValues: before,
       req,
     });
     return { message: 'Đã xóa sách' };
@@ -148,19 +160,24 @@ export class AdminBooksController {
   @HttpCode(200)
   @ApiOperation({
     summary: 'Thao tác hàng loạt (activate / hide / discontinue / delete)',
-    description: 'Trả 200 kể cả khi một số id lỗi — xem mảng `failed`. Ghi `audit_logs` (`book.bulk_action`).',
+    description:
+      'Trả 200 kể cả khi một số id lỗi — xem mảng `failed` (sách đã xóa mềm báo "Không tìm thấy sách"). Ghi mỗi cuốn đã đổi một dòng `audit_logs` (`book.bulk_status` hoặc `book.bulk_delete`).',
   })
   @ApiData(BulkActionResultDto, { description: 'Kết quả từng phần' })
   @ApiErrors(E.unauthorized(), E.forbidden(), E.validation({}))
   async bulkAction(@CurrentUser() admin: AuthUser, @Body() dto: BulkBookActionDto, @Req() req: Request) {
-    const result = await this.service.bulkAction(dto);
-    await this.audit.log({
-      adminId: admin.id,
-      action: 'book.bulk_action',
-      entityType: 'book',
-      newValues: { action: dto.action, ids: dto.ids, failed: result.failed },
-      req,
-    });
+    const { changed, ...result } = await this.service.bulkAction(dto);
+    for (const change of changed) {
+      await this.audit.log({
+        adminId: admin.id,
+        action: dto.action === 'delete' ? 'book.bulk_delete' : 'book.bulk_status',
+        entityType: 'book',
+        entityId: change.id,
+        oldValues: change.before,
+        newValues: change.after,
+        req,
+      });
+    }
     return result;
   }
 }

@@ -5,13 +5,13 @@ import Redis from 'ioredis';
 import { InjectRedis } from '../../redis/redis.module';
 import { RedisKeys } from '../../redis/redis.keys';
 import { OrderStatus } from '../../entities';
-import { parseDateRange } from '../admin.util';
+import { NEW_CUSTOMERS_SQL, parseDateRange } from '../admin.util';
 import { BestSellersQueryDto, ReportRangeQueryDto } from './admin-reports.dto';
 
 const CACHE_TTL_SECONDS = 180;
 const GROUP_BY_SQL = { day: 'day', week: 'week', month: 'month' } as const;
 
-/** A08 — Báo cáo doanh thu / đơn hàng / sản phẩm / coupon. Mọi GET (trừ export) cache Redis 180s. */
+/** A08 — Báo cáo doanh thu / đơn hàng / sản phẩm / coupon. Cache Redis 180s theo tham số. */
 @Injectable()
 export class AdminReportsService {
   constructor(
@@ -52,10 +52,7 @@ export class AdminReportsService {
         banking_total: number;
         banking_cancelled: number;
       }[];
-      const [{ n: newCustomers }] = (await this.db.query(
-        `select count(*)::int as n from users where role = 'user' and created_at >= $1 and created_at < $2`,
-        [from, to],
-      )) as { n: number }[];
+      const [{ n: newCustomers }] = (await this.db.query(NEW_CUSTOMERS_SQL, [from, to])) as { n: number }[];
       const [{ amount: pendingRefundAmount }] = (await this.db.query(
         `select coalesce(sum(refund_amount), 0)::bigint as amount from return_requests where status = 'approved'`,
       )) as { amount: string }[];
@@ -134,7 +131,7 @@ export class AdminReportsService {
            and o.completed_at >= $1 and o.completed_at < $2
          left join books b on b.id = oi.book_id
          group by oi.book_id, b.title, b.slug, b.cover_url
-         order by quantity_sold desc
+         order by quantity_sold desc, revenue desc, oi.book_id
          limit $3`,
         [from, to, limit],
       )).map((r: Record<string, unknown>) => ({
@@ -159,7 +156,7 @@ export class AdminReportsService {
          join orders o on o.id = cu.order_id
          where cu.released_at is null and o.created_at >= $1 and o.created_at < $2
          group by c.id, c.code, c.description, c.discount_type
-         order by used_count desc`,
+         order by used_count desc, c.code`,
         [from, to],
       )).map((r: Record<string, unknown>) => ({
         code: r.code,

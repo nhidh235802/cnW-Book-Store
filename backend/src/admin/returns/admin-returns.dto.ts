@@ -70,8 +70,17 @@ class OrderItemViewDto {
   @ApiProperty() lineTotal: number;
 }
 
+export class AdminReturnStatsDto {
+  @ApiProperty() requested: number;
+  @ApiProperty() approved: number;
+  @ApiProperty() rejected: number;
+  @ApiProperty() completed: number;
+  @ApiProperty() total: number;
+}
+
 export class AdminReturnDetailDto extends AdminReturnRowDto {
-  @ApiProperty({ type: [String], nullable: true }) imageUrls: string[] | null;
+  @ApiProperty({ type: [String], description: 'Signed URLs, hạn 30 phút' }) imageUrls: string[];
+  @ApiProperty({ description: 'Số ảnh minh chứng không còn lấy được trên Storage' }) missingImages: number;
   @ApiProperty({ nullable: true }) adminNote: string | null;
   @ApiProperty({ nullable: true }) bankName: string | null;
   @ApiProperty({ nullable: true }) bankAccountNumber: string | null;

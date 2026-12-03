@@ -135,8 +135,14 @@ export class MemberContentService {
   }
   async reviews(userId: string, q: MemberReviewsQueryDto) {
     const [rows, total] = await this.db.getRepository(Review).findAndCount({
-      where: { userId, ...(q.status ? { status: q.status } : {}) },
+      where: {
+        userId,
+        ...(q.status ? { status: q.status } : {}),
+        ...(q.bookId ? { bookId: q.bookId } : {}),
+      },
       relations: { book: true },
+      // Sách đã xóa mềm vẫn phải hiện tên trong danh sách của người viết.
+      withDeleted: true,
       order: {
         createdAt: q.sort === 'created_asc' ? 'ASC' : 'DESC',
         id: 'ASC',
@@ -153,7 +159,11 @@ export class MemberContentService {
   async review(userId: string, id: string) {
     const r = await this.db
       .getRepository(Review)
-      .findOne({ where: { id, userId }, relations: { book: true } });
+      .findOne({
+        where: { id, userId },
+        relations: { book: true },
+        withDeleted: true,
+      });
     if (!r) throw new NotFoundException('Không tìm thấy review');
     return this.reviewView(r);
   }
@@ -162,6 +172,10 @@ export class MemberContentService {
       id: r.id,
       bookId: r.bookId,
       bookTitle: r.book?.title ?? null,
+      bookSlug:
+        r.book?.status === BookStatus.Active && !r.book.deletedAt
+          ? r.book.slug
+          : null,
       rating: r.rating,
       title: r.title,
       content: r.content,
@@ -202,6 +216,7 @@ export class MemberContentService {
         ...(q.status ? { status: q.status } : {}),
         ...(q.type ? { type: q.type } : {}),
       },
+      relations: { order: true },
       order: {
         createdAt: q.sort === 'created_asc' ? 'ASC' : 'DESC',
         id: 'ASC',
@@ -214,6 +229,7 @@ export class MemberContentService {
         id: c.id,
         code: c.code,
         orderId: c.orderId,
+        orderCode: c.order?.code ?? null,
         type: c.type,
         subject: c.subject,
         status: c.status,
@@ -224,17 +240,20 @@ export class MemberContentService {
     );
   }
   async complaint(userId: string, id: string) {
-    const c = await this.db.getRepository(Complaint).findOneBy({ id, userId });
+    const c = await this.db
+      .getRepository(Complaint)
+      .findOne({ where: { id, userId }, relations: { order: true } });
     if (!c) throw new NotFoundException('Không tìm thấy khiếu nại');
     return {
       id: c.id,
       code: c.code,
       orderId: c.orderId,
+      orderCode: c.order?.code ?? null,
       type: c.type,
       subject: c.subject,
       content: c.content,
       status: c.status,
-      imageUrls: await this.storage.evidenceUrls(c.imageUrls),
+      imageUrls: (await this.storage.availableEvidenceUrls(c.imageUrls)).urls,
       resolutionNote: c.resolutionNote,
       resolvedAt: c.resolvedAt,
       createdAt: c.createdAt,

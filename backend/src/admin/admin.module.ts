@@ -25,6 +25,8 @@ import { AdminDashboardController } from './dashboard/admin-dashboard.controller
 import { AdminDashboardService } from './dashboard/admin-dashboard.service';
 import { AdminInventoryController } from './inventory/admin-inventory.controller';
 import { AdminInventoryService } from './inventory/admin-inventory.service';
+import { AdminNotificationsController } from './notifications/admin-notifications.controller';
+import { AdminNotificationsService } from './notifications/admin-notifications.service';
 import { AdminCustomersController } from './orders/admin-customers.controller';
 import { AdminOrdersController } from './orders/admin-orders.controller';
 import { AdminOrdersService } from './orders/admin-orders.service';
@@ -79,6 +81,7 @@ import { AdminTaxonomyService } from './taxonomy/admin-taxonomy.service';
     AdminAuditLogsController,
     AdminDashboardController,
     AdminSearchController,
+    AdminNotificationsController,
     AdminStoreSettingsController,
   ],
   providers: [
@@ -94,6 +97,7 @@ import { AdminTaxonomyService } from './taxonomy/admin-taxonomy.service';
     AdminAuditService,
     AdminDashboardService,
     AdminSearchService,
+    AdminNotificationsService,
   ],
 })
 export class AdminModule {}
