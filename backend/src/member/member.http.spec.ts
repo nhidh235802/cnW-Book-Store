@@ -34,7 +34,7 @@ describe('Member HTTP contract', () => {
     addresses: vi.fn(async () => []),
   };
   const content = {
-    createReview: vi.fn(async () => ({ id, status: 'pending' })),
+    createReview: vi.fn(async () => ({ id })),
   };
   beforeAll(async () => {
     const m = await Test.createTestingModule({

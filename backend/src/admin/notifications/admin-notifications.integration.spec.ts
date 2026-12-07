@@ -22,7 +22,7 @@ describe.skipIf(!hasTestDb)('Admin notifications on local Postgres', () => {
     await resetDb(ds);
   });
 
-  const none = { returnRequests: 0, complaints: 0, contactMessages: 0, reviews: 0, orders: 0, total: 0 };
+  const none = { returnRequests: 0, complaints: 0, contactMessages: 0, orders: 0, total: 0 };
 
   it('is all zeros when nothing is waiting', async () => {
     expect(await service.pending()).toEqual(none);
@@ -30,7 +30,6 @@ describe.skipIf(!hasTestDb)('Admin notifications on local Postgres', () => {
 
   it('counts only the work that is still waiting', async () => {
     const book = await seed.book(ds, { title: 'Sách' });
-    const other = await seed.book(ds, { title: 'Sách khác' });
     const userId = await seed.user(ds, 'Khách', 'khach@test.local');
     const delivered = ['confirmed', 'shipping', 'delivered'];
 
@@ -70,24 +69,12 @@ describe.skipIf(!hasTestDb)('Admin notifications on local Postgres', () => {
       );
     }
 
-    for (const [bookId, status] of [
-      [book, 'pending'],
-      [other, 'approved'],
-    ]) {
-      await ds.query('insert into reviews(user_id, book_id, rating, status) values ($1, $2, 5, $3)', [
-        userId,
-        bookId,
-        status,
-      ]);
-    }
-
     expect(await service.pending()).toEqual({
       returnRequests: 1,
       complaints: 3,
       contactMessages: 1,
-      reviews: 1,
       orders: 2,
-      total: 8,
+      total: 7,
     });
   });
 });

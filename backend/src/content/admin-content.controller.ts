@@ -28,18 +28,13 @@ import {
 } from '../common/swagger/api-docs';
 import { UserRole } from '../entities';
 import {
-  AdminBlogListQueryDto,
   AdminContactQueryDto,
-  BlogPostResponseDto,
-  BlogStatsDto,
   ContactMessageResponseDto,
   ContactStatsDto,
   DeleteResponseDto,
   ReplyContactDto,
-  SaveBlogPostDto,
   SaveStaticPageDto,
   StaticPageResponseDto,
-  UpdateBlogPostDto,
   UpdateContactStatusDto,
   UpdateStaticPageDto,
 } from './content.dto';
@@ -48,7 +43,7 @@ import { ContentService } from './content.service';
 const uuidPipe = new ParseUUIDPipe({ errorHttpStatusCode: 422 });
 const idDoc = (name = 'id') => ApiParam({ name, format: 'uuid' });
 
-@ApiTags('Admin / Blog & Content')
+@ApiTags('Admin / Content')
 @ApiAuth()
 @Roles(UserRole.Admin)
 @Controller('admin')
@@ -57,118 +52,6 @@ export class AdminContentController {
     private readonly service: ContentService,
     private readonly audit: AuditService,
   ) {}
-
-  @Get('blog/posts')
-  @ApiOperation({
-    summary: 'Danh sách bài blog quản trị',
-    description: 'Có thể lọc theo status, topic, tag và từ khóa.',
-  })
-  @ApiPaged(BlogPostResponseDto, 'Trang bài blog')
-  @ApiErrors(E.unauthorized(), E.forbidden(), E.validation())
-  posts(@Query() query: AdminBlogListQueryDto) {
-    return this.service.adminPosts(query);
-  }
-
-  @Get('blog/posts/stats')
-  @ApiOperation({ summary: 'Số bài blog theo trạng thái' })
-  @ApiData(BlogStatsDto, { description: 'Thống kê bài blog' })
-  @ApiErrors(E.unauthorized(), E.forbidden())
-  postStats() {
-    return this.service.postStats();
-  }
-
-  @Post('blog/posts')
-  @ApiOperation({ summary: 'Tạo bài blog' })
-  @ApiData(BlogPostResponseDto, { status: 201, description: 'Bài blog mới' })
-  @ApiErrors(
-    E.unauthorized(),
-    E.forbidden(),
-    E.validation(),
-    E.conflict('Slug đã tồn tại'),
-  )
-  async createPost(
-    @Body() dto: SaveBlogPostDto,
-    @CurrentUser() admin: AuthUser,
-    @Req() req: Request,
-  ) {
-    const post = await this.service.createPost(dto, admin.id);
-    await this.audit.log({
-      adminId: admin.id,
-      action: 'blog_post.create',
-      entityType: 'blog_post',
-      entityId: post.id,
-      newValues: { title: post.title, slug: post.slug, status: post.status },
-      req,
-    });
-    return post;
-  }
-
-  @Get('blog/posts/:id')
-  @idDoc()
-  @ApiOperation({ summary: 'Chi tiết bài blog trong trang quản trị' })
-  @ApiData(BlogPostResponseDto, { description: 'Bài blog' })
-  @ApiErrors(E.unauthorized(), E.forbidden(), E.notFound('bài viết'))
-  post(@Param('id', uuidPipe) id: string) {
-    return this.service.adminPost(id);
-  }
-
-  @Patch('blog/posts/:id')
-  @idDoc()
-  @ApiOperation({ summary: 'Cập nhật bài blog' })
-  @ApiData(BlogPostResponseDto, { description: 'Bài blog đã cập nhật' })
-  @ApiErrors(
-    E.unauthorized(),
-    E.forbidden(),
-    E.notFound('bài viết'),
-    E.validation(),
-    E.conflict('Slug đã tồn tại'),
-  )
-  async updatePost(
-    @Param('id', uuidPipe) id: string,
-    @Body() dto: UpdateBlogPostDto,
-    @CurrentUser() admin: AuthUser,
-    @Req() req: Request,
-  ) {
-    const before = await this.service.adminPost(id);
-    const post = await this.service.updatePost(id, dto);
-    await this.audit.log({
-      adminId: admin.id,
-      action: 'blog_post.update',
-      entityType: 'blog_post',
-      entityId: id,
-      oldValues: {
-        title: before.title,
-        slug: before.slug,
-        status: before.status,
-      },
-      newValues: { title: post.title, slug: post.slug, status: post.status },
-      req,
-    });
-    return post;
-  }
-
-  @Delete('blog/posts/:id')
-  @idDoc()
-  @ApiOperation({ summary: 'Xóa bài blog' })
-  @ApiData(DeleteResponseDto, { description: 'Đã xóa bài blog' })
-  @ApiErrors(E.unauthorized(), E.forbidden(), E.notFound('bài viết'))
-  async deletePost(
-    @Param('id', uuidPipe) id: string,
-    @CurrentUser() admin: AuthUser,
-    @Req() req: Request,
-  ) {
-    const before = await this.service.adminPost(id);
-    const result = await this.service.deletePost(id);
-    await this.audit.log({
-      adminId: admin.id,
-      action: 'blog_post.delete',
-      entityType: 'blog_post',
-      entityId: id,
-      oldValues: { title: before.title, slug: before.slug },
-      req,
-    });
-    return result;
-  }
 
   @Get('pages')
   @ApiOperation({ summary: 'Danh sách trang tĩnh' })

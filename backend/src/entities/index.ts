@@ -6,7 +6,6 @@ import { BookCategory } from './book-category.entity';
 import { BookImage } from './book-image.entity';
 import { Book } from './book.entity';
 import { CartItem } from './cart-item.entity';
-import { BlogPost } from './blog-post.entity';
 import { Cart } from './cart.entity';
 import { Category } from './category.entity';
 import { Complaint } from './complaint.entity';
@@ -23,7 +22,6 @@ import { Payment } from './payment.entity';
 import { Publisher } from './publisher.entity';
 import { ReturnRequest } from './return-request.entity';
 import { Review } from './review.entity';
-import { SavedArticle } from './saved-article.entity';
 import { StaticPage } from './static-page.entity';
 import { StockImportItem } from './stock-import-item.entity';
 import { StockImport } from './stock-import.entity';
@@ -37,7 +35,6 @@ export {
   Address,
   AuditLog,
   Author,
-  BlogPost,
   Book,
   BookAuthor,
   BookCategory,
@@ -59,7 +56,6 @@ export {
   Publisher,
   ReturnRequest,
   Review,
-  SavedArticle,
   StockImport,
   StockImportItem,
   StockMovement,
@@ -74,7 +70,6 @@ export const ALL_ENTITIES = [
   Address,
   AuditLog,
   Author,
-  BlogPost,
   Book,
   BookAuthor,
   BookCategory,
@@ -96,7 +91,6 @@ export const ALL_ENTITIES = [
   Publisher,
   ReturnRequest,
   Review,
-  SavedArticle,
   StockImport,
   StockImportItem,
   StockMovement,

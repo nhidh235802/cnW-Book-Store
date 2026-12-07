@@ -24,7 +24,7 @@ Hệ thống có 3 vai trò. Các mục đã loại khỏi phạm vi: 2FA, nhậ
 |---|---|---|---|---|---|---|
 | G01 | Tìm kiếm và xem danh sách | Không | Từ khóa (≥ 2 ký tự); lọc: thể loại, tác giả, NXB, khoảng giá, số sao, còn hàng; sắp xếp; trang | Danh sách sách phân trang + gợi ý tự hoàn thành | Tìm theo tên, tác giả, NXB, không phân biệt dấu. Thẻ sách hiển thị bìa, tên, tác giả, giá, giá gốc, sao, số lượt yêu thích, nhãn Còn hàng/Hết hàng. Trạng thái lọc nằm trên URL | P1 |
 | G02 | Xem chi tiết sản phẩm | Sách ở trạng thái hiển thị | slug | Ảnh, mô tả, thông số, giá, tồn kho, điểm sao, review, số lượt yêu thích, cờ đã yêu thích (khi đăng nhập), sách tương tự | Nút Thêm vào giỏ (khi còn hàng) và nút tim (khách chưa đăng nhập bấm thì yêu cầu đăng nhập). Tăng lượt xem (dữ liệu cho gợi ý) | P1 |
-| G04 | Đọc review | Review đã duyệt | Sách (hoặc toàn shop), lọc (số sao, có ảnh, đã mua hàng), sắp xếp, trang | Tên người viết, sao, tiêu đề, nội dung, ảnh, nhãn Đã mua hàng, ngày viết | Hiển thị ở trang chi tiết sách; có trang tổng hợp review mới nhất toàn shop | P1 |
+| G04 | Đọc review | Review công khai | Sách (hoặc toàn shop), lọc (số sao, có ảnh, đã mua hàng), sắp xếp, trang | Tên người viết, sao, tiêu đề, nội dung, ảnh, nhãn Đã mua hàng, ngày viết | Hiển thị ở trang chi tiết sách; có trang tổng hợp review mới nhất toàn shop | P1 |
 | G05 | Giỏ hàng tạm | Sách còn hàng | ID sách, số lượng | Giỏ hàng tạm | Lưu ở trình duyệt; số lượng ≤ tồn khả dụng; khi đăng nhập gộp vào giỏ trên server (cộng dồn, không vượt tồn) | P1 |
 | G06 | Đăng ký | Email chưa tồn tại | Họ tên, email, mật khẩu, nhập lại mật khẩu | Tài khoản `unverified` + OTP gửi email | Mật khẩu ≥ 8 ký tự gồm chữ và số, băm argon2/bcrypt. Email đưa vào hàng đợi BullMQ | P1 |
 | G07 | Xác thực email bằng OTP | Tài khoản chưa xác thực | Email, OTP 6 số | Tài khoản kích hoạt, tự đăng nhập | OTP lưu ở Redis, hết hạn sau 10 phút; sai tối đa 5 lần thì hủy mã; gửi lại cách nhau 60 giây, tối đa 5 lần/giờ; chỉ lưu OTP dạng băm | P1 |
@@ -59,7 +59,7 @@ Hệ thống có 3 vai trò. Các mục đã loại khỏi phạm vi: 2FA, nhậ
 | A02 | Quản lý mã giảm giá | Mã, loại giảm, giá trị, luật (chi tiêu tối thiểu, phương thức thanh toán, thời gian), giới hạn lượt | Coupon được tạo/sửa/tắt | Luật cứng, không viết biểu thức động; thống kê lượt dùng | P1 |
 | A03 | Quản lý đơn hàng | Lọc theo trạng thái, ngày, mã, khách | Danh sách, chi tiết, trạng thái mới | Chỉ chuyển trạng thái theo luồng hợp lệ (mục 3); vì vận chuyển chỉ mô phỏng nên admin tự chỉnh trạng thái như đang giao (`shipping`, `delivery_refused`, `delivered`); in phiếu; gửi email cho khách (kể cả guest) | P1 |
 | A04 | Nhật ký hoạt động | Lọc theo người, hành động, ngày | Danh sách log | Ghi ai, làm gì, trên đối tượng nào, giá trị trước/sau, IP, thời gian; chỉ đọc | P2 |
-| A05 | Duyệt review | ID review, quyết định, lý do | Review Đã duyệt / Bị từ chối | Hàng chờ duyệt; xem trước; từ chối kèm lý do gửi cho tác giả | P1 |
+| A05 | Tra cứu review | ID review | Danh sách và chi tiết review | Admin tra cứu; không có bước duyệt/từ chối | P1 |
 | A06 | Xử lý khiếu nại | ID khiếu nại, trạng thái, phản hồi | Khiếu nại cập nhật, phản hồi gửi khách | Trạng thái Mới → Đang xử lý → Đã giải quyết/Từ chối; phản hồi lưu ở `complaints.resolution_note`, gửi email qua hàng đợi (S01). Một khiếu nại chỉ có một phản hồi của admin | P1 |
 | A07 | Duyệt trả hàng và hoàn tiền | ID yêu cầu, quyết định | Hoàn kho, đơn `returned` | Admin duyệt → đơn `delivered` → `returned`, cộng kho, tính `refund_amount`, yêu cầu `approved`. Khách điền thông tin ngân hàng (M19) thì hoàn tiền xong: `refund_transferred_at`, `payments.status = 'refunded'`, yêu cầu `completed`. Hệ thống mô phỏng nên admin không phải chuyển khoản thật | P2 |
 | A08 | Phân tích báo cáo | Khoảng ngày, kiểu nhóm | Doanh thu (chỉ tính đơn `completed`; đơn trả hàng chưa từng `completed` nên không cần trừ, khoản hoàn chờ khách điền STK hiện thành dòng riêng), số đơn theo trạng thái, top bán chạy, tồn kho, khách mới, tỷ lệ đơn banking hết hạn, mã giảm giá hiệu quả; xuất CSV | Truy vấn tổng hợp, cache vài phút bằng Redis | P1 |
@@ -184,8 +184,6 @@ Database chặn mọi bước chuyển sai thứ tự bằng trigger `trg_orders
 | `payment_status` | pending, success, failed, **expired**, **refunded** |
 | `order_status` | **pending_payment**, pending_confirmation, **confirmed**, shipping, **delivery_refused**, delivered, completed, cancelled, returned |
 | `book_status` | active, hidden, discontinued |
-| `content_status` | pending, approved, rejected |
-| `blog_post_status` | draft, published, archived |
 | `contact_message_status` | new, in_progress, replied, closed |
 | `newsletter_status` | active, unsubscribed |
 | `stock_movement_type` | import, sale, cancel_release, return, **refused_return**, adjustment |
@@ -455,29 +453,7 @@ Ghi qua `record_payment_webhook_event(gateway_transaction_id, transfer_ref, amou
 
 ### 4.6 Nhóm 4: nội dung và khiếu nại
 
-**blog_posts** (bài biên tập của Admin; nội dung cảm nhận khách hàng tiếp tục nằm ở `reviews`)
-
-| Cột | Kiểu | Ràng buộc / ghi chú |
-|---|---|---|
-| id | uuid | PK |
-| author_id | uuid | FK users, NN; tác giả biên tập |
-| title, slug | varchar(200), varchar(220) | NN; slug UQ |
-| excerpt | text | Tóm tắt, tùy chọn |
-| content | text | NN; nội dung bài |
-| cover_image_url | text | Ảnh bìa, tùy chọn |
-| topic | varchar(100) | Chủ đề blog; độc lập với `categories` của sách |
-| tags | text[] | Thẻ tìm kiếm, mặc định rỗng |
-| status | blog_post_status | draft / published / archived; mặc định draft |
-| is_featured | boolean | NN, mặc định false |
-| view_count | bigint | NN, mặc định 0; dùng xếp “popular” theo lượt xem |
-| published_at | timestamptz | Bắt buộc khi status là published |
-
-**saved_articles** (bài blog đã lưu của Member; không phải lưu sách mua sau)
-
-| Cột | Kiểu | Ràng buộc / ghi chú |
-|---|---|---|
-| user_id, post_id | uuid | PK ghép; FK users và blog_posts, xóa cascade |
-| created_at | timestamptz | NN, mặc định now() |
+**Blog và saved articles đã bị loại bỏ** bằng migration `20261207000001_remove_blog_review_moderation.sql`; phần nội dung còn lại ở đây là `static_pages`, `contact_messages` và `newsletter_subscribers`.
 
 **static_pages** (About, FAQ, chính sách và trang tĩnh khác)
 
@@ -524,10 +500,8 @@ Ghi qua `record_payment_webhook_event(gateway_transaction_id, transfer_ref, amou
 | title | varchar(150) | |
 | content | text | Phần cảm nhận, tùy chọn |
 | image_urls | text[] | |
-| status | content_status | NN, mặc định `pending`; index (book_id, status, created_at desc) |
-| reject_reason | text | |
-| reviewed_by | uuid | FK users (admin) |
-| reviewed_at | timestamptz | |
+| created_at | timestamptz | NN, mặc định now(); review công khai ngay khi tạo |
+| updated_at | timestamptz | NN, tự cập nhật |
 
 **complaints**
 
@@ -597,7 +571,7 @@ Giá trị khởi tạo của `system_settings`:
   - `payments(expires_at)` một phần cho banking `pending`/`failed`
   - `payment_webhook_events(order_id)`
 - **Chống trùng:** `orders(user_id, idempotency_key)` và `orders(idempotency_key)` cho đơn guest (`uq_orders_guest_idempotency`), `users.email` (chỉ tài khoản chưa xóa), `coupon_usages.order_id`, `reviews(user_id, book_id)`, một địa chỉ mặc định mỗi người, mỗi đơn một yêu cầu trả hàng (`return_requests.order_id` UQ), `payments.transfer_ref` (UQ), `payment_webhook_events.gateway_transaction_id` (UQ), `cart_merges.guest_hash` (UQ), chứng từ kho (`uq_stock_movements_ref`: không cộng/trừ kho hai lần cho cùng đơn).
-- **Nội dung:** `blog_posts.slug` và `static_pages.slug` là duy nhất; `saved_articles(user_id, post_id)` ngăn lưu trùng; email newsletter duy nhất và token hủy chỉ lưu dưới dạng hash. Khi đăng ký lại sau khi hủy, cập nhật bản ghi cũ và cấp token mới.
+- **Nội dung:** `static_pages.slug` là duy nhất; email newsletter duy nhất và token hủy chỉ lưu dưới dạng hash. Khi đăng ký lại sau khi hủy, cập nhật bản ghi cũ và cấp token mới.
 - **Ràng buộc V2 mới:** `orders.discount_amount <= orders.subtotal`; `ck_orders_coupon` (coupon_id/coupon_code đi cùng nhau, có giảm giá thì có coupon); `stock_movements` kiểm tra dấu số lượng theo loại; `complaints` và `coupon_usages` chỉ gắn với đơn của chính chủ (FK ghép `(order_id, user_id)`).
 - **Trigger chuyển trạng thái đơn:** `trg_orders_guard_status` chỉ cho các bước ở bảng 3.1 (`completed`, `returned`, `cancelled` là trạng thái cuối; không sang `completed` khi còn yêu cầu trả hàng `requested`/`approved`). `trg_return_requests_guard_insert` khóa dòng đơn (`FOR SHARE`) và chỉ cho tạo yêu cầu khi đơn `delivered`, nên không thể đồng thời `completed`.
 - **Trigger khởi tạo đơn:** `trg_orders_init_status` (BEFORE INSERT) gán trạng thái đầu theo phương thức thanh toán và từ chối giá trị không khớp.
@@ -605,7 +579,7 @@ Giá trị khởi tạo của `system_settings`:
 - **Trigger:**
   - `set_updated_at` trên mọi bảng có cột `updated_at`.
   - `favorites` cập nhật `books.favorite_count`.
-  - `reviews` cập nhật `books.rating_avg` và `rating_count` (chỉ tính `approved`); trigger kích hoạt trên INSERT, UPDATE (rating/status/book_id), DELETE.
+  - `reviews` cập nhật `books.rating_avg` và `rating_count` từ tất cả review; trigger kích hoạt trên INSERT, UPDATE (rating/book_id), DELETE.
 - **Mã tự sinh:** `orders.code` và `complaints.code` dùng sequence, múi giờ Asia/Ho_Chi_Minh.
 - **Bảo mật (RLS):** RLS được bật trên mọi bảng, không tạo policy. NestJS kết nối bằng connection string Postgres hoặc service role (bỏ qua RLS). Mọi upload đi qua backend hoặc dùng signed URL.
 
@@ -681,6 +655,7 @@ Schema nằm trong [supabase/migrations/](../supabase/migrations/): 7 file migra
 | `20261018100007_seed_system_settings` | Cấu hình hệ thống ban đầu (`return_window_days`, `shipping_fee`, `low_stock_threshold`, `banking_qr_ttl_minutes`, `refused_restock_days`) |
 | `20261110000001_cart_merge` | Thêm `cart_items.observed_price`; bảng `cart_merges` (idempotent gộp giỏ guest vào giỏ member), bật RLS |
 | `20261126000001_blog_content` | Thêm blog biên tập, bài đã lưu, trang tĩnh, liên hệ và newsletter |
+| `20261207000001_remove_blog_review_moderation` | Xóa blog/saved articles; review công khai ngay khi tạo và bỏ cột kiểm duyệt |
 
 Chạy lần đầu (trong thư mục `backend/`):
 
@@ -706,30 +681,28 @@ npx supabase db push                   # áp dụng toàn bộ migration lên Su
 | Checkout & Order | Hoàn tất phần quote/đặt/tra cứu | 5 route gồm payment methods, quote, tạo đơn, confirmation và tra cứu đơn Guest; QR banking được tạo với `expiresAt` |
 | Member | Hoàn tất 30 API | Hồ sơ, địa chỉ, ngân hàng, đơn, favorites, review, complaints, trả hàng/hoàn tiền, lịch sử giao dịch và upload ảnh |
 | Admin nghiệp vụ | Hoàn tất | Quản lý users/customers, orders, reviews, inventory/import, coupons, reports, complaints/returns, audit/settings, dashboard/search |
-| Blog & Content | Hoàn tất 28 API chính | Blog public và Admin CMS, trang About/FAQ/chính sách, contact, newsletter và bài blog đã lưu; reply contact được xem trong hệ thống, không gửi email |
+| Content | Blog đã gỡ | Trang tĩnh, contact và newsletter tiếp tục hoạt động; review được công khai ngay khi tạo |
 
 ### 8.1 Review: luồng API và trường dữ liệu
 
 - Member gửi review bằng `POST /books/{bookId}/reviews`, trong đó `bookId` là UUID. Body: `rating` bắt buộc từ 1–5; `title?`, `content?`, `imageUrls?` tùy chọn (tối đa 5 ảnh). Ảnh phải thuộc bucket/thư mục của chính Member.
-- Review được tạo ở trạng thái `pending`. Không bắt buộc đã mua; `is_verified_purchase` được chụp theo đơn `delivered`/`completed` của chính người đó có chứa sách.
-- `unique (user_id, book_id)` giới hạn một review mỗi Member/sách kể cả khi review đã bị từ chối. Không có API sửa/xóa.
-- Member đọc danh sách tại `GET /users/me/reviews` (có lọc status/sort) và chi tiết tại `GET /users/me/reviews/{id}`; chi tiết gồm lý do từ chối.
-- Admin xem thống kê/danh sách/chi tiết, duyệt hoặc từ chối qua `/admin/reviews`; từ chối cần lý do. Duyệt/từ chối được audit; từ chối gửi email `review-rejected`.
-- Public đọc review `approved` toàn shop qua `GET /reviews`, hoặc theo sách qua `GET /books/{slug}/reviews`; có lọc số sao, có ảnh, đã mua và phân trang. Trigger tính lại `rating_avg`/`rating_count` chỉ từ review đã duyệt.
+- Review được công khai ngay khi tạo. Không bắt buộc đã mua; `is_verified_purchase` được chụp theo đơn `delivered`/`completed` của chính người đó có chứa sách.
+- `unique (user_id, book_id)` giới hạn một review mỗi Member/sách. Không có API sửa/xóa.
+- Member đọc danh sách tại `GET /users/me/reviews` (có lọc bookId/sort) và chi tiết tại `GET /users/me/reviews/{id}`.
+- Admin chỉ đọc thống kê/danh sách/chi tiết qua `/admin/reviews`; không còn API duyệt/từ chối.
+- Public đọc review toàn shop qua `GET /reviews`, hoặc theo sách qua `GET /books/{slug}/reviews`; có lọc số sao, có ảnh, đã mua và phân trang. Trigger tính lại `rating_avg`/`rating_count` từ mọi review.
 
 **Route review (đã dọn 03/12/2026):** route trùng `POST /books/:slug/reviews` của ContentModule đã gỡ. Khi còn, nó được nạp trước nên chặn luôn route Member (gửi bằng UUID sách nhận 404). `src/routes.spec.ts` chặn việc khai báo trùng route.
 
-### 8.2 Blog, trang tĩnh, liên hệ và newsletter
+### 8.2 Trang tĩnh, liên hệ và newsletter
 
 | API | Trường dữ liệu chính | Nghiệp vụ |
 |---|---|---|
-| `POST /admin/blog/posts`, `PATCH /admin/blog/posts/{id}` | `title`, `slug`, `content`; tùy chọn `excerpt`, `coverImageUrl`, `topic`, `tags[]`, `status`, `isFeatured` | Admin tạo/cập nhật bài; status draft/published/archived. HTML được làm sạch khi lưu và khi đọc công khai. Xem công khai qua `GET /blog/posts`, `/featured`, `/popular`, `/{slug}`; lượt xem ghi bằng `POST /blog/posts/{slug}/view` |
 | `POST /admin/pages`, `PATCH /admin/pages/{id}` | `slug`, `title`, `content` | Admin cập nhật trang About/FAQ/chính sách; Guest đọc `GET /pages/{slug}` |
 | `POST /contact` | `name`, `email`, `subject`, `message`; `phone?` | Guest/Member gửi; Guest nhận token tra cứu, Member xem trong tài khoản |
 | `POST /admin/contact-messages/{id}/reply` | `reply` | Lưu phản hồi để người gửi xem trong hệ thống; không gửi email. Tin `closed` phải mở lại trước. `replied` ⇒ có `admin_reply`; `new`/`in_progress` ⇒ chưa có |
 | `POST /newsletter/subscribe` | `email` | Đăng ký ngay, không gửi email xác nhận; trả token hủy |
 | `POST /newsletter/unsubscribe` | `token` | Hủy đăng ký; DB chỉ lưu hash token |
-| `/me/saved-articles` | `postId` trên POST/DELETE; `page`, `limit` trên GET | Member lưu bài blog; đây không phải tính năng lưu sách mua sau |
 
 ### 8.3 API và tác vụ còn lại
 

@@ -40,18 +40,6 @@ export enum BookStatus {
   Discontinued = 'discontinued',
 }
 
-export enum ContentStatus {
-  Pending = 'pending',
-  Approved = 'approved',
-  Rejected = 'rejected',
-}
-
-export enum BlogPostStatus {
-  Draft = 'draft',
-  Published = 'published',
-  Archived = 'archived',
-}
-
 export enum ContactMessageStatus {
   New = 'new',
   InProgress = 'in_progress',

@@ -3,7 +3,6 @@ import { OrderView } from '../checkout/checkout.views';
 import {
   ComplaintStatus,
   ComplaintType,
-  ContentStatus,
   PaymentMethod,
   ReturnStatus,
 } from '../entities';
@@ -91,8 +90,6 @@ export class MemberReviewView {
   @ApiProperty({ type: String, nullable: true }) content: string | null;
   @ApiProperty({ type: [String] }) imageUrls: string[];
   @ApiProperty() isVerifiedPurchase: boolean;
-  @ApiProperty({ enum: ContentStatus }) status: ContentStatus;
-  @ApiProperty({ type: String, nullable: true }) rejectReason: string | null;
   @ApiProperty() createdAt: Date;
 }
 export class MemberComplaintView {

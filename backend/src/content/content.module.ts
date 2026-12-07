@@ -1,12 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import {
-  BlogPost,
-  ContactMessage,
-  NewsletterSubscriber,
-  SavedArticle,
-  StaticPage,
-} from '../entities';
+import { ContactMessage, NewsletterSubscriber, StaticPage } from '../entities';
 import { AdminContentController } from './admin-content.controller';
 import {
   ContentController,
@@ -19,8 +13,6 @@ import { MemberContentController } from './member-content.controller';
 @Module({
   imports: [
     TypeOrmModule.forFeature([
-      BlogPost,
-      SavedArticle,
       StaticPage,
       ContactMessage,
       NewsletterSubscriber,
