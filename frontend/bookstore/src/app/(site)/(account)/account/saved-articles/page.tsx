@@ -7,7 +7,7 @@ import { RemoveSavedButton } from "@/components/features/blog/remove-saved-butto
 import { Pagination } from "@/components/features/book/pagination";
 import { getSavedArticles } from "@/lib/api/account";
 
-export const metadata: Metadata = { title: "Saved articles" };
+export const metadata: Metadata = { title: "Bài viết đã lưu" };
 
 const PATH = "/account/saved-articles";
 
@@ -20,9 +20,9 @@ async function Saved({ searchParams }: { searchParams: PageProps<"/account/saved
     <>
       {posts.length === 0 ? (
         <p className="text-sm text-muted">
-          Nothing here. Save an article from{" "}
+          Chưa có bài viết nào. Hãy lưu bài viết từ{" "}
           <Link href="/blogs" className="underline underline-offset-4">
-            the journal
+            mục bài viết
           </Link>
           .
         </p>
@@ -50,8 +50,8 @@ async function Saved({ searchParams }: { searchParams: PageProps<"/account/saved
 
 export default function SavedArticlesPage({ searchParams }: PageProps<"/account/saved-articles">) {
   return (
-    <AccountSection title="Saved articles" description="Pieces from the journal you kept for later.">
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+    <AccountSection title="Bài viết đã lưu" description="Những bài viết bạn đã lưu để đọc sau.">
+    <Suspense fallback={<p className="text-sm text-muted">Đang tải…</p>}>
         <Saved searchParams={searchParams} />
       </Suspense>
     </AccountSection>

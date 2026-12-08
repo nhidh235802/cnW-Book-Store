@@ -31,9 +31,9 @@ export function PhotoPicker({
     // Lets the same file be picked again after removing it.
     event.target.value = "";
     if (picked.some((file) => !TYPES.includes(file.type) || file.size > maxMegabytes * 1024 * 1024)) {
-      return onError(`Photos must be JPEG, PNG or WebP, up to ${maxMegabytes} MB each.`);
+      return onError(`Ảnh phải ở định dạng JPEG, PNG hoặc WebP và không vượt quá ${maxMegabytes} MB mỗi ảnh.`);
     }
-    if (photos.length + picked.length > max) return onError(`You can attach up to ${max} photos.`);
+    if (photos.length + picked.length > max) return onError(`Bạn chỉ có thể đính kèm tối đa ${max} ảnh.`);
     onError(undefined);
     onChange([...photos, ...picked]);
   }
@@ -62,7 +62,7 @@ export function PhotoPicker({
                 onClick={() => onChange(photos.filter((_, i) => i !== index))}
                 className="underline underline-offset-4"
               >
-                Remove
+                Xóa
               </button>
             </li>
           ))}

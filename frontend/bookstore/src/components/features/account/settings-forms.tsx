@@ -10,8 +10,18 @@ import { changePassword } from "@/lib/api/auth";
 import { errorMessage } from "@/lib/api/client";
 import { leaveTo } from "@/lib/auth/session";
 import { updateProfile, uploadAvatar } from "@/lib/api/me";
-import { PASSWORD_HINT, PASSWORD_MAX_LENGTH, passwordProblem } from "@/lib/utils/password";
+import { PASSWORD_MAX_LENGTH, passwordProblem } from "@/lib/utils/password";
 import type { User } from "@/types/order";
+
+const PASSWORD_HINT = "Ít nhất 8 ký tự, gồm ít nhất một chữ cái và một chữ số.";
+
+function localizedPasswordProblem(password: string) {
+  const problem = passwordProblem(password);
+  if (!problem) return null;
+  if (problem.includes("at least 8 characters")) return "Mật khẩu phải có ít nhất 8 ký tự.";
+  if (problem.includes("at most")) return `Mật khẩu không được dài quá ${PASSWORD_MAX_LENGTH} ký tự.`;
+  return "Mật khẩu phải có ít nhất một chữ cái và một chữ số.";
+}
 
 function useSubmit(action: (form: HTMLFormElement) => Promise<string | void>) {
   const [status, setStatus] = useState<{ ok?: string; error?: string }>({});
@@ -22,7 +32,7 @@ function useSubmit(action: (form: HTMLFormElement) => Promise<string | void>) {
     setSubmitting(true);
     setStatus({});
     try {
-      setStatus({ ok: (await action(event.currentTarget)) || "Saved." });
+      setStatus({ ok: (await action(event.currentTarget)) || "Đã lưu." });
     } catch (err) {
       // Plain Errors are our own validation messages; anything else (API, network) gets a safe message.
       const own = err instanceof Error && err.constructor === Error;
@@ -65,7 +75,7 @@ export function ProfileForm({ user }: { user: User }) {
     event.target.value = "";
     if (!file) return;
     if (!AVATAR_TYPES.includes(file.type) || file.size > AVATAR_MAX_MEGABYTES * 1024 * 1024) {
-      return setAvatarError(`The photo must be JPEG, PNG or WebP, up to ${AVATAR_MAX_MEGABYTES} MB.`);
+      return setAvatarError(`Ảnh phải có định dạng JPEG, PNG hoặc WebP và dung lượng tối đa ${AVATAR_MAX_MEGABYTES} MB.`);
     }
     setAvatarError(undefined);
     const reader = new FileReader();
@@ -78,7 +88,7 @@ export function ProfileForm({ user }: { user: User }) {
     const birthDate = String(data.get("birthDate") ?? "") || null;
     // Checked here rather than with `max`, which would need the current date while prerendering.
     if (birthDate && birthDate > new Date().toLocaleDateString("en-CA")) {
-      throw new Error("Date of birth cannot be in the future.");
+      throw new Error("Ngày sinh không thể là ngày trong tương lai.");
     }
     const changed =
       avatar === null ? {} : { avatarUrl: avatar === "remove" ? null : (await upload([avatar.file]))[0] };
@@ -91,18 +101,18 @@ export function ProfileForm({ user }: { user: User }) {
     setSavedAvatar(saved.avatarUrl ?? undefined);
     setAvatar(null);
     router.refresh();
-    return "Profile updated.";
+    return "Đã cập nhật hồ sơ.";
   });
 
   return (
     <form onSubmit={onSubmit} className="space-y-4 rounded-sm border border-line bg-surface p-6">
-      <h2 className="font-serif text-xl">Profile</h2>
+      <h2 className="font-serif text-xl">Hồ sơ</h2>
       <div className="flex flex-wrap items-center gap-4">
         <AuthorAvatar name={user.fullName} photoUrl={shownAvatar} />
         {/* min-w-0: the native file input is wider than a 320px screen leaves room for. */}
         <div className="min-w-0 space-y-2">
           <label className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-foreground">Profile photo</span>
+            <span className="text-xs font-medium text-foreground">Ảnh đại diện</span>
             <input
               type="file"
               accept={AVATAR_TYPES.join(",")}
@@ -118,29 +128,29 @@ export function ProfileForm({ user }: { user: User }) {
               onClick={() => setAvatar(savedAvatar ? "remove" : null)}
               className="text-xs text-muted underline underline-offset-4"
             >
-              Remove photo
+              Xóa ảnh
             </button>
           )}
           {avatarError ? (
             <p className="text-xs text-[#9a3a2a]">{avatarError}</p>
           ) : (
             <p className="text-xs text-muted">
-              JPEG, PNG or WebP, up to {AVATAR_MAX_MEGABYTES} MB. Applied when you save.
+              Định dạng JPEG, PNG hoặc WebP, dung lượng tối đa {AVATAR_MAX_MEGABYTES} MB. Ảnh sẽ được áp dụng khi bạn lưu.
             </p>
           )}
         </div>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Full name" name="fullName" defaultValue={user.fullName} maxLength={100} required />
-        <Field label="Date of birth" name="birthDate" type="date" defaultValue={user.birthDate} />
+        <Field label="Họ và tên" name="fullName" defaultValue={user.fullName} maxLength={100} required />
+        <Field label="Ngày sinh" name="birthDate" type="date" defaultValue={user.birthDate} />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Phone" name="phone" type="tel" defaultValue={user.phone} />
+        <Field label="Số điện thoại" name="phone" type="tel" defaultValue={user.phone} />
         <Field label="Email" name="email" type="email" defaultValue={user.email} readOnly className="opacity-70" />
       </div>
       <Status {...status} />
       <Button type="submit" disabled={submitting}>
-        {submitting ? "Saving…" : "Save changes"}
+        {submitting ? "Đang lưu…" : "Lưu thay đổi"}
       </Button>
     </form>
   );
@@ -152,21 +162,21 @@ export function PasswordForm() {
     const data = new FormData(form);
     const newPassword = String(data.get("newPassword") ?? "");
     const confirmPassword = String(data.get("confirmPassword") ?? "");
-    const problem = passwordProblem(newPassword);
+    const problem = localizedPasswordProblem(newPassword);
     if (problem) throw new Error(problem);
-    if (newPassword !== confirmPassword) throw new Error("Passwords do not match.");
+    if (newPassword !== confirmPassword) throw new Error("Mật khẩu xác nhận không khớp.");
     await changePassword(String(data.get("currentPassword") ?? ""), newPassword);
     leaveTo("/login");
-    return "Password updated. Please sign in again.";
+    return "Đã cập nhật mật khẩu. Vui lòng đăng nhập lại.";
   });
 
   return (
     <form onSubmit={onSubmit} className="space-y-4 rounded-sm border border-line bg-surface p-6">
-      <h2 className="font-serif text-xl">Password</h2>
-      <Field label="Current password" name="currentPassword" type="password" autoComplete="current-password" required />
+      <h2 className="font-serif text-xl">Mật khẩu</h2>
+      <Field label="Mật khẩu hiện tại" name="currentPassword" type="password" autoComplete="current-password" required />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field
-          label="New password"
+          label="Mật khẩu mới"
           name="newPassword"
           type="password"
           autoComplete="new-password"
@@ -176,7 +186,7 @@ export function PasswordForm() {
           required
         />
         <Field
-          label="Confirm new password"
+          label="Xác nhận mật khẩu mới"
           name="confirmPassword"
           type="password"
           autoComplete="new-password"
@@ -187,7 +197,7 @@ export function PasswordForm() {
       </div>
       <Status {...status} />
       <Button type="submit" disabled={submitting}>
-        {submitting ? "Updating…" : "Update password"}
+        {submitting ? "Đang cập nhật…" : "Cập nhật mật khẩu"}
       </Button>
     </form>
   );

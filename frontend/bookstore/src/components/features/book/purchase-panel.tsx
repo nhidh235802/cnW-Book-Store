@@ -21,7 +21,7 @@ export function PurchasePanel({ book }: { book: BookDetail }) {
         className="flex-1 sm:flex-none"
       />
       <WishlistButton bookId={book.id} className="size-12 border border-line shadow-none" />
-      {!inStock && <p className="w-full text-xs text-[#9a3a2a]">Currently out of stock.</p>}
+      {!inStock && <p className="w-full text-xs text-[#9a3a2a]">Hiện đã hết hàng.</p>}
     </div>
   );
 }

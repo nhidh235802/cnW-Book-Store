@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { AuthHeading } from "@/components/features/auth/auth-heading";
 import { VerifyEmailForm } from "@/components/features/auth/verify-email-form";
 
-export const metadata: Metadata = { title: "Verify your email" };
+export const metadata: Metadata = { title: "Xác minh email" };
 
 type SearchParams = PageProps<"/verify-email">["searchParams"];
 
@@ -18,17 +18,17 @@ export default function VerifyEmailPage({ searchParams }: { searchParams: Search
   return (
     <>
       <AuthHeading
-        eyebrow="One last step"
-        title="Verify your email"
-        description="Enter the six-digit code we sent to your email address."
+        eyebrow="Chỉ còn một bước nữa"
+        title="Xác minh email"
+        description="Nhập mã gồm sáu chữ số chúng tôi đã gửi đến email của bạn."
       />
       <Suspense>
         <VerifyEmail searchParams={searchParams} />
       </Suspense>
       <p className="mt-6 text-center text-sm text-muted">
-        Already verified?{" "}
+        Đã xác minh?{" "}
         <Link href="/login" className="text-foreground underline underline-offset-4">
-          Sign in
+          Đăng nhập
         </Link>
       </p>
     </>

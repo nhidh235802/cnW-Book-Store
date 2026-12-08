@@ -7,7 +7,17 @@ import { Button } from "@/components/common/button";
 import { Field } from "@/components/common/input";
 import { register } from "@/lib/api/auth";
 import { errorMessage } from "@/lib/api/client";
-import { passwordProblem } from "@/lib/utils/password";
+import { PASSWORD_MAX_LENGTH, passwordProblem } from "@/lib/utils/password";
+
+const PASSWORD_HINT = "Ít nhất 8 ký tự, gồm ít nhất một chữ cái và một chữ số.";
+
+function localizedPasswordProblem(password: string) {
+  const problem = passwordProblem(password);
+  if (!problem) return null;
+  if (problem.includes("at least 8 characters")) return "Mật khẩu phải có ít nhất 8 ký tự.";
+  if (problem.includes("at most")) return `Mật khẩu không được dài quá ${PASSWORD_MAX_LENGTH} ký tự.`;
+  return "Mật khẩu phải có ít nhất một chữ cái và một chữ số.";
+}
 
 export function RegisterForm() {
   const router = useRouter();
@@ -19,10 +29,10 @@ export function RegisterForm() {
     const data = new FormData(event.currentTarget);
     const password = String(data.get("password") ?? "");
     const confirmPassword = String(data.get("confirm") ?? "");
-    const problem = passwordProblem(password);
+    const problem = localizedPasswordProblem(password);
     if (problem) return setError(problem);
-    if (password !== confirmPassword) return setError("Passwords do not match.");
-    if (data.get("agreeTerms") !== "on") return setError("Please accept the terms to continue.");
+    if (password !== confirmPassword) return setError("Mật khẩu xác nhận không khớp.");
+    if (data.get("agreeTerms") !== "on") return setError("Vui lòng đồng ý với các điều khoản để tiếp tục.");
 
     setSubmitting(true);
     setError(null);
@@ -47,36 +57,35 @@ export function RegisterForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="First name" name="firstName" autoComplete="given-name" required />
-        <Field label="Last name" name="lastName" autoComplete="family-name" required />
+        <Field label="Tên" name="firstName" autoComplete="given-name" required />
+        <Field label="Họ" name="lastName" autoComplete="family-name" required />
       </div>
       <Field label="Email" name="email" type="email" autoComplete="email" required />
       <Field
-        label="Password"
+        label="Mật khẩu"
         name="password"
         type="password"
         autoComplete="new-password"
-        hint="At least 8 characters, with at least one letter and one number."
+        hint={PASSWORD_HINT}
         required
       />
-      <Field label="Confirm password" name="confirm" type="password" autoComplete="new-password" required />
+      <Field label="Xác nhận mật khẩu" name="confirm" type="password" autoComplete="new-password" required />
       <label className="flex items-start gap-2 text-xs text-muted">
         <input type="checkbox" name="agreeTerms" className="mt-0.5 accent-foreground" required />
         <span>
-          I agree to the{" "}
+          Tôi đồng ý với{" "}
           <Link href="/about" className="underline underline-offset-4">
-            terms of service
+            điều khoản sử dụng
           </Link>
           .
         </span>
       </label>
       <label className="flex items-center gap-2 text-xs text-muted">
-        <input type="checkbox" name="subscribeNewsletter" className="accent-foreground" /> Send me the bi-weekly
-        literary gazette
+        <input type="checkbox" name="subscribeNewsletter" className="accent-foreground" /> Gửi cho tôi bản tin văn học hai tuần một lần
       </label>
       {error && <p className="text-xs text-[#9a3a2a]">{error}</p>}
       <Button type="submit" size="lg" className="w-full" disabled={submitting}>
-        {submitting ? "Creating account…" : "Create account"}
+        {submitting ? "Đang tạo tài khoản…" : "Tạo tài khoản"}
       </Button>
     </form>
   );

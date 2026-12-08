@@ -12,10 +12,10 @@ interface SearchTabsProps {
 export function SearchTabs({ q, active, counts }: SearchTabsProps) {
   const total = counts.books + counts.authors + counts.categories;
   const tabs: { id: SearchTab; label: string; count: number }[] = [
-    { id: "all", label: "All", count: total },
-    { id: "books", label: "Books", count: counts.books },
-    { id: "authors", label: "Authors", count: counts.authors },
-    { id: "categories", label: "Categories", count: counts.categories },
+    { id: "all", label: "Tất cả", count: total },
+    { id: "books", label: "Sách", count: counts.books },
+    { id: "authors", label: "Tác giả", count: counts.authors },
+    { id: "categories", label: "Danh mục", count: counts.categories },
   ];
 
   return (

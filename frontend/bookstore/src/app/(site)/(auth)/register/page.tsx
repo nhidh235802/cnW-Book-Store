@@ -3,17 +3,17 @@ import Link from "next/link";
 import { AuthHeading } from "@/components/features/auth/auth-heading";
 import { RegisterForm } from "@/components/features/auth/register-form";
 
-export const metadata: Metadata = { title: "Create account" };
+export const metadata: Metadata = { title: "Tạo tài khoản" };
 
 export default function RegisterPage() {
   return (
     <>
-      <AuthHeading eyebrow="Join the circle" title="Create account" description="Save books, track orders, and check out faster." />
+      <AuthHeading eyebrow="Tham gia cộng đồng" title="Tạo tài khoản" description="Lưu sách yêu thích, theo dõi đơn hàng và thanh toán nhanh hơn." />
       <RegisterForm />
       <p className="mt-6 text-center text-sm text-muted">
-        Already have an account?{" "}
+        Đã có tài khoản?{" "}
         <Link href="/login" className="text-foreground underline underline-offset-4">
-          Sign in
+          Đăng nhập
         </Link>
       </p>
     </>

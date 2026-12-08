@@ -6,10 +6,18 @@ import { AccountSection } from "@/components/features/account/account-section";
 import { Pagination } from "@/components/features/book/pagination";
 import { ComplaintStatusBadge } from "@/components/features/complaint/complaint-status-badge";
 import { getComplaints } from "@/lib/api/account";
-import { COMPLAINT_TYPE_LABELS } from "@/lib/utils/complaint";
+import type { ComplaintTypeDto } from "@/lib/api/dto";
 import { formatDate } from "@/lib/utils/format-date";
 
-export const metadata: Metadata = { title: "Complaints" };
+export const metadata: Metadata = { title: "Khiếu nại" };
+
+const COMPLAINT_TYPE_LABELS: Record<ComplaintTypeDto, string> = {
+  order: "Đơn hàng",
+  product: "Sản phẩm",
+  payment: "Thanh toán",
+  service: "Dịch vụ",
+  other: "Khác",
+};
 
 const PATH = "/account/complaints";
 
@@ -21,7 +29,7 @@ async function Complaints({ searchParams }: { searchParams: PageProps<"/account/
   return (
     <>
       {complaints.length === 0 ? (
-        <p className="text-sm text-muted">You have not sent a complaint.</p>
+        <p className="text-sm text-muted">Bạn chưa gửi khiếu nại nào.</p>
       ) : (
         <ul className="divide-y divide-line rounded-sm border border-line bg-surface px-5">
           {complaints.map((complaint) => (
@@ -49,15 +57,15 @@ async function Complaints({ searchParams }: { searchParams: PageProps<"/account/
 export default function ComplaintsPage({ searchParams }: PageProps<"/account/complaints">) {
   return (
     <AccountSection
-      title="Complaints"
-      description="Tell us when something went wrong. Our reply appears here and in your email."
+      title="Khiếu nại"
+      description="Hãy cho chúng tôi biết nếu có vấn đề xảy ra. Phản hồi sẽ hiển thị tại đây và được gửi qua email."
       action={
         <ButtonLink href={`${PATH}/new`} size="sm">
-          New complaint
+          Gửi khiếu nại
         </ButtonLink>
       }
     >
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<p className="text-sm text-muted">Đang tải…</p>}>
         <Complaints searchParams={searchParams} />
       </Suspense>
     </AccountSection>

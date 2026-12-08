@@ -26,12 +26,12 @@ export function BookGallery({ title, authorName, cover, coverUrl, images }: Book
         <BookCover title={title} authorName={authorName} cover={cover} image={photos[selected] ?? coverUrl} />
       </div>
       {photos.length > 1 && (
-        <ul aria-label="Book photos" className="flex flex-wrap gap-2">
+        <ul aria-label="Ảnh sách" className="flex flex-wrap gap-2">
           {photos.map((url, index) => (
             <li key={url}>
               <button
                 type="button"
-                aria-label={`Show photo ${index + 1} of ${photos.length}`}
+                aria-label={`Xem ảnh ${index + 1} trên ${photos.length}`}
                 aria-pressed={index === selected}
                 onClick={() => setSelected(index)}
                 className={cn(

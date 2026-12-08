@@ -87,7 +87,7 @@ export function OrderList({ initialOrders, initialTotal }: OrderListProps) {
   }, [hasMore, error, orders.length, loading]);
 
   if (orders.length === 0) {
-    return <p className="text-sm text-muted">You haven’t placed an order yet.</p>;
+    return <p className="text-sm text-muted">Bạn chưa đặt đơn hàng nào.</p>;
   }
 
   return (
@@ -96,12 +96,12 @@ export function OrderList({ initialOrders, initialTotal }: OrderListProps) {
         <OrderCard key={order.orderNumber} order={order} />
       ))}
       <div ref={sentinel} aria-live="polite">
-        {loading && <p className="py-4 text-center text-sm text-muted">Loading more orders…</p>}
+        {loading && <p className="py-4 text-center text-sm text-muted">Đang tải thêm đơn hàng…</p>}
         {error && (
           <p className="py-4 text-center text-xs text-[#9a3a2a]">
             {error}{" "}
             <Button variant="ghost" size="sm" onClick={loadMore}>
-              Try again
+              Thử lại
             </Button>
           </p>
         )}

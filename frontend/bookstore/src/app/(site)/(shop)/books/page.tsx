@@ -8,7 +8,7 @@ import { SortSelect } from "@/components/features/book/sort-select";
 import { getBookFacets, getBooks, isBookSort } from "@/lib/api/catalog";
 import { bookFilterParams, firstParam, parseBookFilters } from "@/lib/utils/book-filters";
 
-export const metadata: Metadata = { title: "All Books" };
+export const metadata: Metadata = { title: "Tất cả sách" };
 
 type SearchParams = PageProps<"/books">["searchParams"];
 
@@ -29,14 +29,14 @@ async function Catalogue({ searchParams }: { searchParams: SearchParams }) {
       <div>
         <div className="mb-6 flex items-center justify-between gap-4">
           <p className="text-sm text-muted">
-            {result.total} {result.total === 1 ? "title" : "titles"}
+            {result.total} {result.total === 1 ? "đầu sách" : "đầu sách"}
           </p>
           <SortSelect value={sort} params={urlParams} />
         </div>
         {result.items.length > 0 ? (
           <BookGrid books={result.items} />
         ) : (
-          <p className="py-16 text-center text-sm text-muted">No books match these filters.</p>
+          <p className="py-16 text-center text-sm text-muted">Không tìm thấy sách phù hợp với bộ lọc.</p>
         )}
         <Pagination
           page={result.page}
@@ -53,12 +53,12 @@ export default function BooksPage({ searchParams }: PageProps<"/books">) {
   return (
     <>
       <PageHeader
-        eyebrow="The catalogue"
-        title="All Books"
-        description="Every volume in the house, from enduring classics to this season’s first editions."
+        eyebrow="Danh mục sách"
+        title="Tất cả sách"
+        description="Khám phá bộ sưu tập từ những tác phẩm kinh điển vượt thời gian đến các ấn bản đầu tiên mới nhất."
       />
       <div className="container-page py-12">
-        <Suspense fallback={<p className="text-sm text-muted">Loading the shelves…</p>}>
+        <Suspense fallback={<p className="text-sm text-muted">Đang tải danh mục sách…</p>}>
           <Catalogue searchParams={searchParams} />
         </Suspense>
       </div>

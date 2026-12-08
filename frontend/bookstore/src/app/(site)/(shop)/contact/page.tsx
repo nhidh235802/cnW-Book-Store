@@ -3,22 +3,22 @@ import { Icon, type IconName } from "@/components/common/icon";
 import { PageHeader } from "@/components/common/section-header";
 import { ContactMessageForm } from "@/components/features/contact/contact-message-form";
 
-export const metadata: Metadata = { title: "Contact" };
+export const metadata: Metadata = { title: "Liên hệ" };
 
 const channels: { icon: IconName; label: string; value: string }[] = [
   { icon: "mail", label: "Email", value: "hello@cnwbooks.com" },
-  { icon: "phone", label: "Phone", value: "+84 24 3869 2222" },
-  { icon: "map-pin", label: "Reading room", value: "1 Dai Co Viet, Hai Ba Trung, Hanoi" },
-  { icon: "clock", label: "Hours", value: "Mon – Sat, 9:00 – 19:00" },
+  { icon: "phone", label: "Điện thoại", value: "+84 24 3869 2222" },
+  { icon: "map-pin", label: "Địa chỉ", value: "1 Đại Cồ Việt, Hai Bà Trưng, Hà Nội" },
+  { icon: "clock", label: "Giờ mở cửa", value: "Thứ Hai – Thứ Bảy, 9:00 – 19:00" },
 ];
 
 export default function ContactPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Correspondence"
-        title="Contact Us"
-        description="Questions about an order, a rare edition, or a gift? Write to our librarians."
+        eyebrow="Kết nối với chúng tôi"
+        title="Liên hệ"
+        description="Bạn có câu hỏi về đơn hàng, ấn bản quý hiếm hay món quà tặng? Hãy gửi lời nhắn cho chúng tôi."
       />
       <div className="container-page grid gap-10 py-12 lg:grid-cols-[1fr_1.4fr]">
         <ul className="space-y-6">

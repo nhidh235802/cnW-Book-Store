@@ -8,7 +8,7 @@ import { SearchTabs, type SearchTab } from "@/components/features/search/search-
 import { SearchBox } from "@/components/layout/search-box";
 import { search } from "@/lib/api/catalog";
 
-export const metadata: Metadata = { title: "Search" };
+export const metadata: Metadata = { title: "Tìm kiếm" };
 
 const TABS: SearchTab[] = ["all", "books", "authors", "categories"];
 
@@ -18,7 +18,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/search">["s
   const tab = TABS.find((t) => t === params.tab) ?? "all";
 
   if (!q) {
-    return <p className="py-10 text-center text-sm text-muted">Type a title, author, or publisher to begin.</p>;
+    return <p className="py-10 text-center text-sm text-muted">Nhập tên sách, tác giả hoặc nhà xuất bản để bắt đầu.</p>;
   }
 
   const results = await search(q);
@@ -29,7 +29,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/search">["s
   return (
     <>
       <p className="mb-6 text-sm text-muted">
-        Results for <span className="font-medium text-foreground">“{q}”</span>
+        Kết quả cho <span className="font-medium text-foreground">“{q}”</span>
       </p>
       <SearchTabs
         q={q}
@@ -41,16 +41,16 @@ async function Results({ searchParams }: { searchParams: PageProps<"/search">["s
         }}
       />
       <div className="mt-10 space-y-14">
-        {empty && <p className="py-10 text-center text-sm text-muted">Nothing matched your search.</p>}
+        {empty && <p className="py-10 text-center text-sm text-muted">Không tìm thấy kết quả phù hợp.</p>}
         {show("books") && results.books.length > 0 && (
           <section>
-            <SectionHeader eyebrow="Titles" title="Books" />
+            <SectionHeader eyebrow="Sách" title="Sách" />
             <BookGrid books={results.books} />
           </section>
         )}
         {show("authors") && results.authors.length > 0 && (
           <section>
-            <SectionHeader eyebrow="Voices" title="Authors" />
+            <SectionHeader eyebrow="Tác giả" title="Tác giả" />
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {results.authors.map((author) => (
                 <AuthorCard key={author.id} author={author} />
@@ -60,7 +60,7 @@ async function Results({ searchParams }: { searchParams: PageProps<"/search">["s
         )}
         {show("categories") && categories.length > 0 && (
           <section>
-            <SectionHeader eyebrow="Shelves" title="Categories" />
+            <SectionHeader eyebrow="Danh mục" title="Danh mục" />
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {categories.map((category, i) => (
                 <CategoryCard key={category.id} category={category} index={i} bookCount={category.bookCount} />
@@ -76,10 +76,10 @@ async function Results({ searchParams }: { searchParams: PageProps<"/search">["s
 export default function SearchPage({ searchParams }: PageProps<"/search">) {
   return (
     <>
-      <PageHeader eyebrow="Find a volume" title="Search" />
+      <PageHeader eyebrow="Tìm trong bộ sưu tập" title="Tìm kiếm" />
       <div className="container-page py-10">
         <SearchBox className="mb-8 max-w-xl" />
-        <Suspense fallback={<p className="text-sm text-muted">Searching the stacks…</p>}>
+        <Suspense fallback={<p className="text-sm text-muted">Đang tìm sách…</p>}>
           <Results searchParams={searchParams} />
         </Suspense>
       </div>

@@ -7,7 +7,7 @@ import { MessageStatusBadge } from "@/components/features/message/message-status
 import { getContactMessage } from "@/lib/api/account";
 import { formatDate } from "@/lib/utils/format-date";
 
-export const metadata: Metadata = { title: "Message" };
+export const metadata: Metadata = { title: "Tin nhắn" };
 
 // Reads URL params, so it streams in behind <Suspense>.
 async function Message({ params }: { params: PageProps<"/account/messages/[id]">["params"] }) {
@@ -17,22 +17,22 @@ async function Message({ params }: { params: PageProps<"/account/messages/[id]">
   return (
     <section>
       <Link href="/account/messages" className="inline-flex items-center gap-1 text-xs text-muted hover:text-foreground">
-        <Icon name="chevron-left" size={12} /> All messages
+        <Icon name="chevron-left" size={12} /> Tất cả tin nhắn
       </Link>
       <div className="mt-4 mb-1 flex flex-wrap items-center gap-3">
         <h1 className="font-serif text-3xl break-words">{message.subject}</h1>
         <MessageStatusBadge status={message.status} />
       </div>
-      <p className="mb-8 text-sm text-muted">Sent {formatDate(message.createdAt)}</p>
+      <p className="mb-8 text-sm text-muted">Đã gửi {formatDate(message.createdAt)}</p>
 
       <div className="space-y-6">
         <div className="rounded-sm border border-line bg-surface p-5">
-          <p className="eyebrow mb-3">What you wrote</p>
+          <p className="eyebrow mb-3">Nội dung bạn đã viết</p>
           <p className="text-sm break-words whitespace-pre-line">{message.message}</p>
         </div>
 
         <div className="rounded-sm border border-line bg-surface p-5">
-          <p className="eyebrow mb-3">Our reply</p>
+          <p className="eyebrow mb-3">Phản hồi của chúng tôi</p>
           {message.adminReply ? (
             <>
               <p className="text-sm break-words whitespace-pre-line">{message.adminReply}</p>
@@ -40,7 +40,7 @@ async function Message({ params }: { params: PageProps<"/account/messages/[id]">
             </>
           ) : (
             <p className="text-sm text-muted">
-              {message.status === "closed" ? "This message was closed without a reply." : "No reply yet."}
+              {message.status === "closed" ? "Tin nhắn này đã được đóng mà chưa có phản hồi." : "Chưa có phản hồi."}
             </p>
           )}
         </div>
@@ -51,7 +51,7 @@ async function Message({ params }: { params: PageProps<"/account/messages/[id]">
 
 export default function MessagePage({ params }: PageProps<"/account/messages/[id]">) {
   return (
-    <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+    <Suspense fallback={<p className="text-sm text-muted">Đang tải…</p>}>
       <Message params={params} />
     </Suspense>
   );

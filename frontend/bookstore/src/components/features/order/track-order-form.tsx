@@ -26,7 +26,7 @@ export function TrackOrderForm() {
     } catch (err) {
       setError(
         err instanceof ApiError && err.status === 404
-          ? "We couldn’t find an order matching those details. Please check the order number and email."
+          ? "Không tìm thấy đơn hàng khớp với thông tin này. Vui lòng kiểm tra mã đơn hàng và email."
           : errorMessage(err),
       );
     } finally {
@@ -40,10 +40,10 @@ export function TrackOrderForm() {
         onSubmit={handleSubmit}
         className="grid gap-4 rounded-sm border border-line bg-surface p-6 sm:grid-cols-[1fr_1fr_auto] sm:items-end"
       >
-        <Field label="Order number" name="order" placeholder="DH261126000001" required />
-        <Field label="Email" name="email" type="email" placeholder="you@example.com" required />
+        <Field label="Mã đơn hàng" name="order" placeholder="DH261126000001" required />
+        <Field label="Email" name="email" type="email" placeholder="ban@example.com" required />
         <Button type="submit" size="lg" disabled={submitting}>
-          {submitting ? "Tracking…" : "Track"}
+          {submitting ? "Đang tra cứu…" : "Tra cứu"}
         </Button>
       </form>
 

@@ -7,14 +7,14 @@ import type { Review } from "@/types/book";
 /** Photos attached by a writer; each opens full size in a new tab. */
 export function ReviewPhotos({ urls, writer }: { urls: string[]; writer: string }) {
   return (
-    <ul aria-label="Review photos" className="mt-3 flex flex-wrap gap-2">
+    <ul aria-label="Ảnh đánh giá" className="mt-3 flex flex-wrap gap-2">
       {urls.map((url, index) => (
         <li key={url}>
           <a href={url} target="_blank" rel="noreferrer">
             <Image
               src={url}
               unoptimized
-              alt={`Photo ${index + 1} from ${writer}`}
+              alt={`Ảnh ${index + 1} từ ${writer}`}
               width={80}
               height={80}
               className="size-20 rounded-[3px] border border-line object-cover"
@@ -39,7 +39,7 @@ export function ReviewList({ reviews, emptyText }: { reviews: Review[]; emptyTex
           </div>
           {review.book && (
             <p className="mt-2 text-xs">
-              on{" "}
+              về{" "}
               <Link href={`/books/${review.book.slug}`} className="font-medium underline underline-offset-4">
                 {review.book.title}
               </Link>
@@ -52,7 +52,7 @@ export function ReviewList({ reviews, emptyText }: { reviews: Review[]; emptyTex
           {review.imageUrls.length > 0 && <ReviewPhotos urls={review.imageUrls} writer={review.userName} />}
           <p className="mt-2 text-[11px] font-medium">
             {review.userName}
-            {review.verifiedPurchase && <span className="ml-2 font-normal text-muted">· Verified purchase</span>}
+            {review.verifiedPurchase && <span className="ml-2 font-normal text-muted">· Đã mua hàng</span>}
           </p>
         </li>
       ))}

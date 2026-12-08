@@ -26,7 +26,7 @@ export function BookCover({
     return (
       <div className={cn("relative aspect-2/3 w-full overflow-hidden bg-cream", className)}>
         {/* Covers are served by the backend/CDN, whose host is not known at build time. */}
-        <Image src={image} alt={authorName ? `${title} by ${authorName}` : title} fill sizes={sizes} unoptimized className="object-cover" />
+        <Image src={image} alt={authorName ? `${title} của ${authorName}` : title} fill sizes={sizes} unoptimized className="object-cover" />
       </div>
     );
   }
@@ -48,7 +48,7 @@ export function BookCover({
           <h3 className="font-serif text-[11cqw] leading-[1.08] font-semibold">{title}</h3>
         </div>
         <span className="text-[5cqw] tracking-[0.22em] uppercase" style={{ color: cover.accent }}>
-          BOOKSTORE Editions
+          Ấn bản BOOKSTORE
         </span>
       </div>
     </div>

@@ -8,17 +8,16 @@ import { leaveTo } from "@/lib/auth/session";
 import { cn } from "@/lib/utils/cn";
 
 const items: { href: string; label: string; icon: IconName }[] = [
-  { href: "/account", label: "Overview", icon: "grid" },
-  { href: "/account/orders", label: "Orders", icon: "package" },
-  { href: "/account/wishlist", label: "Wishlist", icon: "heart" },
-  { href: "/account/saved-articles", label: "Saved articles", icon: "bookmark" },
-  { href: "/account/addresses", label: "Addresses", icon: "map-pin" },
-  { href: "/account/bank-accounts", label: "Bank accounts", icon: "credit-card" },
-  { href: "/account/reviews", label: "My reviews", icon: "star" },
-  { href: "/account/transactions", label: "Transactions", icon: "clock" },
-  { href: "/account/complaints", label: "Complaints", icon: "message" },
-  { href: "/account/messages", label: "Messages", icon: "mail" },
-  { href: "/account/settings", label: "Settings", icon: "settings" },
+  { href: "/account", label: "Tổng quan", icon: "grid" },
+  { href: "/account/orders", label: "Đơn hàng", icon: "package" },
+  { href: "/account/wishlist", label: "Yêu thích", icon: "heart" },
+  { href: "/account/addresses", label: "Địa chỉ", icon: "map-pin" },
+  { href: "/account/bank-accounts", label: "Tài khoản ngân hàng", icon: "credit-card" },
+  { href: "/account/reviews", label: "Đánh giá của tôi", icon: "star" },
+  { href: "/account/transactions", label: "Giao dịch", icon: "clock" },
+  { href: "/account/complaints", label: "Khiếu nại", icon: "message" },
+  { href: "/account/messages", label: "Tin nhắn", icon: "mail" },
+  { href: "/account/settings", label: "Cài đặt", icon: "settings" },
 ];
 
 const linkStyles = "flex items-center gap-3 rounded-[3px] px-3 py-2 text-sm whitespace-nowrap transition-colors";
@@ -57,7 +56,7 @@ export function AccountNav() {
       <AccountNavLinks pathname={pathname} />
       <button type="button" onClick={handleSignOut} className={cn(linkStyles, "text-muted hover:text-foreground")}>
         <Icon name="log-out" size={15} />
-        Sign out
+        Đăng xuất
       </button>
     </>
   );

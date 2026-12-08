@@ -5,11 +5,11 @@ import { Select } from "@/components/common/select";
 import type { BookSort } from "@/types/book";
 
 const options: { value: BookSort; label: string }[] = [
-  { value: "featured", label: "Most popular" },
-  { value: "newest", label: "Newest" },
-  { value: "rating", label: "Highest rated" },
-  { value: "price-asc", label: "Price: low to high" },
-  { value: "price-desc", label: "Price: high to low" },
+  { value: "featured", label: "Phổ biến nhất" },
+  { value: "newest", label: "Mới nhất" },
+  { value: "rating", label: "Đánh giá cao nhất" },
+  { value: "price-asc", label: "Giá: thấp đến cao" },
+  { value: "price-desc", label: "Giá: cao đến thấp" },
 ];
 
 interface SortSelectProps {
@@ -33,7 +33,7 @@ export function SortSelect({ value, params }: SortSelectProps) {
 
   return (
     <Select
-      aria-label="Sort books"
+      aria-label="Sắp xếp sách"
       options={options}
       value={value}
       onChange={(event) => handleChange(event.target.value)}

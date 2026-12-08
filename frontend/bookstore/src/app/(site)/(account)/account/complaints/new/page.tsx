@@ -6,7 +6,7 @@ import { getOrderByNumber, getOrders } from "@/lib/api/account";
 import { formatDate } from "@/lib/utils/format-date";
 import type { Order } from "@/types/order";
 
-export const metadata: Metadata = { title: "New complaint" };
+export const metadata: Metadata = { title: "Gửi khiếu nại" };
 
 const label = (order: Order) => `${order.orderNumber} · ${formatDate(order.date, "short")}`;
 
@@ -33,8 +33,8 @@ async function Form({ searchParams }: { searchParams: PageProps<"/account/compla
 
 export default function NewComplaintPage({ searchParams }: PageProps<"/account/complaints/new">) {
   return (
-    <AccountSection title="New complaint">
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+    <AccountSection title="Gửi khiếu nại">
+      <Suspense fallback={<p className="text-sm text-muted">Đang tải…</p>}>
         <Form searchParams={searchParams} />
       </Suspense>
     </AccountSection>

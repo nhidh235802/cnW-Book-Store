@@ -23,8 +23,8 @@ export function ReturnRequestForm({ orderId, onCancel }: { orderId: string; onCa
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const reason = String(new FormData(event.currentTarget).get("reason") ?? "").trim();
-    if (!reason) return setError("Tell us why you are returning the order.");
-    if (photos.length === 0) return setError("Add at least one photo.");
+    if (!reason) return setError("Vui lòng cho biết lý do bạn muốn trả hàng.");
+    if (photos.length === 0) return setError("Vui lòng thêm ít nhất một ảnh.");
 
     setSending(true);
     setError(undefined);
@@ -40,10 +40,10 @@ export function ReturnRequestForm({ orderId, onCancel }: { orderId: string; onCa
 
   return (
     <form onSubmit={handleSubmit} className="mt-4 space-y-4 border-t border-line pt-4">
-      <TextAreaField label="Why are you returning it?" name="reason" maxLength={5000} required />
+      <TextAreaField label="Lý do trả hàng" name="reason" maxLength={5000} required />
 
       <PhotoPicker
-        label={`Photos (1–${MAX_PHOTOS})`}
+        label={`Ảnh (1–${MAX_PHOTOS})`}
         photos={photos}
         max={MAX_PHOTOS}
         disabled={busy}
@@ -53,10 +53,10 @@ export function ReturnRequestForm({ orderId, onCancel }: { orderId: string; onCa
 
       <label className="flex items-start gap-2 text-xs text-muted">
         <input type="checkbox" required className="mt-0.5 accent-foreground" />
-        I have not opened the seal on any book in this order.
+        Tôi xác nhận chưa bóc niêm phong bất kỳ cuốn sách nào trong đơn hàng này.
       </label>
       <p className="text-xs text-muted">
-        The whole order is returned. Shipping is not refunded, and a request that is turned down cannot be sent again.
+        Bạn cần trả lại toàn bộ đơn hàng. Phí giao hàng không được hoàn lại và không thể gửi lại yêu cầu đã bị từ chối.
       </p>
 
       {error && (
@@ -66,10 +66,10 @@ export function ReturnRequestForm({ orderId, onCancel }: { orderId: string; onCa
       )}
       <div className="flex gap-3">
         <Button type="submit" size="sm" disabled={busy}>
-          {busy ? "Sending…" : "Send return request"}
+          {busy ? "Đang gửi…" : "Gửi yêu cầu trả hàng"}
         </Button>
         <Button variant="ghost" size="sm" disabled={busy} onClick={onCancel}>
-          Cancel
+          Hủy
         </Button>
       </div>
     </form>

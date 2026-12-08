@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { PlaceholderPage } from "@/components/common/placeholder-page";
 
-export const metadata: Metadata = { title: "Privacy Policy" };
+export const metadata: Metadata = { title: "Chính sách quyền riêng tư" };
 
 export default function PrivacyPage() {
   return (
     <PlaceholderPage
-      eyebrow="Legal"
-      title="Privacy Policy"
-      topics={["What we collect", "How we use it", "How long we keep it", "Your choices"]}
+      eyebrow="Pháp lý"
+      title="Chính sách quyền riêng tư"
+      topics={["Thông tin chúng tôi thu thập", "Cách chúng tôi sử dụng thông tin", "Thời gian lưu trữ", "Lựa chọn của bạn"]}
     />
   );
 }

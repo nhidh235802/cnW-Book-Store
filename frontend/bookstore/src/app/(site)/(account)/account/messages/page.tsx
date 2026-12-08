@@ -8,7 +8,7 @@ import { MessageStatusBadge } from "@/components/features/message/message-status
 import { getContactMessages } from "@/lib/api/account";
 import { formatDate } from "@/lib/utils/format-date";
 
-export const metadata: Metadata = { title: "Messages" };
+export const metadata: Metadata = { title: "Tin nhắn" };
 
 const PATH = "/account/messages";
 
@@ -20,7 +20,7 @@ async function Messages({ searchParams }: { searchParams: PageProps<"/account/me
   return (
     <>
       {messages.length === 0 ? (
-        <p className="text-sm text-muted">You have not sent us a message while signed in.</p>
+        <p className="text-sm text-muted">Bạn chưa gửi tin nhắn nào khi đăng nhập.</p>
       ) : (
         <ul className="divide-y divide-line rounded-sm border border-line bg-surface px-5">
           {messages.map((message) => (
@@ -29,8 +29,8 @@ async function Messages({ searchParams }: { searchParams: PageProps<"/account/me
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{message.subject}</p>
                   <p className="mt-1 text-xs text-muted">
-                    Sent {formatDate(message.createdAt)}
-                    {message.repliedAt && ` · Replied ${formatDate(message.repliedAt)}`}
+                    Đã gửi {formatDate(message.createdAt)}
+                    {message.repliedAt && ` · Đã phản hồi ${formatDate(message.repliedAt)}`}
                   </p>
                 </div>
                 <MessageStatusBadge status={message.status} />
@@ -48,15 +48,15 @@ async function Messages({ searchParams }: { searchParams: PageProps<"/account/me
 export default function MessagesPage({ searchParams }: PageProps<"/account/messages">) {
   return (
     <AccountSection
-      title="Messages"
-      description="What you sent through the contact form, and our replies. Replies are not emailed."
+      title="Tin nhắn"
+      description="Tin nhắn bạn gửi qua biểu mẫu liên hệ và phản hồi của chúng tôi. Phản hồi không được gửi qua email."
       action={
         <ButtonLink href="/contact" size="sm">
-          New message
+          Tin nhắn mới
         </ButtonLink>
       }
     >
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <Suspense fallback={<p className="text-sm text-muted">Đang tải…</p>}>
         <Messages searchParams={searchParams} />
       </Suspense>
     </AccountSection>

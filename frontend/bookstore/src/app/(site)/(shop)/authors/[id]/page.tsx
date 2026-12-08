@@ -40,11 +40,11 @@ async function AuthorPageContent({ params }: { params: PageProps<"/authors/[id]"
         </div>
       </section>
       <section className="container-page py-14">
-        <SectionHeader eyebrow="In the house" title={`Books by ${author.name}`} />
+        <SectionHeader eyebrow="Tại hiệu sách" title={`Sách của ${author.name}`} />
         {books.length > 0 ? (
           <BookGrid books={books} />
         ) : (
-          <p className="py-10 text-sm text-muted">No titles by this author are in stock right now.</p>
+          <p className="py-10 text-sm text-muted">Tác giả hiện chưa có sách còn hàng.</p>
         )}
       </section>
     </>
@@ -53,7 +53,7 @@ async function AuthorPageContent({ params }: { params: PageProps<"/authors/[id]"
 
 export default function AuthorPage({ params }: PageProps<"/authors/[id]">) {
   return (
-    <Suspense fallback={<p className="container-page py-12 text-sm text-muted">Loading…</p>}>
+    <Suspense fallback={<p className="container-page py-12 text-sm text-muted">Đang tải…</p>}>
       <AuthorPageContent params={params} />
     </Suspense>
   );

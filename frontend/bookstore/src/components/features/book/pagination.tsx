@@ -27,9 +27,9 @@ export function Pagination({ page, totalPages, basePath, params, hash }: Paginat
   const cell = "flex size-9 items-center justify-center rounded-[3px] border text-sm";
 
   return (
-    <nav aria-label="Pagination" className="mt-12 flex justify-center gap-2">
+    <nav aria-label="Phân trang" className="mt-12 flex justify-center gap-2">
       {page > 1 && (
-        <Link href={href(page - 1)} aria-label="Previous page" className={cn(cell, "border-line bg-surface")}>
+        <Link href={href(page - 1)} aria-label="Trang trước" className={cn(cell, "border-line bg-surface")}>
           <Icon name="chevron-left" size={14} />
         </Link>
       )}
@@ -47,7 +47,7 @@ export function Pagination({ page, totalPages, basePath, params, hash }: Paginat
         </Link>
       ))}
       {page < totalPages && (
-        <Link href={href(page + 1)} aria-label="Next page" className={cn(cell, "border-line bg-surface")}>
+        <Link href={href(page + 1)} aria-label="Trang sau" className={cn(cell, "border-line bg-surface")}>
           <Icon name="chevron-right" size={14} />
         </Link>
       )}

@@ -8,18 +8,18 @@ export function PlaceholderPage({ eyebrow, title, topics }: { eyebrow: string; t
       <PageHeader eyebrow={eyebrow} title={title} />
       <div className="container-page max-w-3xl py-12">
         <p role="note" className="rounded-sm border border-line bg-cream p-4 text-sm">
-          This page is a placeholder. Its text has not been written yet.
+          Trang này đang được hoàn thiện nội dung.
         </p>
-        <h2 className="mt-10 font-serif text-2xl">It will cover</h2>
+        <h2 className="mt-10 font-serif text-2xl">Nội dung dự kiến</h2>
         <ul className="mt-4 list-disc space-y-2 pl-5 text-sm text-muted">
           {topics.map((topic) => (
             <li key={topic}>{topic}</li>
           ))}
         </ul>
         <p className="mt-10 text-sm">
-          Have a question now?{" "}
+          Bạn có thắc mắc?{" "}
           <Link href="/contact" className="underline underline-offset-4">
-            Contact us
+            Liên hệ với chúng tôi
           </Link>
           .
         </p>

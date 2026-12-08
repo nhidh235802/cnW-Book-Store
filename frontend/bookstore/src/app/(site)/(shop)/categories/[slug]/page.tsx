@@ -29,12 +29,12 @@ async function CategoryPageContent({ params }: { params: PageProps<"/categories/
 
   return (
     <>
-      <PageHeader eyebrow="Shelf" title={category.name} description={category.childNames.join(" · ")} />
+      <PageHeader eyebrow="Danh mục" title={category.name} description={category.childNames.join(" · ")} />
       <div className="container-page py-12">
         {items.length > 0 ? (
           <BookGrid books={items} />
         ) : (
-          <p className="py-16 text-center text-sm text-muted">This shelf is being restocked.</p>
+          <p className="py-16 text-center text-sm text-muted">Danh mục này hiện chưa có sách.</p>
         )}
       </div>
     </>
@@ -43,7 +43,7 @@ async function CategoryPageContent({ params }: { params: PageProps<"/categories/
 
 export default function CategoryPage({ params }: PageProps<"/categories/[slug]">) {
   return (
-    <Suspense fallback={<p className="container-page py-12 text-sm text-muted">Loading…</p>}>
+    <Suspense fallback={<p className="container-page py-12 text-sm text-muted">Đang tải…</p>}>
       <CategoryPageContent params={params} />
     </Suspense>
   );
