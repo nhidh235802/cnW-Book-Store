@@ -26,7 +26,7 @@ export function WishlistButton({ bookId, className }: { bookId: string; classNam
     <button
       type="button"
       aria-pressed={saved}
-      aria-label={saved ? "Remove from wishlist" : "Save to wishlist"}
+      aria-label={saved ? "Xóa khỏi danh sách yêu thích" : "Thêm vào danh sách yêu thích"}
       onClick={handleClick}
       className={cn(
         "flex size-8 items-center justify-center rounded-pill bg-background/90 shadow-xs transition-transform hover:scale-105",

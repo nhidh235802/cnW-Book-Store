@@ -9,11 +9,16 @@ import { Select } from "@/components/common/select";
 import { errorMessage } from "@/lib/api/client";
 import type { ComplaintTypeDto } from "@/lib/api/dto";
 import { createComplaint, uploadEvidence } from "@/lib/api/me";
-import { COMPLAINT_TYPE_LABELS } from "@/lib/utils/complaint";
 
 const MAX_PHOTOS = 5;
 
-const TYPE_OPTIONS = Object.entries(COMPLAINT_TYPE_LABELS).map(([value, label]) => ({ value, label }));
+const TYPE_OPTIONS: { value: ComplaintTypeDto; label: string }[] = [
+  { value: "order", label: "Đơn hàng" },
+  { value: "product", label: "Sản phẩm" },
+  { value: "payment", label: "Thanh toán" },
+  { value: "service", label: "Dịch vụ" },
+  { value: "other", label: "Khác" },
+];
 
 export interface ComplaintOrderOption {
   orderId: string;
@@ -35,7 +40,7 @@ export function ComplaintForm({ orders, defaultOrderId }: { orders: ComplaintOrd
     const data = new FormData(event.currentTarget);
     const subject = String(data.get("subject") ?? "").trim();
     const content = String(data.get("content") ?? "").trim();
-    if (!subject || !content) return setError("Give your complaint a subject and tell us what happened.");
+    if (!subject || !content) return setError("Vui lòng nhập tiêu đề và mô tả nội dung khiếu nại.");
 
     setSending(true);
     setError(undefined);
@@ -58,21 +63,21 @@ export function ComplaintForm({ orders, defaultOrderId }: { orders: ComplaintOrd
   return (
     <form onSubmit={handleSubmit} className="max-w-xl space-y-4 rounded-sm border border-line bg-surface p-5">
       <label className="flex flex-col gap-1.5">
-        <span className="text-xs font-medium text-foreground">What is it about?</span>
+        <span className="text-xs font-medium text-foreground">Loại khiếu nại</span>
         <Select name="type" options={TYPE_OPTIONS} defaultValue={defaultOrderId ? "order" : "service"} />
       </label>
       <label className="flex flex-col gap-1.5">
-        <span className="text-xs font-medium text-foreground">Order (optional)</span>
+        <span className="text-xs font-medium text-foreground">Đơn hàng (không bắt buộc)</span>
         <Select
           name="orderId"
-          options={[{ value: "", label: "No particular order" }, ...orders.map((o) => ({ value: o.orderId, label: o.label }))]}
+          options={[{ value: "", label: "Không liên quan đến đơn hàng cụ thể" }, ...orders.map((o) => ({ value: o.orderId, label: o.label }))]}
           defaultValue={defaultOrderId ?? ""}
         />
       </label>
-      <Field label="Subject" name="subject" maxLength={200} required />
-      <TextAreaField label="What happened?" name="content" maxLength={5000} required />
+      <Field label="Tiêu đề" name="subject" maxLength={200} required />
+      <TextAreaField label="Nội dung sự việc" name="content" maxLength={5000} required />
       <PhotoPicker
-        label={`Photos (optional, up to ${MAX_PHOTOS})`}
+        label={`Ảnh (không bắt buộc, tối đa ${MAX_PHOTOS} ảnh)`}
         photos={photos}
         max={MAX_PHOTOS}
         disabled={busy}
@@ -87,10 +92,10 @@ export function ComplaintForm({ orders, defaultOrderId }: { orders: ComplaintOrd
       )}
       <div className="flex gap-3">
         <Button type="submit" size="sm" disabled={busy}>
-          {busy ? "Sending…" : "Send complaint"}
+          {busy ? "Đang gửi…" : "Gửi khiếu nại"}
         </Button>
         <ButtonLink href="/account/complaints" variant="ghost" size="sm">
-          Cancel
+          Hủy
         </ButtonLink>
       </div>
     </form>

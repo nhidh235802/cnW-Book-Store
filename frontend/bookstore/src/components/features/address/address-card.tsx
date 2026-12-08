@@ -42,18 +42,18 @@ export function AddressCard({ address }: { address: Address }) {
       <div className="mb-3 flex items-center justify-between">
         <h3 className="font-serif text-lg">{address.label}</h3>
         {address.isDefault && (
-          <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-medium">Default</span>
+          <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-medium">Mặc định</span>
         )}
       </div>
       <AddressLines address={address} />
       <div className="mt-5 flex gap-2">
         {!address.isDefault && (
           <Button variant="outline" size="sm" disabled={busy} onClick={() => run(() => setDefaultAddress(address.id))}>
-            Set as default
+            Đặt làm mặc định
           </Button>
         )}
         <Button variant="ghost" size="sm" disabled={busy} onClick={() => run(() => deleteAddress(address.id))}>
-          Remove
+          Xóa
         </Button>
       </div>
       {error && <p className="mt-2 text-xs text-[#9a3a2a]">{error}</p>}

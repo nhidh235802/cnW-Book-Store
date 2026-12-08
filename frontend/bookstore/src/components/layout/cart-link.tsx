@@ -9,7 +9,7 @@ export function CartLink() {
   const { count } = useCart();
 
   return (
-    <Link href="/cart" aria-label={`Cart, ${count} items`} className="relative flex items-center">
+    <Link href="/cart" aria-label={`Giỏ hàng, ${count} sản phẩm`} className="relative flex items-center">
       <Image src={bagIcon} alt="" />
       <span className="absolute -top-1.5 -right-2 flex size-4 items-center justify-center rounded-full bg-black text-[10px] leading-2.5 font-bold text-white">
         {count > 99 ? "99" : count}

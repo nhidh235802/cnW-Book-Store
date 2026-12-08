@@ -42,11 +42,11 @@ export function OrderActions({ orderId, orderNumber, canComplete, canRequestRetu
 
   return (
     <div className="rounded-sm border border-line bg-surface p-5">
-      <p className="eyebrow mb-2">Your delivery</p>
+      <p className="eyebrow mb-2">Đơn hàng của bạn</p>
       <p className="text-sm text-muted">
         {canRequestReturn && returnDeadline
-          ? `You can ask to return this order until ${formatDate(returnDeadline)}.`
-          : "Let us know once you are happy with your order."}
+          ? `Bạn có thể gửi yêu cầu trả đơn hàng này đến hết ngày ${formatDate(returnDeadline)}.`
+          : "Hãy cho chúng tôi biết khi bạn đã hài lòng với đơn hàng."}
       </p>
 
       {returning ? (
@@ -55,12 +55,12 @@ export function OrderActions({ orderId, orderNumber, canComplete, canRequestRetu
         <div className="mt-4 flex flex-wrap gap-3">
           {canComplete && (
             <Button size="sm" disabled={busy} onClick={() => setConfirming(true)}>
-              Confirm received
+              Xác nhận đã nhận hàng
             </Button>
           )}
           {canRequestReturn && (
             <Button size="sm" variant="outline" disabled={busy} onClick={() => setReturning(true)}>
-              Request return
+              Yêu cầu trả hàng
             </Button>
           )}
         </div>
@@ -73,13 +73,13 @@ export function OrderActions({ orderId, orderNumber, canComplete, canRequestRetu
 
       <ConfirmDialog
         open={confirming}
-        title="Confirm you received it?"
-        confirmLabel="Yes, I received it"
+        title="Xác nhận bạn đã nhận được hàng?"
+        confirmLabel="Có, tôi đã nhận hàng"
         busy={busy}
         onConfirm={confirmReceived}
         onClose={() => setConfirming(false)}
       >
-        The order will be completed and you will no longer be able to return it.
+        Đơn hàng sẽ được hoàn tất và bạn sẽ không thể yêu cầu trả hàng nữa.
       </ConfirmDialog>
     </div>
   );

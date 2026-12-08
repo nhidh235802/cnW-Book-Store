@@ -33,7 +33,7 @@ export function Header() {
       <div className="bg-sand">
         <div className="container-page flex h-8 items-center justify-center sm:justify-start">
           <p className="text-label font-medium tracking-[0.55px] text-muted uppercase">
-            Cash on delivery for members · Bank transfer for everyone
+            Thành viên có thể trả tiền khi nhận hàng · Mọi khách hàng đều có thể chuyển khoản
           </p>
         </div>
       </div>
@@ -45,17 +45,17 @@ export function Header() {
         <Logo />
         <SearchBox className="hidden max-w-xl flex-1 md:block lg:mx-7" />
         <div className="ml-auto flex items-center gap-5 lg:gap-7">
-          <Link href="/search" aria-label="Search" className="md:hidden">
+          <Link href="/search" aria-label="Tìm kiếm" className="md:hidden">
             <Image src={searchIcon} alt="" />
           </Link>
-          <Link href="/account/wishlist" aria-label="Wishlist">
+          <Link href="/account/wishlist" aria-label="Sách yêu thích">
             <Image src={heartIcon} alt="" />
           </Link>
           <CartLink />
           <SignInLink className="hidden text-ui font-semibold text-foreground hover:underline sm:block" />
           <Link
             href="/account"
-            aria-label="Account"
+            aria-label="Tài khoản"
             className="flex size-8 items-center justify-center rounded-pill bg-black transition-opacity hover:opacity-80"
           >
             <Image src={userIcon} alt="" />

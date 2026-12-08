@@ -6,9 +6,9 @@ import { ButtonLink } from "@/components/common/button";
 import { formatPrice } from "@/lib/utils/format-price";
 
 const stats = [
-  { value: "4,800+", label: "Curated editions" },
-  { value: "100%", label: "Acid-free paper" },
-  { value: "48h", label: "Archival packaging" },
+  { value: "4,800+", label: "Ấn bản tuyển chọn" },
+  { value: "100%", label: "Giấy không axit" },
+  { value: "48h", label: "Đóng gói lưu trữ" },
 ];
 
 export function Hero() {
@@ -18,22 +18,22 @@ export function Hero() {
         <div className="lg:col-span-6">
           <p className="eyebrow mb-2 flex items-center gap-1">
             <span className="size-2 rounded-pill bg-tan" aria-hidden="true" />
-            Spring bibliographic curation · Vol. XIV
+            Tuyển chọn sách mùa xuân · Tập XIV
           </p>
           <h1 className="mb-4 font-serif text-[40px] leading-[1.08] font-semibold tracking-[-1px] text-foreground sm:text-display">
-            Books That Stay With You
+            Những cuốn sách đồng hành cùng bạn
           </h1>
           <p className="mb-7 max-w-xl text-base leading-relaxed text-muted sm:text-lead">
-            An intimate assembly of enduring prose, physical typography, and archival bindings. We
-            curate volumes shaped by relentless intellect and patient craftsmanship—designed to live
-            on your nightstand for decades.
+            Tuyển tập những tác phẩm vượt thời gian, nghệ thuật in ấn tinh tế và bìa sách lưu trữ.
+            Chúng tôi tuyển chọn những cuốn sách kết tinh trí tuệ và sự tỉ mỉ trong chế tác — để
+            đồng hành cùng bạn qua nhiều năm tháng.
           </p>
           <div className="flex flex-wrap gap-4">
             <ButtonLink href="/books" className="shadow-md">
-              Shop Books <Image src={arrowRightWhite} alt="" />
+              Xem sách <Image src={arrowRightWhite} alt="" />
             </ButtonLink>
             <ButtonLink href="/categories" variant="secondary">
-              Explore Categories
+              Khám phá danh mục
             </ButtonLink>
           </div>
           <dl className="mt-12 flex flex-wrap items-center gap-x-7 gap-y-4 pt-4">
@@ -56,7 +56,7 @@ export function Hero() {
           <div className="relative flex-1 overflow-hidden">
             <Image
               src={heroBooks}
-              alt="A stack of cloth-bound classics on a reading table"
+              alt="Chồng sách bìa vải kinh điển trên bàn đọc"
               fill
               priority
               sizes="(min-width: 1024px) 512px, 100vw"
@@ -65,9 +65,9 @@ export function Hero() {
           </div>
           <div className="absolute inset-x-6 bottom-6 flex items-center justify-between gap-4 bg-background/90 p-4 shadow-lg backdrop-blur-[6px]">
             <div>
-              <p className="eyebrow">Collector’s edition</p>
+              <p className="eyebrow">Ấn bản sưu tầm</p>
               <p className="font-serif text-lg font-semibold text-black sm:text-title">
-                The Architecture of Prose
+                Kiến trúc văn chương
               </p>
             </div>
             <span className="text-ui font-semibold text-black">{formatPrice(45)}</span>

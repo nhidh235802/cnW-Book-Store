@@ -17,7 +17,7 @@ import { formatDate } from "@/lib/utils/format-date";
 import { formatPrice } from "@/lib/utils/format-price";
 import { isOrderOpen } from "@/lib/utils/order-status";
 
-export const metadata: Metadata = { title: "Order" };
+export const metadata: Metadata = { title: "Đơn hàng" };
 
 // Reads URL params, so it streams in behind <Suspense> (keeps navigation instant).
 async function OrderDetailPageContent({ params }: { params: PageProps<"/account/orders/[id]">["params"] }) {
@@ -31,13 +31,13 @@ async function OrderDetailPageContent({ params }: { params: PageProps<"/account/
     <section>
       <OrderAutoRefresh active={isOrderOpen(order.status)} />
       <Link href="/account/orders" className="inline-flex items-center gap-1 text-xs text-muted hover:text-foreground">
-        <Icon name="chevron-left" size={12} /> All orders
+        <Icon name="chevron-left" size={12} /> Tất cả đơn hàng
       </Link>
       <div className="mt-4 mb-6 flex flex-wrap items-center gap-3">
-        <h1 className="font-serif text-3xl">Order {order.orderNumber}</h1>
+        <h1 className="font-serif text-3xl">Đơn hàng {order.orderNumber}</h1>
         <OrderStatusBadge status={order.status} />
       </div>
-      <p className="-mt-4 mb-8 text-sm text-muted">Placed {formatDate(order.date)}</p>
+      <p className="-mt-4 mb-8 text-sm text-muted">Đặt ngày {formatDate(order.date)}</p>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
         <div className="space-y-6">
@@ -59,7 +59,7 @@ async function OrderDetailPageContent({ params }: { params: PageProps<"/account/
                 </div>
                 <div className="flex-1">
                   <p className="font-serif">{item.title}</p>
-                  <p className="text-xs text-muted">Qty {item.quantity}</p>
+                  <p className="text-xs text-muted">Số lượng: {item.quantity}</p>
                 </div>
                 <span className="text-sm">{formatPrice(item.price * item.quantity)}</span>
               </li>
@@ -67,7 +67,7 @@ async function OrderDetailPageContent({ params }: { params: PageProps<"/account/
           </ul>
           {order.timeline.length > 0 && (
             <div className="rounded-sm border border-line bg-surface p-5">
-              <p className="eyebrow mb-5">History</p>
+              <p className="eyebrow mb-5">Lịch sử đơn hàng</p>
               <OrderTimeline steps={order.timeline} />
             </div>
           )}
@@ -84,18 +84,18 @@ async function OrderDetailPageContent({ params }: { params: PageProps<"/account/
             />
           </div>
           <div className="rounded-sm border border-line bg-surface p-5">
-            <p className="eyebrow mb-3">Ship to</p>
+            <p className="eyebrow mb-3">Địa chỉ giao hàng</p>
             <AddressLines address={order.shippingAddress} />
           </div>
           <div className="rounded-sm border border-line bg-surface p-5">
-            <p className="eyebrow mb-2">Payment</p>
+            <p className="eyebrow mb-2">Thanh toán</p>
             <p className="text-sm">{order.paymentSummary}</p>
           </div>
           <Link
             href={`/account/complaints/new?order=${order.orderNumber}`}
             className="inline-block text-xs text-muted underline underline-offset-4 hover:text-foreground"
           >
-            Report a problem with this order
+            Báo cáo vấn đề về đơn hàng này
           </Link>
         </div>
       </div>
@@ -105,7 +105,7 @@ async function OrderDetailPageContent({ params }: { params: PageProps<"/account/
 
 export default function OrderDetailPage({ params }: PageProps<"/account/orders/[id]">) {
   return (
-    <Suspense fallback={<p className="container-page py-12 text-sm text-muted">Loading…</p>}>
+    <Suspense fallback={<p className="container-page py-12 text-sm text-muted">Đang tải…</p>}>
       <OrderDetailPageContent params={params} />
     </Suspense>
   );

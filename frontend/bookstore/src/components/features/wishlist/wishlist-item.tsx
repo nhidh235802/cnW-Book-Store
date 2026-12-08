@@ -36,13 +36,13 @@ function WishlistItem({ book, onRemove }: { book: Book; onRemove: () => void }) 
         <p className="mt-2 text-sm font-semibold">{formatPrice(book.price)}</p>
         <div className="mt-auto flex items-center gap-3 pt-3">
           <Button size="sm" onClick={handleMoveToCart} disabled={soldOut || moving}>
-            {soldOut ? "Sold out" : moving ? "Moving…" : "Move to cart"}
+            {soldOut ? "Hết hàng" : moving ? "Đang chuyển…" : "Chuyển vào giỏ hàng"}
           </Button>
           <button type="button" onClick={onRemove} className="text-xs text-muted hover:text-foreground">
-            Remove
+            Xóa
           </button>
         </div>
-        {failed && <p className="mt-2 text-xs text-[#9a3a2a]">{cart.error ?? "Could not add this book to the cart."}</p>}
+        {failed && <p className="mt-2 text-xs text-[#9a3a2a]">{cart.error ?? "Không thể thêm sách này vào giỏ hàng."}</p>}
       </div>
     </li>
   );
@@ -53,17 +53,17 @@ export function WishlistList() {
   const wishlist = useWishlist();
 
   if (wishlist.loading) {
-    return <p className="text-sm text-muted">Loading your wishlist…</p>;
+    return <p className="text-sm text-muted">Đang tải danh sách yêu thích…</p>;
   }
 
   if (wishlist.books.length === 0) {
     return (
       <div className="rounded-sm border border-dashed border-line bg-surface px-6 py-14 text-center">
-        <p className="font-serif text-xl">No saved books yet</p>
-        <p className="mt-2 text-sm text-muted">Tap the heart on any book to keep it here for later.</p>
+        <p className="font-serif text-xl">Chưa có sách yêu thích</p>
+        <p className="mt-2 text-sm text-muted">Nhấn biểu tượng trái tim trên sách để lưu lại.</p>
         {wishlist.error && <p className="mt-2 text-xs text-[#9a3a2a]">{wishlist.error}</p>}
         <ButtonLink href="/books" size="sm" className="mt-5">
-          Browse the catalogue
+          Khám phá danh mục sách
         </ButtonLink>
       </div>
     );

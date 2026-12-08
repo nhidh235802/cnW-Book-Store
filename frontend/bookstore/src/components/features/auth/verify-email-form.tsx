@@ -26,7 +26,7 @@ export function VerifyEmailForm({ initialEmail }: { initialEmail: string }) {
       // Verifying also signs the user in.
       leaveTo("/account");
     } catch (err) {
-      setError(errorMessage(err, "That verification code is not valid."));
+      setError(errorMessage(err, "Mã xác minh không hợp lệ."));
       setSubmitting(false);
     }
   }
@@ -55,7 +55,7 @@ export function VerifyEmailForm({ initialEmail }: { initialEmail: string }) {
           required
         />
         <Field
-          label="Verification code"
+          label="Mã xác minh"
           name="otp"
           inputMode="numeric"
           autoComplete="one-time-code"
@@ -66,11 +66,11 @@ export function VerifyEmailForm({ initialEmail }: { initialEmail: string }) {
         {error && <p className="text-xs text-[#9a3a2a]">{error}</p>}
         {notice && <p className="text-xs text-muted">{notice}</p>}
         <Button type="submit" size="lg" className="w-full" disabled={submitting}>
-          {submitting ? "Verifying…" : "Verify email"}
+          {submitting ? "Đang xác minh…" : "Xác minh email"}
         </Button>
       </form>
       <Button type="button" variant="outline" className="w-full" onClick={handleResend}>
-        Resend code
+        Gửi lại mã
       </Button>
     </div>
   );

@@ -49,7 +49,7 @@ export function SaveArticleButton({ postId, slug }: { postId: string; slug: stri
   if (!signedIn) {
     return (
       <ButtonLink href={`/login?next=${encodeURIComponent(`/blogs/${slug}`)}`} variant="outline" size="sm">
-        <Icon name="bookmark" size={14} /> Sign in to save
+        <Icon name="bookmark" size={14} /> Đăng nhập để lưu bài viết
       </ButtonLink>
     );
   }
@@ -64,7 +64,7 @@ export function SaveArticleButton({ postId, slug }: { postId: string; slug: stri
       {saved !== undefined && (
         <Button variant="outline" size="sm" aria-pressed={saved} disabled={pending} onClick={toggle}>
           <Icon name="bookmark" size={14} fill={saved ? "currentColor" : "none"} />
-          {saved ? "Saved" : "Save article"}
+          {saved ? "Đã lưu" : "Lưu bài viết"}
         </Button>
       )}
     </div>

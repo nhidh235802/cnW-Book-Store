@@ -5,7 +5,7 @@ import { CheckoutView } from "@/components/features/checkout/checkout-view";
 import { getAddresses } from "@/lib/api/account";
 import { hasSession } from "@/lib/api/server";
 
-export const metadata: Metadata = { title: "Checkout" };
+export const metadata: Metadata = { title: "Thanh toán" };
 
 // Reads the session, so it streams in behind <Suspense>.
 async function Checkout() {
@@ -16,9 +16,9 @@ async function Checkout() {
 export default function CheckoutPage() {
   return (
     <>
-      <PageHeader eyebrow="Almost yours" title="Checkout" />
+      <PageHeader eyebrow="Hoàn tất đơn hàng" title="Thanh toán" />
       <div className="container-page py-12">
-        <Suspense fallback={<p className="text-sm text-muted">Loading checkout…</p>}>
+        <Suspense fallback={<p className="text-sm text-muted">Đang tải trang thanh toán…</p>}>
           <Checkout />
         </Suspense>
       </div>

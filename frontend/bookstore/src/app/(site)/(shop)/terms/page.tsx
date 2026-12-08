@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { PlaceholderPage } from "@/components/common/placeholder-page";
 
-export const metadata: Metadata = { title: "Terms of Service" };
+export const metadata: Metadata = { title: "Điều khoản dịch vụ" };
 
 export default function TermsPage() {
   return (
     <PlaceholderPage
-      eyebrow="Legal"
-      title="Terms of Service"
-      topics={["Using the shop", "Orders and prices", "Delivery, returns and refunds", "Accounts"]}
+      eyebrow="Pháp lý"
+      title="Điều khoản dịch vụ"
+      topics={["Sử dụng cửa hàng", "Đơn hàng và giá cả", "Giao hàng, đổi trả và hoàn tiền", "Tài khoản"]}
     />
   );
 }

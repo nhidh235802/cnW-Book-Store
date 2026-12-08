@@ -16,17 +16,17 @@ const playfair = Playfair_Display({
 
 export const metadata: Metadata = {
   title: {
-    default: "BOOKSTORE — Books That Stay With You",
+    default: "BOOKSTORE — Những cuốn sách đồng hành cùng bạn",
     template: "%s · BOOKSTORE",
   },
   description:
-    "An intimate assembly of enduring prose, physical typography, and archival bindings.",
+    "Tuyển tập những tác phẩm kinh điển, nghệ thuật in ấn tinh tế và bìa sách lưu trữ bền đẹp.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
-      lang="en"
+      lang="vi"
       className={`${jakarta.variable} ${playfair.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">

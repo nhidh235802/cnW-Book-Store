@@ -8,8 +8,8 @@ import { getLatestReviews } from "@/lib/api/catalog";
 import { readReviewFilters, reviewParams } from "@/lib/utils/review-filters";
 
 export const metadata: Metadata = {
-  title: "Reader reviews",
-  description: "The latest reviews from our readers.",
+  title: "Đánh giá của độc giả",
+  description: "Những đánh giá mới nhất từ độc giả.",
 };
 
 const PATH = "/reviews";
@@ -23,7 +23,7 @@ async function LatestReviews({ searchParams }: { searchParams: PageProps<"/revie
   return (
     <>
       <ReviewFilterBar filters={filters} basePath={PATH} />
-      <ReviewList reviews={items} emptyText={filtered ? "No reviews match these filters." : "No reviews yet."} />
+      <ReviewList reviews={items} emptyText={filtered ? "Không có đánh giá phù hợp với bộ lọc." : "Chưa có đánh giá nào."} />
       <Pagination page={page} totalPages={totalPages} basePath={PATH} params={reviewParams(filters)} />
     </>
   );
@@ -32,8 +32,8 @@ async function LatestReviews({ searchParams }: { searchParams: PageProps<"/revie
 export default function ReviewsPage({ searchParams }: PageProps<"/reviews">) {
   return (
     <div className="container-page max-w-3xl py-12">
-      <SectionHeader eyebrow="From our readers" title="Latest Reviews" />
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+      <SectionHeader eyebrow="Chia sẻ từ độc giả" title="Đánh giá mới nhất" />
+      <Suspense fallback={<p className="text-sm text-muted">Đang tải…</p>}>
         <LatestReviews searchParams={searchParams} />
       </Suspense>
     </div>

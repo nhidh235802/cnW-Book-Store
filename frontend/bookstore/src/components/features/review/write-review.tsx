@@ -14,9 +14,9 @@ import { useSignedIn } from "@/lib/hooks/use-signed-in";
 const MAX_PHOTOS = 5;
 
 const MINE: Record<MemberReviewDto["status"], string> = {
-  pending: "Thank you. Your review is waiting for approval.",
-  approved: "You have reviewed this book.",
-  rejected: "Your review was not published.",
+  pending: "Cảm ơn bạn. Đánh giá đang chờ được duyệt.",
+  approved: "Bạn đã đánh giá sách này.",
+  rejected: "Đánh giá của bạn chưa được đăng.",
 };
 
 /** Under the book's score: sign in, write the one review, or see where it stands. */
@@ -43,7 +43,7 @@ export function WriteReview({ bookId, slug }: { bookId: string; slug: string }) 
   if (!signedIn) {
     return (
       <ButtonLink href={`/login?next=${encodeURIComponent(`/books/${slug}`)}`} variant="outline" size="sm">
-        Sign in to write a review
+        Đăng nhập để viết đánh giá
       </ButtonLink>
     );
   }
@@ -54,9 +54,9 @@ export function WriteReview({ bookId, slug }: { bookId: string; slug: string }) 
     return (
       <div role="status" className="text-xs leading-relaxed text-muted">
         <p>{MINE[mine.status]}</p>
-        {mine.status === "rejected" && mine.rejectReason && <p className="mt-1">Reason: {mine.rejectReason}</p>}
+        {mine.status === "rejected" && mine.rejectReason && <p className="mt-1">Lý do: {mine.rejectReason}</p>}
         <Link href="/account/reviews" className="mt-1 inline-block underline underline-offset-4">
-          My reviews
+          Đánh giá của tôi
         </Link>
       </div>
     );
@@ -65,7 +65,7 @@ export function WriteReview({ bookId, slug }: { bookId: string; slug: string }) 
   if (!writing) {
     return (
       <Button variant="outline" size="sm" onClick={() => setWriting(true)}>
-        Write a review
+        Viết đánh giá
       </Button>
     );
   }
@@ -87,7 +87,7 @@ function ReviewForm({ bookId, onSent, onCancel }: ReviewFormProps) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!rating) return setError("Choose a rating from 1 to 5 stars.");
+    if (!rating) return setError("Vui lòng chọn mức đánh giá từ 1 đến 5 sao.");
     const data = new FormData(event.currentTarget);
     const text = (name: string) => String(data.get(name) ?? "").trim() || undefined;
 
@@ -105,7 +105,7 @@ function ReviewForm({ bookId, onSent, onCancel }: ReviewFormProps) {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <fieldset>
-        <legend className="text-xs font-medium text-foreground">Your rating</legend>
+        <legend className="text-xs font-medium text-foreground">Đánh giá của bạn</legend>
         <div className="mt-1.5 flex gap-1">
           {[1, 2, 3, 4, 5].map((value) => (
             <label key={value} className="cursor-pointer rounded-[3px] has-focus-visible:outline-2">
@@ -119,16 +119,16 @@ function ReviewForm({ bookId, onSent, onCancel }: ReviewFormProps) {
               />
               <Star filled={value <= rating} size={26} />
               <span className="sr-only">
-                {value} {value === 1 ? "star" : "stars"}
+                {value} {value === 1 ? "sao" : "sao"}
               </span>
             </label>
           ))}
         </div>
       </fieldset>
-      <Field label="Title (optional)" name="title" maxLength={150} />
-      <TextAreaField label="Your review (optional)" name="content" maxLength={5000} />
+      <Field label="Tiêu đề (không bắt buộc)" name="title" maxLength={150} />
+      <TextAreaField label="Đánh giá của bạn (không bắt buộc)" name="content" maxLength={5000} />
       <PhotoPicker
-        label={`Photos (optional, up to ${MAX_PHOTOS})`}
+        label={`Ảnh (không bắt buộc, tối đa ${MAX_PHOTOS} ảnh)`}
         photos={photos}
         max={MAX_PHOTOS}
         maxMegabytes={5}
@@ -136,7 +136,7 @@ function ReviewForm({ bookId, onSent, onCancel }: ReviewFormProps) {
         onChange={setPhotos}
         onError={setError}
       />
-      <p className="text-xs text-muted">One review per book. It appears after approval and cannot be edited.</p>
+      <p className="text-xs text-muted">Mỗi sách chỉ được đánh giá một lần. Đánh giá sẽ hiển thị sau khi được duyệt và không thể chỉnh sửa.</p>
       {error && (
         <p role="alert" className="text-xs text-[#9a3a2a]">
           {error}
@@ -144,10 +144,10 @@ function ReviewForm({ bookId, onSent, onCancel }: ReviewFormProps) {
       )}
       <div className="flex flex-wrap gap-3">
         <Button type="submit" size="sm" disabled={sending}>
-          {sending ? "Sending…" : "Send review"}
+          {sending ? "Đang gửi…" : "Gửi đánh giá"}
         </Button>
         <Button variant="ghost" size="sm" disabled={sending} onClick={onCancel}>
-          Cancel
+          Hủy
         </Button>
       </div>
     </form>

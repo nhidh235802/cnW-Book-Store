@@ -16,7 +16,7 @@ export function ReviewSummary({ rating, reviewCount, action, children }: ReviewS
       <div>
         <p className="font-serif text-5xl">{rating.toFixed(1)}</p>
         <Stars value={rating} className="mt-2" />
-        <p className="mt-1 text-xs text-muted">Based on {reviewCount.toLocaleString("en-US")} ratings</p>
+        <p className="mt-1 text-xs text-muted">Dựa trên {reviewCount.toLocaleString("vi-VN")} lượt đánh giá</p>
         {action && <div className="mt-6">{action}</div>}
       </div>
       <div className="min-w-0">{children}</div>

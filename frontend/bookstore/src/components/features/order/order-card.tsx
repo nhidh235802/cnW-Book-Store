@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { BookCover } from "@/components/common/book-cover";
-import { ORDER_STATUS_LABELS } from "@/lib/api/mappers";
 import { formatDate } from "@/lib/utils/format-date";
 import { formatPrice } from "@/lib/utils/format-price";
 import { cn } from "@/lib/utils/cn";
@@ -10,6 +9,18 @@ const PENDING = "bg-accent-soft text-[#7a5a1f]";
 const MOVING = "bg-[#e3ecf3] text-[#24506f]";
 const DONE = "bg-[#e3efe4] text-[#2f6a3a]";
 const STOPPED = "bg-[#f4e1dc] text-[#9a3a2a]";
+
+const STATUS_LABELS: Record<OrderStatus, string> = {
+  pending_payment: "Chờ thanh toán",
+  pending_confirmation: "Chờ xác nhận",
+  confirmed: "Đã xác nhận",
+  shipping: "Đang giao hàng",
+  delivery_refused: "Giao hàng không thành công",
+  delivered: "Đã giao hàng",
+  completed: "Hoàn tất",
+  cancelled: "Đã hủy",
+  returned: "Đã trả hàng",
+};
 
 const statusStyles: Record<OrderStatus, string> = {
   pending_payment: PENDING,
@@ -26,7 +37,7 @@ const statusStyles: Record<OrderStatus, string> = {
 export function OrderStatusBadge({ status }: { status: OrderStatus }) {
   return (
     <span className={cn("rounded-full px-2.5 py-0.5 text-[11px] font-medium", statusStyles[status])}>
-      {ORDER_STATUS_LABELS[status]}
+      {STATUS_LABELS[status]}
     </span>
   );
 }
@@ -53,12 +64,12 @@ export function OrderCard({ order }: { order: Order }) {
           <OrderStatusBadge status={order.status} />
           {order.needsRefundForm && (
             <span className={cn("rounded-full px-2.5 py-0.5 text-[11px] font-medium", PENDING)}>
-              Refund details needed
+              Cần thông tin hoàn tiền
             </span>
           )}
         </div>
         <p className="mt-1 text-xs text-muted">
-          Placed {formatDate(order.date)} · {itemCount} {itemCount === 1 ? "item" : "items"}
+          Đặt ngày {formatDate(order.date)} · {itemCount} sản phẩm
         </p>
       </div>
       <span className="font-semibold">{formatPrice(order.total)}</span>

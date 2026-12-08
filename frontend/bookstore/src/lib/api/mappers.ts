@@ -64,7 +64,7 @@ export function coverFor(id: string): CoverStyle {
 
 // ---- Catalogue -------------------------------------------------------------
 
-const LANGUAGES: Record<string, string> = { vi: "Tiếng Việt", en: "English" };
+const LANGUAGES: Record<string, string> = { vi: "Tiếng Việt", en: "Tiếng Anh" };
 
 export function toBook(dto: BookSummaryDto): Book {
   // Cart lines and wishlist entries come without authors.
@@ -76,7 +76,7 @@ export function toBook(dto: BookSummaryDto): Book {
     slug: dto.slug,
     title: dto.title,
     authorId: authors[0]?.id,
-    authorName: authors.map((author) => author.name).join(", ") || (dto.authors ? "Unknown author" : ""),
+    authorName: authors.map((author) => author.name).join(", ") || (dto.authors ? "Không rõ tác giả" : ""),
     price,
     originalPrice: onSale ? dto.price : undefined,
     rating: Number(dto.ratingAvg ?? 0),
@@ -213,7 +213,7 @@ export function toUser(dto: UserProfileDto): User {
 export function toAddress(dto: AddressDto): Address {
   return {
     id: dto.id,
-    label: dto.label ?? "Address",
+    label: dto.label ?? "Địa chỉ",
     fullName: dto.recipientName,
     phone: dto.phone,
     line1: dto.addressLine,
@@ -224,15 +224,15 @@ export function toAddress(dto: AddressDto): Address {
 // ---- Orders ----------------------------------------------------------------
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
-  pending_payment: "Awaiting payment",
-  pending_confirmation: "Awaiting confirmation",
-  confirmed: "Confirmed",
-  shipping: "Shipping",
-  delivery_refused: "Delivery refused",
-  delivered: "Delivered",
-  completed: "Completed",
-  cancelled: "Cancelled",
-  returned: "Returned",
+  pending_payment: "Chờ thanh toán",
+  pending_confirmation: "Chờ xác nhận",
+  confirmed: "Đã xác nhận",
+  shipping: "Đang giao hàng",
+  delivery_refused: "Giao hàng không thành công",
+  delivered: "Đã giao hàng",
+  completed: "Hoàn tất",
+  cancelled: "Đã hủy",
+  returned: "Đã trả hàng",
 };
 
 export function toOrder(dto: MemberOrderDto): Order {
@@ -266,16 +266,16 @@ function toTimeline(events: { status: OrderStatus; at: string }[]): OrderTimelin
 }
 
 const PAYMENT_LABELS: Record<MemberOrderDto["method"], string> = {
-  cod: "Cash on delivery",
-  banking: "Bank transfer",
+  cod: "Thanh toán khi nhận hàng",
+  banking: "Chuyển khoản",
 };
 
 const PAYMENT_STATUS_LABELS: Record<MemberOrderDto["paymentStatus"], string> = {
-  pending: "awaiting payment",
-  success: "paid",
-  failed: "failed",
-  expired: "expired",
-  refunded: "refunded",
+  pending: "chờ thanh toán",
+  success: "đã thanh toán",
+  failed: "thất bại",
+  expired: "đã hết hạn",
+  refunded: "đã hoàn tiền",
 };
 
 export function paymentSummary(payment: Pick<MemberOrderDto, "method" | "paymentStatus">) {

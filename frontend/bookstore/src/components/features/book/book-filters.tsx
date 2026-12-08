@@ -49,9 +49,9 @@ export function BookFiltersPanel({ filters, facets, sort }: BookFiltersPanelProp
   ].filter((value) => value !== undefined).length;
 
   return (
-    <aside aria-label="Book filters" aria-busy={pending} className="self-start bg-cream p-6">
+    <aside aria-label="Bộ lọc sách" aria-busy={pending} className="self-start bg-cream p-6">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="font-serif text-card-title font-semibold text-black">Filters</h2>
+        <h2 className="font-serif text-card-title font-semibold text-black">Bộ lọc</h2>
         <div className="flex items-center gap-4">
           <button
             type="button"
@@ -59,7 +59,7 @@ export function BookFiltersPanel({ filters, facets, sort }: BookFiltersPanelProp
             disabled={activeCount === 0}
             className="text-label font-medium tracking-[0.55px] text-muted uppercase transition-colors hover:text-black disabled:opacity-50 disabled:hover:text-muted"
           >
-            Clear all
+            Xóa tất cả
           </button>
           <button
             type="button"
@@ -68,13 +68,13 @@ export function BookFiltersPanel({ filters, facets, sort }: BookFiltersPanelProp
             onClick={() => setOpen(!open)}
             className="text-label font-semibold tracking-[0.55px] text-black uppercase lg:hidden"
           >
-            {open ? "Hide" : activeCount > 0 ? `Show (${activeCount})` : "Show"}
+            {open ? "Ẩn" : activeCount > 0 ? `Hiện (${activeCount})` : "Hiện"}
           </button>
         </div>
       </div>
 
       <div id="book-filter-groups" className={cn("mt-5 space-y-7 lg:block", !open && "hidden")}>
-        <Group title="Categories">
+        <Group title="Danh mục">
           {facets.categories.map((category) => (
             <Option
               key={category.id}
@@ -90,7 +90,7 @@ export function BookFiltersPanel({ filters, facets, sort }: BookFiltersPanelProp
         </Group>
 
         <NameFilter
-          title="Authors"
+          title="Tác giả"
           name="authorId"
           options={facets.authors}
           chosen={current.authorId}
@@ -98,7 +98,7 @@ export function BookFiltersPanel({ filters, facets, sort }: BookFiltersPanelProp
         />
 
         <NameFilter
-          title="Publishers"
+          title="Nhà xuất bản"
           name="publisherId"
           options={facets.publishers}
           chosen={current.publisherId}
@@ -106,7 +106,7 @@ export function BookFiltersPanel({ filters, facets, sort }: BookFiltersPanelProp
         />
 
         {facets.priceRange && (
-          <Group title="Price range">
+          <Group title="Khoảng giá">
             <PriceRange
               bounds={facets.priceRange}
               min={current.minPrice}
@@ -116,7 +116,7 @@ export function BookFiltersPanel({ filters, facets, sort }: BookFiltersPanelProp
           </Group>
         )}
 
-        <Group title="Rating">
+        <Group title="Đánh giá">
           {RATINGS.map((rating) => (
             <Option
               key={rating}
@@ -127,13 +127,13 @@ export function BookFiltersPanel({ filters, facets, sort }: BookFiltersPanelProp
             >
               <span className="flex items-center gap-3">
                 <Stars value={rating} size={14} />
-                <span>{rating}★ &amp; above</span>
+                <span>{rating}★ trở lên</span>
               </span>
             </Option>
           ))}
         </Group>
 
-        <Group title="Availability">
+        <Group title="Tình trạng hàng">
           <Option
             type="checkbox"
             name="inStock"
@@ -141,7 +141,7 @@ export function BookFiltersPanel({ filters, facets, sort }: BookFiltersPanelProp
             onSelect={(checked) => update({ inStock: checked || undefined })}
             count={facets.inStockCount}
           >
-            In Stock
+            Còn hàng
           </Option>
         </Group>
       </div>
@@ -274,7 +274,7 @@ function PriceRange({ bounds, min, max, onCommit }: PriceRangeProps) {
         <input
           {...slider}
           {...release}
-          aria-label="Minimum price"
+          aria-label="Giá thấp nhất"
           value={clamp(from)}
           onChange={(event) => setFrom(Math.min(Number(event.target.value), to))}
           // Keeps this thumb reachable when both sit at the right end.
@@ -283,18 +283,18 @@ function PriceRange({ bounds, min, max, onCommit }: PriceRangeProps) {
         <input
           {...slider}
           {...release}
-          aria-label="Maximum price"
+          aria-label="Giá cao nhất"
           value={clamp(to)}
           onChange={(event) => setTo(Math.max(Number(event.target.value), from))}
           style={{ zIndex: 1 }}
         />
       </div>
       <div className="flex items-center gap-2">
-        <PriceBox label="Minimum price" value={from} onChange={setFrom} onDone={() => commit()} />
+        <PriceBox label="Giá thấp nhất" value={from} onChange={setFrom} onDone={() => commit()} />
         <span aria-hidden="true" className="text-muted">
           —
         </span>
-        <PriceBox label="Maximum price" value={to} onChange={setTo} onDone={() => commit()} />
+        <PriceBox label="Giá cao nhất" value={to} onChange={setTo} onDone={() => commit()} />
       </div>
     </>
   );

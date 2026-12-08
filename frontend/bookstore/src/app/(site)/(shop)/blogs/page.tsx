@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/common/section-header";
 import { BlogCard, BlogIllustration, BlogMeta } from "@/components/features/blog/blog-card";
 import { getBlogPosts, getFeaturedPost, getPopularPosts } from "@/lib/api/catalog";
 
-export const metadata: Metadata = { title: "The Literary Journal" };
+export const metadata: Metadata = { title: "Tạp chí văn học" };
 
 export default async function BlogsPage() {
   const [featuredPost, posts, popular] = await Promise.all([getFeaturedPost(), getBlogPosts(13), getPopularPosts()]);
@@ -15,9 +15,9 @@ export default async function BlogsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Essays & inquiries"
-        title="The Literary Journal"
-        description="Dispatches from our curators on reading, binding, printing history, and the long life of books."
+        eyebrow="Bài viết & khám phá"
+        title="Tạp chí văn học"
+        description="Những bài viết về văn hóa đọc, nghệ thuật đóng sách, lịch sử in ấn và giá trị bền lâu của sách."
       />
       <div className="container-page space-y-12 py-12">
         {featured && (
@@ -27,12 +27,12 @@ export default async function BlogsPage() {
           >
             <BlogIllustration post={featured} className="aspect-16/10 md:aspect-auto md:min-h-80" />
             <div className="flex flex-col justify-center p-8">
-              <p className="eyebrow mb-3 text-accent">Featured dispatch</p>
+              <p className="eyebrow mb-3 text-accent">Bài viết nổi bật</p>
               <BlogMeta post={featured} />
               <h2 className="mt-3 font-serif text-3xl leading-tight group-hover:underline">{featured.title}</h2>
               <p className="mt-3 text-sm leading-relaxed text-muted">{featured.excerpt}</p>
               <span className="mt-6 inline-flex items-center gap-1 text-xs font-semibold">
-                Read Dispatch <Icon name="arrow-right" size={12} />
+                Đọc bài viết <Icon name="arrow-right" size={12} />
               </span>
             </div>
           </Link>
@@ -45,7 +45,7 @@ export default async function BlogsPage() {
         {popular.length > 0 && (
           <section aria-labelledby="most-read">
             <h2 id="most-read" className="mb-4 font-serif text-2xl">
-              Most read
+              Được đọc nhiều nhất
             </h2>
             <ol className="divide-y divide-line rounded-sm border border-line bg-surface px-5">
               {popular.map((post, index) => (

@@ -19,7 +19,7 @@ interface AddToCartButtonProps {
 
 export function AddToCartButton({
   book,
-  label = "Add to cart",
+  label = "Thêm vào giỏ",
   quantity = 1,
   size = "xs",
   showIcon = false,
@@ -37,8 +37,8 @@ export function AddToCartButton({
   }
 
   const text = soldOut
-    ? "Sold out"
-    : { idle: label, adding: "Adding…", added: "Added", failed: "Try again" }[state];
+    ? "Hết hàng"
+    : { idle: label, adding: "Đang thêm…", added: "Đã thêm", failed: "Thử lại" }[state];
 
   return (
     <Button

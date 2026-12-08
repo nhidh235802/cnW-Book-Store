@@ -36,9 +36,9 @@ export async function generateMetadata({ params }: PageProps<"/books/[slug]">): 
 }
 
 const STOCK_LABELS = {
-  in_stock: "In stock",
-  low_stock: "Only a few left",
-  out_of_stock: "Out of stock",
+  in_stock: "Còn hàng",
+  low_stock: "Chỉ còn ít",
+  out_of_stock: "Hết hàng",
 };
 
 // Reads the query string (review filters), so it has its own <Suspense> boundary.
@@ -53,7 +53,7 @@ async function BookReviews({ slug, searchParams }: { slug: string } & Pick<PageP
       <ReviewFilterBar filters={filters} basePath={path} />
       <ReviewList
         reviews={items}
-        emptyText={filtered ? "No reviews match these filters." : "No written reviews yet — be the first to share yours."}
+        emptyText={filtered ? "Không có đánh giá phù hợp với bộ lọc." : "Chưa có đánh giá nào — hãy là người đầu tiên chia sẻ nhé."}
       />
       <Pagination page={page} totalPages={totalPages} basePath={path} params={reviewParams(filters)} hash="reviews" />
     </>
@@ -69,9 +69,9 @@ async function BookDetailPageContent({ params, searchParams }: PageProps<"/books
   const category = book.categorySlug ? { slug: book.categorySlug, name: book.categoryName } : undefined;
 
   const details = [
-    ["Pages", book.pages || "—"],
+    ["Số trang", book.pages || "—"],
     [
-      "Publisher",
+      "Nhà xuất bản",
       book.publisherId ? (
         <Link href={`/books?publisherId=${book.publisherId}`} className="underline-offset-4 hover:underline">
           {book.publisher}
@@ -80,15 +80,15 @@ async function BookDetailPageContent({ params, searchParams }: PageProps<"/books
         book.publisher || "—"
       ),
     ],
-    ["Published", book.publishedYear ?? "—"],
-    ["Language", book.language || "—"],
+    ["Năm xuất bản", book.publishedYear ?? "—"],
+    ["Ngôn ngữ", book.language || "—"],
   ];
 
   return (
     <>
       <div className="container-page py-10">
-        <nav aria-label="Breadcrumb" className="mb-8 text-xs text-muted">
-          <Link href="/books" className="hover:text-foreground">Books</Link>
+        <nav aria-label="Đường dẫn" className="mb-8 text-xs text-muted">
+          <Link href="/books" className="hover:text-foreground">Sách</Link>
           {category && (
             <>
               {" / "}
@@ -115,7 +115,7 @@ async function BookDetailPageContent({ params, searchParams }: PageProps<"/books
             {book.badge && <p className="eyebrow mb-3 text-accent">{book.badge}</p>}
             <h1 className="font-serif text-4xl leading-tight sm:text-5xl">{book.title}</h1>
             <p className="mt-3 text-sm text-muted">
-              by{" "}
+              bởi{" "}
               {book.authorId ? (
                 <Link href={`/authors/${book.authorId}`} className="text-foreground underline-offset-4 hover:underline">
                   {book.authorName}
@@ -127,7 +127,7 @@ async function BookDetailPageContent({ params, searchParams }: PageProps<"/books
             <div className="mt-4 flex items-center gap-2 text-xs text-muted">
               <Stars value={book.rating} />
               <span className="font-medium text-foreground">{book.rating.toFixed(1)}</span>
-              <span>({book.reviewCount.toLocaleString("en-US")} ratings)</span>
+              <span>({book.reviewCount.toLocaleString("vi-VN")} lượt đánh giá)</span>
               {book.favoriteCount !== undefined && <FavoriteCount count={book.favoriteCount} />}
             </div>
 
@@ -139,7 +139,7 @@ async function BookDetailPageContent({ params, searchParams }: PageProps<"/books
             </div>
             <p className="mt-1 text-xs text-muted">
               {STOCK_LABELS[book.stockStatus]}
-              {book.stock > 0 && ` · ${book.stock} copies ready to ship`}
+              {book.stock > 0 && ` · ${book.stock} cuốn sẵn sàng giao`}
             </p>
 
             <p className="mt-6 max-w-xl text-sm leading-relaxed whitespace-pre-line text-muted">{book.description}</p>
@@ -162,13 +162,13 @@ async function BookDetailPageContent({ params, searchParams }: PageProps<"/books
 
       <section id="reviews" className="border-t border-line bg-cream py-16">
         <div className="container-page">
-          <SectionHeader eyebrow="Reader appraisals" title="Reviews" />
+          <SectionHeader eyebrow="Đánh giá từ độc giả" title="Đánh giá" />
           <ReviewSummary
             rating={book.rating}
             reviewCount={book.reviewCount}
             action={<WriteReview key={book.id} bookId={book.id} slug={book.slug} />}
           >
-            <Suspense fallback={<p className="text-sm text-muted">Loading reviews…</p>}>
+            <Suspense fallback={<p className="text-sm text-muted">Đang tải đánh giá…</p>}>
               <BookReviews slug={book.slug} searchParams={searchParams} />
             </Suspense>
           </ReviewSummary>
@@ -179,9 +179,9 @@ async function BookDetailPageContent({ params, searchParams }: PageProps<"/books
         <section className="py-16">
           <div className="container-page">
             <SectionHeader
-              eyebrow="From the same shelf"
-              title="You May Also Like"
-              action={category && { href: `/categories/${category.slug}`, label: `More ${category.name}` }}
+              eyebrow="Cùng danh mục"
+              title="Có thể bạn cũng thích"
+              action={category && { href: `/categories/${category.slug}`, label: `Xem thêm: ${category.name}` }}
             />
             <BookGrid books={related} />
           </div>
@@ -195,7 +195,7 @@ async function BookDetailPageContent({ params, searchParams }: PageProps<"/books
 
 export default function BookDetailPage(props: PageProps<"/books/[slug]">) {
   return (
-    <Suspense fallback={<p className="container-page py-12 text-sm text-muted">Loading…</p>}>
+    <Suspense fallback={<p className="container-page py-12 text-sm text-muted">Đang tải…</p>}>
       <BookDetailPageContent {...props} />
     </Suspense>
   );

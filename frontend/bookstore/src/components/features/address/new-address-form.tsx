@@ -37,25 +37,25 @@ export function NewAddressForm() {
   if (!open) {
     return (
       <Button size="sm" className="mb-6" onClick={() => setOpen(true)}>
-        <Icon name="plus" size={12} /> Add address
+        <Icon name="plus" size={12} /> Thêm địa chỉ
       </Button>
     );
   }
 
   return (
     <form onSubmit={handleSubmit} className="mb-6 space-y-4 rounded-sm border border-line bg-surface p-6">
-      <Field label="Label (optional)" name="label" placeholder="Home, office…" maxLength={30} />
+      <Field label="Nhãn (không bắt buộc)" name="label" placeholder="Nhà riêng, cơ quan…" maxLength={30} />
       <AddressFields />
       <label className="flex items-center gap-2 text-xs text-muted">
-        <input type="checkbox" name="isDefault" className="accent-foreground" /> Use as my default address
+        <input type="checkbox" name="isDefault" className="accent-foreground" /> Đặt làm địa chỉ mặc định
       </label>
       {error && <p className="text-xs text-[#9a3a2a]">{error}</p>}
       <div className="flex gap-2">
         <Button type="submit" size="sm" disabled={saving}>
-          {saving ? "Saving…" : "Save address"}
+          {saving ? "Đang lưu…" : "Lưu địa chỉ"}
         </Button>
         <Button variant="ghost" size="sm" onClick={() => setOpen(false)}>
-          Cancel
+          Hủy
         </Button>
       </div>
     </form>

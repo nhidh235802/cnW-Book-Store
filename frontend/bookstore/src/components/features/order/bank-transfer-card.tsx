@@ -52,7 +52,7 @@ export function BankTransferCard({ transfer, token }: { transfer: BankTransfer; 
   if (expired) {
     return (
       <p className="rounded-[3px] bg-cream px-4 py-3 text-sm text-muted">
-        The payment window for this order has closed. If you have already paid, please contact us with the reference{" "}
+        Thời hạn thanh toán đơn hàng này đã kết thúc. Nếu bạn đã thanh toán, vui lòng liên hệ với chúng tôi và cung cấp mã tham chiếu{" "}
         <span className="font-medium text-foreground">{transfer.reference}</span>.
       </p>
     );
@@ -62,15 +62,15 @@ export function BankTransferCard({ transfer, token }: { transfer: BankTransfer; 
 
   return (
     <div className="rounded-sm border border-line bg-surface p-5 text-center">
-      <p className="eyebrow">Pay by bank transfer</p>
+      <p className="eyebrow">Thanh toán bằng chuyển khoản ngân hàng</p>
       {failed ? (
         <p role="alert" className="mt-4 text-sm text-[#9a3a2a]">
-          The payment didn’t go through. You can try again with the same QR code before the time runs out.
+          Thanh toán không thành công. Bạn có thể thử lại bằng cùng mã QR trước khi hết thời gian.
         </p>
       ) : (
         <Image
           src={transfer.qrCodeUrl ?? ""}
-          alt="Bank transfer QR code"
+          alt="Mã QR chuyển khoản ngân hàng"
           width={240}
           height={240}
           unoptimized
@@ -79,24 +79,24 @@ export function BankTransferCard({ transfer, token }: { transfer: BankTransfer; 
       )}
       <p className="mt-4 text-lg font-semibold">{formatPrice(transfer.amount)}</p>
       <p className="mt-1 text-sm text-muted">
-        Reference <span className="font-medium text-foreground">{transfer.reference}</span>
+        Mã tham chiếu <span className="font-medium text-foreground">{transfer.reference}</span>
       </p>
       {left !== undefined && (
         <p className="mt-2 text-sm tabular-nums">
-          Pay within {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
+          Thanh toán trong vòng {Math.floor(left / 60)}:{String(left % 60).padStart(2, "0")}
         </p>
       )}
       {failed && (
         <Button size="sm" className="mt-4" disabled={busy} onClick={() => run(() => retryPayment(transfer.orderNumber, token))}>
-          Try again
+          Thử lại
         </Button>
       )}
       {!failed && transfer.simulator && (
         <div className="mt-4 border-t border-line pt-4">
-          <p className="text-xs text-muted">Test mode: no real money is moved.</p>
+          <p className="text-xs text-muted">Chế độ thử nghiệm: không có giao dịch tiền thật.</p>
           <div className="mt-3 flex flex-wrap justify-center gap-3">
             <Button size="sm" disabled={busy} onClick={() => run(() => simulatePayment(transfer.orderNumber, "success", token))}>
-              Pay
+              Thanh toán
             </Button>
             <Button
               size="sm"
@@ -104,7 +104,7 @@ export function BankTransferCard({ transfer, token }: { transfer: BankTransfer; 
               disabled={busy}
               onClick={() => run(() => simulatePayment(transfer.orderNumber, "fail", token))}
             >
-              Simulate fail
+              Mô phỏng thanh toán thất bại
             </Button>
           </div>
         </div>
