@@ -24,9 +24,6 @@ export const paths = {
   messages: '/messages',
   message: (id: string) => `/messages/${encodeURIComponent(id)}`,
 
-  blog: '/blog',
-  blogNew: '/blog/new',
-  blogEdit: (id: string) => `/blog/${encodeURIComponent(id)}/edit`,
 
   customers: '/customers',
   customer: (id: string) => `/customers/${encodeURIComponent(id)}`,

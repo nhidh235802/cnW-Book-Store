@@ -21,8 +21,8 @@ Website bán sách trực tuyến gồm trang mua sắm cho khách, trang quản
 - Quản lý khách hàng (sửa, khóa/mở khóa), duyệt đánh giá, mã khuyến mãi, blog
 - Nhật ký hoạt động, cấu hình cửa hàng, tìm nhanh, chuông việc chờ xử lý
 
-**Chưa có**
-- Webhook SePay: chuyển khoản thật chưa được tự động xác nhận, đơn vẫn chờ thanh toán (khi test có thể dùng thanh toán giả lập bên dưới).
+**Tích hợp thanh toán**
+- Chuyển khoản QR qua SePay; webhook xác nhận tiền vào tự động, có chống xử lý giao dịch gửi lặp.
 - Trang FAQ, Privacy, Terms mới là trang giữ chỗ. Hủy đăng ký nhận tin chưa có trang.
 
 ## Công nghệ
@@ -69,9 +69,13 @@ Các biến bắt buộc trong `backend/.env`:
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | Tạo bằng `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
 | `MAIL_HOST`, `MAIL_USER`, `MAIL_PASS`, `MAIL_FROM` | `MAIL_PASS` là App Password |
 
-Để đặt hàng bằng chuyển khoản, điền `SEPAY_BANK` và `SEPAY_ACCOUNT`.
+Để đặt hàng bằng chuyển khoản QR, điền `SEPAY_BANK` và `SEPAY_ACCOUNT`. Để tự động xác nhận chuyển khoản, điền thêm `SEPAY_WEBHOOK_API_KEY`, sau đó tạo webhook SePay với:
 
-Test trên máy mà chưa có SePay: đặt `PAYMENTS_SIMULATOR=true`. Đơn chuyển khoản sẽ hiện QR giữ chỗ cùng hai nút **Pay** và **Simulate fail**. Không bật khi nhận đơn thật.
+- URL: `https://<domain-backend>/api/v1/webhooks/sepay`
+- Phương thức xác thực: **API Key**, cùng giá trị với `SEPAY_WEBHOOK_API_KEY`
+- Sự kiện: **Có tiền vào**; định dạng JSON
+
+Nội dung chuyển khoản cần có mã đơn `DH...` trong trường `code`, `content` hoặc `description`. Với VietinBank, QR tự thêm `SEVQR` trước mã đơn theo quy tắc của ngân hàng. Webhook chỉ áp dụng được với tài khoản/nguồn giao dịch mà SePay hỗ trợ gửi webhook; tài khoản chỉ dùng QR tĩnh NAPAS có thể không phát webhook. Nếu chỉ muốn thử giao diện nội bộ, đặt `PAYMENTS_SIMULATOR=true`; không bật simulator khi dùng webhook SePay.
 
 Tự hủy đơn hết hạn, hoàn kho đơn khách không nhận và tự hoàn tất đơn đã giao: đặt `ORDER_JOBS_ENABLED=true` (mặc định tắt). Job tác động lên **mọi đơn** trong database đang kết nối, kể cả đơn cũ đã quá hạn (đơn cũ không gửi email). Với database Supabase dùng chung, hãy thống nhất trong nhóm trước khi bật.
 

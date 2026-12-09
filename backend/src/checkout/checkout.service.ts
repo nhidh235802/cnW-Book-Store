@@ -183,12 +183,14 @@ export class CheckoutService {
       if (paymentSimulatorEnabled(this.config)) return PLACEHOLDER_QR_URL;
       throw new ServiceUnavailableException('Chưa cấu hình tài khoản nhận QR');
     }
-    const url = new URL('https://qr.sepay.vn/img');
+    const normalizedBank = bank.trim().toUpperCase();
+    const vietinBank = ['ICB', '970415', 'VIETINBANK'].includes(normalizedBank);
+    const url = new URL('https://vietqr.app/img');
     url.search = new URLSearchParams({
-      bank,
-      acc,
+      bank: bank.trim(),
+      acc: acc.trim(),
       amount: String(amount),
-      des: code,
+      des: vietinBank ? `SEVQR ${code}` : code,
     }).toString();
     return url.href;
   }

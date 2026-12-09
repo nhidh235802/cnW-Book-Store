@@ -57,7 +57,7 @@ export function AddToCartButton({
         (state === "added" ? (
           <Icon name="check" size={size === "xs" ? 12 : 16} />
         ) : (
-          <Image src={cartAddIcon} alt="" />
+          <Image src={cartAddIcon} alt="" className="h-auto w-auto" />
         ))}
       {text}
     </Button>

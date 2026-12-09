@@ -5,6 +5,7 @@ import { Icon } from "@/components/common/icon";
 import { AddressLines } from "@/components/features/address/address-card";
 import { OrderSummaryRows } from "@/components/features/cart/cart-view";
 import { BankTransferCard } from "@/components/features/order/bank-transfer-card";
+import { OrderAutoRefresh } from "@/components/features/order/order-auto-refresh";
 import { getOrderConfirmation } from "@/lib/api/account";
 import { paymentSummary, pendingTransfer } from "@/lib/api/mappers";
 import { hasSession } from "@/lib/api/server";
@@ -41,6 +42,7 @@ async function OrderDetails({ params, searchParams }: Props) {
 
   return (
     <>
+      {order.status === "pending_payment" && !order.qrExpired && <OrderAutoRefresh active />}
       {!cancelled && (
         <>
           <span className="mx-auto flex size-14 items-center justify-center rounded-full bg-foreground text-white">

@@ -8,7 +8,7 @@ import { MailService } from '../mail/mail.service';
 export interface BankTransaction {
   gatewayTransactionId: string;
   /** Nội dung chuyển khoản (= orders.code). */
-  transferRef: string;
+  transferRef: string | null;
   /** Số tiền thực nhận (VND). */
   amount: number;
   payload: Record<string, unknown>;
@@ -59,10 +59,7 @@ export class PaymentsService {
     private readonly mail: MailService,
   ) {}
 
-  /**
-   * Xử lý một giao dịch ngân hàng đã được xác thực. Webhook thật sau này chỉ cần thêm route
-   * và kiểm tra chữ ký rồi gọi hàm này.
-   */
+  /** Xử lý giao dịch ngân hàng sau khi webhook đã xác thực nguồn gửi. */
   async applyBankTransaction(
     t: BankTransaction,
   ): Promise<BankTransactionResult> {
@@ -165,7 +162,7 @@ export class PaymentsService {
 
   private async lockOrder(
     em: EntityManager,
-    code: string,
+    code: string | null,
   ): Promise<LockedOrder | undefined> {
     const [order] = await em.query(
       `select o.id, o.code, o.status, o.total_amount as total, coalesce(u.email, o.guest_email)::text as email
