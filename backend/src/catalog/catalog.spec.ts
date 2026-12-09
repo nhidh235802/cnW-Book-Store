@@ -37,6 +37,23 @@ describe('Catalog query validation', () => {
       minPrice: 0,
     });
   });
+  it('parses comma-separated catalogue filters as UUID lists', async () => {
+    const categoryIds = [
+      '00000000-0000-4000-8000-000000000001',
+      '00000000-0000-4000-8000-000000000002',
+    ];
+    const authorIds = [
+      '00000000-0000-4000-8000-000000000003',
+      '00000000-0000-4000-8000-000000000004',
+    ];
+    const publisherId = '00000000-0000-4000-8000-000000000005';
+    const q = await validate({
+      categoryId: categoryIds.join(','),
+      authorId: authorIds.join(','),
+      publisherId,
+    });
+    expect(q).toMatchObject({ categoryId: categoryIds, authorId: authorIds, publisherId: [publisherId] });
+  });
   it('rejects invalid filters, legacy sorts and unknown fields', async () => {
     for (const query of [
       { inStock: 'yes' },
@@ -132,8 +149,9 @@ describe('Catalog PostgreSQL query construction', () => {
     ).filtered(
       Object.assign(new BookQueryDto(), {
         q: "50%_tâm'",
-        categoryId: 'category',
-        authorId: 'author',
+        categoryId: ['category', 'category-two'],
+        authorId: ['author', 'author-two'],
+        publisherId: ['publisher', 'publisher-two'],
         inStock: false,
       }),
     );
@@ -143,6 +161,9 @@ describe('Catalog PostgreSQL query construction', () => {
     expect(sql).toContain('c.parent_id');
     expect(sql).toContain('public.f_unaccent');
     expect(sql).toContain('"b"."stock" = 0');
+    expect(sql).toContain('c.id IN');
+    expect(sql).toContain('ba.author_id IN');
+    expect(sql).toContain('"b"."publisher_id" IN');
     expect(sql).not.toContain("50%_tâm'");
     expect(params).toContain("%50\\%\\_tâm'%");
     expect(params).toContain(BookStatus.Active);

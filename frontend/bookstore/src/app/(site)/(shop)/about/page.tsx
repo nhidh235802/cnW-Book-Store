@@ -34,7 +34,6 @@ export default function AboutPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Về chúng tôi"
         title="Hiệu sách dành cho những giá trị bền lâu"
         description="cnW Books bắt đầu từ một phòng đọc nhỏ với một kệ sách gồm những ấn bản đầu tiên được gìn giữ. Hôm nay, chúng tôi tuyển chọn sách cho những độc giả trân trọng từng cuốn sách và muốn truyền lại chúng."
       />

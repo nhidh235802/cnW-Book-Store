@@ -76,6 +76,7 @@ export function toBook(dto: BookSummaryDto): Book {
     slug: dto.slug,
     title: dto.title,
     authorId: authors[0]?.id,
+    authors: authors.map(({ id, name }) => ({ id, name })),
     authorName: authors.map((author) => author.name).join(", ") || (dto.authors ? "Không rõ tác giả" : ""),
     price,
     originalPrice: onSale ? dto.price : undefined,

@@ -15,9 +15,17 @@ function toPrice(value: string | string[] | undefined) {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function toId(value: string | string[] | undefined) {
-  const raw = firstParam(value);
-  return raw && UUID.test(raw) ? raw : undefined;
+function toList(value: string | string[] | undefined) {
+  const values = (Array.isArray(value) ? value : [value])
+    .flatMap((raw) => raw?.split(",") ?? [])
+    .map((raw) => raw.trim())
+    .filter(Boolean);
+  return values.length ? [...new Set(values)] : undefined;
+}
+
+function toIds(value: string | string[] | undefined) {
+  const ids = toList(value)?.filter((id) => UUID.test(id));
+  return ids?.length ? ids : undefined;
 }
 
 /** Reads the filters from the URL, dropping values the API would reject. */
@@ -29,26 +37,24 @@ export function parseBookFilters(params: RawParams): BookFilters {
   }
   const rating = Number(firstParam(params.minRating));
   return {
-    category: firstParam(params.category) || undefined,
+    category: toList(params.category),
     minPrice,
     maxPrice,
     minRating: rating >= 1 && rating <= 5 ? rating : undefined,
-    inStock: firstParam(params.inStock) === "true" ? true : undefined,
-    authorId: toId(params.authorId),
-    publisherId: toId(params.publisherId),
+    authorId: toIds(params.authorId),
+    publisherId: toIds(params.publisherId),
   };
 }
 
 /** URL params for the given filters; the default sort is left out. */
 export function bookFilterParams(filters: BookFilters, sort: BookSort): Record<string, string | undefined> {
   return {
-    category: filters.category,
+    category: filters.category?.join(","),
     minPrice: filters.minPrice?.toString(),
     maxPrice: filters.maxPrice?.toString(),
     minRating: filters.minRating?.toString(),
-    inStock: filters.inStock ? "true" : undefined,
-    authorId: filters.authorId,
-    publisherId: filters.publisherId,
+    authorId: filters.authorId?.join(","),
+    publisherId: filters.publisherId?.join(","),
     sort: sort === "featured" ? undefined : sort,
   };
 }

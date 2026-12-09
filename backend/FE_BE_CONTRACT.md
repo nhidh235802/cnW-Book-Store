@@ -209,7 +209,7 @@ interface BookDetail extends BookCard {
 /** Query danh sách / tìm kiếm (trạng thái lọc nằm trên URL) */
 interface BookListQuery {
   q?: string;                    // >= 2 ký tự, không phân biệt dấu
-  categoryId?: Uuid; authorId?: Uuid; publisherId?: Uuid;
+  categoryId?: Uuid | Uuid[]; authorId?: Uuid | Uuid[]; publisherId?: Uuid | Uuid[]; // CSV hoặc danh sách; OR trong nhóm
   minPrice?: Vnd; maxPrice?: Vnd;
   minRating?: number;            // 1–5
   inStock?: boolean;

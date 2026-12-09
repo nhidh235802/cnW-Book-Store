@@ -26,7 +26,6 @@ export default async function HomePage() {
       <section className="section-y bg-cream">
         <div className="container-page">
           <SectionHeader
-            eyebrow="Phân loại & chủ đề"
             title="Kệ sách được tuyển chọn"
             action={{ href: "/categories", label: "Xem tất cả danh mục", icon: arrowUpRight }}
           />

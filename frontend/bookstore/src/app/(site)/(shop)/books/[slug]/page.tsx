@@ -202,7 +202,7 @@ async function BookDetailPageContent({ params, searchParams }: PageProps<"/books
 
       <section id="reviews" className="scroll-mt-24 border-t border-line bg-cream py-12">
         <div className="container-page">
-          <SectionHeader eyebrow="Đánh giá từ độc giả" title="Đánh giá" />
+          <SectionHeader title="Đánh giá" />
           <ReviewSummary
             rating={book.rating}
             reviewCount={book.reviewCount}

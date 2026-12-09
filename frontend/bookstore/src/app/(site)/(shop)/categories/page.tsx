@@ -11,7 +11,6 @@ export default async function CategoriesPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Phân loại & chủ đề"
         title="Kệ sách được tuyển chọn"
         description="Bộ sưu tập được sắp xếp như trong một thư viện riêng: theo lĩnh vực, sở thích và những câu hỏi mà mỗi cuốn sách giúp bạn khám phá."
       />
