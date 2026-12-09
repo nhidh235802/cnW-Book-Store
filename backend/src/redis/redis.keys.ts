@@ -4,6 +4,7 @@ export type OtpPurpose = 'verify_email' | 'reset_password';
 export const RedisKeys = {
   guestCheckout: (hash: string) => `cart:checkout:${hash}`,
   guestCart: (hash: string) => `cart:guest:${hash}`,
+  pendingRegistration: (email: string) => `auth:pending:${email}`,
   otp: (purpose: OtpPurpose, email: string) => `otp:${purpose}:${email}`,
   otpCooldown: (purpose: OtpPurpose, email: string) =>
     `otp:cooldown:${purpose}:${email}`,

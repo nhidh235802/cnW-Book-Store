@@ -65,7 +65,7 @@ export class AuthController {
   @ApiOperation({
     summary: 'Đăng ký tài khoản',
     description:
-      'Tạo tài khoản `unverified` và gửi OTP 6 số qua email (hết hạn sau 10 phút). Đăng ký lại một email chưa xác thực sẽ cập nhật thông tin và gửi OTP mới. Bước tiếp theo: `POST /auth/verify-otp`.',
+      'Lưu tạm thông tin đăng ký ở Redis và gửi OTP 6 số qua email (hết hạn sau 10 phút). Chỉ tạo tài khoản thật sau khi gọi `POST /auth/verify-otp` thành công.',
   })
   @ApiData(MessageDto, { status: 201, description: 'Đã gửi OTP tới email' })
   @ApiErrors(
@@ -115,7 +115,7 @@ export class AuthController {
   @ApiOperation({
     summary: 'Đăng nhập (web khách)',
     description:
-      'Không nhận tài khoản `role = admin` (dùng `/admin/auth/login`). Trả access token (15 phút) trong body, refresh token trong cookie HttpOnly. Tài khoản chưa xác thực: server gửi OTP và trả 403 `EMAIL_NOT_VERIFIED` để FE chuyển sang bước nhập OTP. Sai mật khẩu 5 lần liên tiếp khóa đăng nhập email đó 15 phút (429).',
+      'Không nhận tài khoản `role = admin` (dùng `/admin/auth/login`). Trả access token (15 phút) trong body, refresh token trong cookie HttpOnly. Chỉ tài khoản đã xác thực email mới đăng nhập được. Sai mật khẩu 5 lần liên tiếp khóa đăng nhập email đó 15 phút (429).',
   })
   @ApiData(AuthResultDto, {
     description: 'Đăng nhập thành công',

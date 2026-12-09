@@ -100,3 +100,67 @@ describe('AuthService: each sign-in gate takes only its own role', () => {
     expect(tokens.issuePair).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('AuthService: registration creates DB user only after OTP verification', () => {
+  it('stores pending registration in Redis, rejects login before verify, and creates verified user on verifyEmail', async () => {
+    const redis = new FakeRedis();
+    const dbUsers = new Map<string, User>();
+    const users = {
+      findByEmail: vi.fn(async (email: string) => dbUsers.get(email) ?? null),
+      findByEmailWithPassword: vi.fn(async (email: string) => dbUsers.get(email) ?? null),
+      create: vi.fn(),
+      createVerified: vi.fn(async (data: { email: string; passwordHash: string; fullName: string }) => {
+        const created = {
+          id: 'new-user-1',
+          email: data.email,
+          passwordHash: data.passwordHash,
+          fullName: data.fullName,
+          role: UserRole.User,
+          status: UserStatus.Active,
+          emailVerifiedAt: new Date(),
+        } as User;
+        dbUsers.set(data.email, created);
+        return created;
+      }),
+    };
+    const tokens = {
+      issuePair: vi.fn(async () => ({ accessToken: 'a', refreshToken: 'r', refreshExp: 9999999999 })),
+    };
+    const otp = {
+      issue: vi.fn(async () => '123456'),
+      verify: vi.fn(async (_purpose: string, _email: string, code: string) =>
+        code === '123456' ? 'ok' : 'invalid',
+      ),
+    };
+    const mail = { send: vi.fn(async () => ({ jobId: '1' })) };
+
+    const auth = new AuthService(
+      users as unknown as UsersService,
+      tokens as unknown as TokenService,
+      otp as unknown as OtpService,
+      mail as unknown as MailService,
+      redis as unknown as Redis,
+    );
+
+    await auth.register({
+      fullName: 'Nguyen Van A',
+      email: 'new@example.com',
+      password: PASSWORD,
+      confirmPassword: PASSWORD,
+    });
+
+    expect(users.create).not.toHaveBeenCalled();
+    expect(users.createVerified).not.toHaveBeenCalled();
+    expect(mail.send).toHaveBeenCalledOnce();
+    expect(await refusal(auth.login({ email: 'new@example.com', password: PASSWORD }, 'user'))).toEqual({
+      status: 401,
+      code: 'INVALID_CREDENTIALS',
+    });
+
+    const verified = await auth.verifyEmail({ email: 'new@example.com', otp: '123456' });
+    expect(users.createVerified).toHaveBeenCalledOnce();
+    expect(verified.accessToken).toBe('a');
+    expect(dbUsers.get('new@example.com')?.status).toBe(UserStatus.Active);
+    expect(await redis.get('auth:pending:new@example.com')).toBeNull();
+  });
+});

@@ -29,6 +29,12 @@ const LOGIN_LOCK_SECONDS = 15 * 60;
 export type AuthScope = 'user' | 'admin';
 const NEUTRAL = 'Nếu email hợp lệ, mã xác thực đã được gửi';
 
+interface PendingRegistration {
+  email: string;
+  fullName: string;
+  passwordHash: string;
+}
+
 /** Khớp `UserProfile` trong FE_BE_CONTRACT.md. */
 export function toUserProfile(u: User) {
   return {
@@ -90,45 +96,92 @@ export class AuthService {
     if (dto.password !== dto.confirmPassword) {
       throw validationError('confirmPassword', 'Mật khẩu nhập lại không khớp');
     }
-    const passwordHash = await argon2.hash(dto.password);
-    let user = await this.users.findByEmail(dto.email);
-
-    if (user && user.status !== UserStatus.Unverified) {
+    const existing = await this.users.findByEmail(dto.email);
+    if (existing && existing.status !== UserStatus.Unverified) {
       throw new ConflictException('Email đã được đăng ký');
     }
-    if (user) {
-      // Đăng ký lại khi chưa xác thực: cập nhật thông tin và gửi lại mã.
-      await this.users.updateUnverified(user.id, { passwordHash, fullName: dto.fullName });
-      user.fullName = dto.fullName;
-    } else {
-      user = await this.users.create({
-        email: dto.email,
-        passwordHash,
-        fullName: dto.fullName,
-      });
-    }
-    await this.sendOtp('verify_email', user);
+
+    const passwordHash = await argon2.hash(dto.password);
+    await this.sendOtp('verify_email', { email: dto.email, fullName: dto.fullName });
+    const pending: PendingRegistration = {
+      email: dto.email,
+      fullName: dto.fullName,
+      passwordHash,
+    };
+    await this.redis.set(
+      RedisKeys.pendingRegistration(dto.email),
+      JSON.stringify(pending),
+      'EX',
+      OTP_TTL_SECONDS,
+    );
     return { message: 'Đã gửi mã OTP tới email, vui lòng xác thực' };
   }
 
   async verifyEmail(dto: VerifyOtpDto) {
-    const user = await this.users.findByEmail(dto.email);
-    if (!user || user.status !== UserStatus.Unverified) {
+    const [pendingRaw, existing] = await Promise.all([
+      this.redis.get(RedisKeys.pendingRegistration(dto.email)),
+      this.users.findByEmail(dto.email),
+    ]);
+    if (existing && existing.status !== UserStatus.Unverified) {
       throw new UnprocessableEntityException({
         code: ErrorCode.InvalidOtp,
         message: 'Mã OTP không đúng hoặc đã hết hạn',
       });
     }
+    if (!pendingRaw && !existing) {
+      throw new UnprocessableEntityException({
+        code: ErrorCode.InvalidOtp,
+        message: 'Mã OTP không đúng hoặc đã hết hạn',
+      });
+    }
+
     const result = await this.otp.verify('verify_email', dto.email, dto.otp);
     if (result !== 'ok') this.throwOtpError(result);
 
-    await this.users.markVerified(user.id);
-    user.status = UserStatus.Active;
-    user.emailVerifiedAt = new Date();
+    const pending = pendingRaw
+      ? (JSON.parse(pendingRaw) as PendingRegistration)
+      : undefined;
+
+    let user: User;
+    if (existing) {
+      if (pending) {
+        await this.users.updateUnverified(existing.id, {
+          passwordHash: pending.passwordHash,
+          fullName: pending.fullName,
+        });
+        existing.fullName = pending.fullName;
+      }
+      await this.users.markVerified(existing.id);
+      existing.status = UserStatus.Active;
+      existing.emailVerifiedAt = new Date();
+      user = existing;
+    } else {
+      user = await this.users.createVerified({
+        email: pending!.email,
+        passwordHash: pending!.passwordHash,
+        fullName: pending!.fullName,
+      });
+    }
+
+    await this.redis.del(RedisKeys.pendingRegistration(dto.email));
     return this.authResult(user, await this.tokens.issuePair(user));
   }
 
   async resendOtp(email: string) {
+    const pendingRaw = await this.redis.get(RedisKeys.pendingRegistration(email));
+    if (pendingRaw) {
+      const pending = JSON.parse(pendingRaw) as PendingRegistration;
+      await this.sendOtp('verify_email', {
+        email: pending.email,
+        fullName: pending.fullName,
+      });
+      await this.redis.expire(
+        RedisKeys.pendingRegistration(email),
+        OTP_TTL_SECONDS,
+      );
+      return { message: NEUTRAL };
+    }
+
     const user = await this.users.findByEmail(email);
     if (user?.status === UserStatus.Unverified) {
       await this.sendOtp('verify_email', user);
@@ -154,16 +207,7 @@ export class AuthService {
     await this.redis.del(RedisKeys.loginFail(dto.email));
 
     if (user.status === UserStatus.Unverified) {
-      try {
-        await this.sendOtp('verify_email', user);
-      } catch (e) {
-        // Đang trong thời gian chờ gửi lại: vẫn báo FE chuyển sang bước nhập OTP.
-        if (!(e instanceof HttpException)) throw e;
-      }
-      throw forbidden(
-        ErrorCode.EmailNotVerified,
-        'Tài khoản chưa xác thực email. Mã OTP đã được gửi',
-      );
+      throw unauthorized(ErrorCode.InvalidCredentials, 'Email hoặc mật khẩu không đúng');
     }
     if (user.status === UserStatus.Locked || (user.lockedUntil && user.lockedUntil > new Date())) {
       throw forbidden(ErrorCode.AccountLocked, 'Tài khoản đã bị khóa');
