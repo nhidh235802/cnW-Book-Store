@@ -1,6 +1,6 @@
 # Book Store — Backend
 
-NestJS 12 + TypeORM + Supabase (Postgres, Storage) + Redis (OTP, refresh token, blacklist, BullMQ) + Nodemailer.
+NestJS 12 + TypeORM + Supabase (Postgres, Storage) + Redis (OTP, refresh token, blacklist, BullMQ) + Brevo transactional email API.
 
 ## Chạy nhanh
 

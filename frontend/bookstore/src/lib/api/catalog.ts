@@ -226,8 +226,6 @@ export async function getLatestReviews(filters: ReviewFilters): Promise<Paginate
 
 /** GET /books/facets without filters: books per category and author, and every name. */
 async function getBookCounts() {
-  "use cache";
-  cacheLife("minutes");
   const { data } = await publicRequest<BookFacetsDto>("/books/facets");
   return {
     categories: Object.fromEntries(data.categories.map((c) => [c.id, c.count])),
@@ -241,7 +239,10 @@ async function getBookCounts() {
 export async function getCategories(): Promise<Category[]> {
   "use cache";
   cacheLife("minutes");
-  const [{ data }, counts] = await Promise.all([publicRequest<CategoryDto[]>("/categories"), getBookCounts()]);
+  // Keep both upstream requests inside this single cache boundary. Nested cache entries combined
+  // with Promise.all can make Cache Components await a promise created by a sibling render.
+  const { data } = await publicRequest<CategoryDto[]>("/categories");
+  const counts = await getBookCounts();
   return data.map((dto) => toCategory(dto, counts.categories[dto.id]));
 }
 

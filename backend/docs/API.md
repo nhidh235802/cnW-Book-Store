@@ -56,7 +56,7 @@ Kiểm tra bàn giao đã đạt TypeScript, lint và build. Bộ test backend c
 
 Swagger (dev): `http://localhost:5000/docs` · API: `http://localhost:5000/api/v1`. Swagger có đủ schema thành công/lỗi cho từng API; file này là bản tổng hợp để rà soát nhanh sau mỗi session.
 
-**Chuẩn bị:** `docker compose up -d` (Redis) · `.env` đủ (kể cả `MAIL_*`) · có sẵn một tài khoản admin (xem bên dưới) · `npm run start:dev` · mở `/docs`.
+**Chuẩn bị:** `docker compose up -d` (Redis) · `.env` đủ (kể cả `BREVO_API_KEY` và `BREVO_SENDER_EMAIL`) · có sẵn một tài khoản admin (xem bên dưới) · `npm run start:dev` · mở `/docs`.
 
 **Tạo tài khoản admin đầu tiên** (chưa có API/script tạo admin): đăng ký một user bình thường và xác thực OTP, rồi chạy trong Supabase SQL editor `update users set role = 'admin' where email = 'email-cua-ban';`. Các admin sau cấp bằng `PATCH /admin/users/{id}/role`.
 
@@ -77,7 +77,7 @@ docker exec bookstore-redis redis-cli zrange bull:mail:failed 0 -1   # email g�
 |---|---|
 | App không khởi động, báo `Thiếu biến môi trường` | Điền biến còn thiếu trong `.env` (xem `.env.example`) |
 | `/health` có `redis` down | Chưa `docker compose up -d`, hoặc `REDIS_URL` sai |
-| Không nhận email | `MAIL_PASS` phải là Gmail **App Password** (16 ký tự, bật 2FA); xem `bull:mail:failed`; kiểm tra Spam. BullMQ tự thử lại 3 lần |
+| Không nhận email | Kiểm tra `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` và sender đã được xác minh trong Brevo; xem `bull:mail:failed` và Brevo Transactional logs. BullMQ tự thử lại 3 lần |
 | Authorize rồi vẫn 401 | Token hết hạn (15 phút) / đã đăng xuất / đã đổi mật khẩu → đăng nhập lại |
 | `refresh` luôn 401 | Mở Swagger đúng origin API (`localhost:5000`); cookie chỉ gửi cho path của nó |
 | Upload lỗi 500 `Upload Supabase thất bại` | Kiểm tra `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` và bucket đã tồn tại |

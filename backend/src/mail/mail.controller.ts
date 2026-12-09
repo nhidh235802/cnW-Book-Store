@@ -17,7 +17,7 @@ export class MailController {
   @ApiOperation({
     summary: 'Gửi email thử',
     description:
-      'Chỉ đẩy job vào hàng đợi `mail` và trả `jobId`; việc gửi thật diễn ra nền (thử lại 3 lần nếu lỗi SMTP). 201 không đảm bảo thư đã tới — kiểm tra hộp thư, hoặc `bull:mail:failed` trong Redis nếu không thấy.',
+      'Chỉ đẩy job vào hàng đợi `mail` và trả `jobId`; việc gửi thật diễn ra nền qua Brevo API (thử lại 3 lần nếu lỗi). 201 không đảm bảo thư đã tới — kiểm tra hộp thư, log server, hoặc `bull:mail:failed` trong Redis nếu không thấy.',
   })
   @ApiData(MailJobDto, { status: 201, description: 'Đã đưa email vào hàng đợi' })
   @ApiErrors(E.unauthorized(), E.forbidden(), E.validation({}))
