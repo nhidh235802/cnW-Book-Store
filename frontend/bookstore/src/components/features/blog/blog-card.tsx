@@ -11,7 +11,7 @@ export function BlogMeta({ post }: { post: BlogPost }) {
     <p className="flex gap-2 text-label font-medium tracking-[0.55px] text-muted uppercase">
       <span>{post.topic && `${post.topic} · `}{formatDate(post.date, "short")}</span>
       <span aria-hidden="true">·</span>
-      <span>{post.readMinutes} min read</span>
+      <span>{post.readMinutes} phút đọc</span>
     </p>
   );
 }
@@ -59,7 +59,7 @@ export function BlogCard({ post }: { post: BlogPost }) {
           href={`/blogs/${post.slug}`}
           className="mt-auto inline-flex items-center gap-1 pt-6.5 text-caption font-semibold text-black"
         >
-          Read Dispatch <Image src={arrowRightSm} alt="" />
+          Đọc bài viết <Image src={arrowRightSm} alt="" />
         </Link>
       </div>
     </article>

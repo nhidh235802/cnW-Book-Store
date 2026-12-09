@@ -19,14 +19,14 @@ export function ReviewFilterBar({ filters, basePath }: ReviewFilterBarProps) {
   }
 
   const chips = [
-    { label: "All stars", active: !filters.stars, change: { stars: undefined } },
+    { label: "Tất cả mức sao", active: !filters.stars, change: { stars: undefined } },
     ...[5, 4, 3, 2, 1].map((stars) => ({ label: `${stars} ★`, active: filters.stars === stars, change: { stars } })),
-    { label: "With photos", active: filters.photos, change: { photos: !filters.photos } },
-    { label: "Verified purchase", active: filters.verified, change: { verified: !filters.verified } },
+    { label: "Có ảnh", active: filters.photos, change: { photos: !filters.photos } },
+    { label: "Đã mua hàng", active: filters.verified, change: { verified: !filters.verified } },
   ];
 
   return (
-    <nav aria-label="Filter reviews" className="mb-6 flex flex-wrap gap-2">
+    <nav aria-label="Lọc đánh giá" className="mb-6 flex flex-wrap gap-2">
       {chips.map((chip) => (
         <Link
           key={chip.label}

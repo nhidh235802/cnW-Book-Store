@@ -27,15 +27,15 @@ async function BlogPostPageContent({ params }: { params: PageProps<"/blogs/[slug
   return (
     <article className="container-page max-w-3xl py-12">
       <Link href="/blogs" className="inline-flex items-center gap-1 text-xs text-muted hover:text-foreground">
-        <Icon name="chevron-left" size={12} /> The Literary Journal
+        <Icon name="chevron-left" size={12} /> Tạp chí văn học
       </Link>
       <p className="eyebrow mt-8">
         {post.topic && `${post.topic} · `}
-        {formatDate(post.date)} · {post.readMinutes} min read
+        {formatDate(post.date)} · {post.readMinutes} phút đọc
       </p>
       <h1 className="mt-3 font-serif text-4xl leading-tight sm:text-5xl">{post.title}</h1>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted">By {post.author}</p>
+        <p className="text-sm text-muted">Tác giả: {post.author}</p>
         <SaveArticleButton key={post.id} postId={post.id} slug={post.slug} />
       </div>
       <ViewCounter slug={post.slug} />
@@ -60,7 +60,7 @@ async function BlogPostPageContent({ params }: { params: PageProps<"/blogs/[slug
 
 export default function BlogPostPage({ params }: PageProps<"/blogs/[slug]">) {
   return (
-    <Suspense fallback={<p className="container-page py-12 text-sm text-muted">Loading…</p>}>
+    <Suspense fallback={<p className="container-page py-12 text-sm text-muted">Đang tải…</p>}>
       <BlogPostPageContent params={params} />
     </Suspense>
   );

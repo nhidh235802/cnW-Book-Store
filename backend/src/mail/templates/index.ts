@@ -46,14 +46,6 @@ const renderers: { [K in MailType]: (d: MailPayloads[K]) => Rendered } = {
       `<p><b>${escapeHtml(d.subject)}</b></p><p>${escapeHtml(d.reply)}</p>`,
     ),
   }),
-  'review-rejected': (d) => ({
-    subject: 'Đánh giá của bạn không được duyệt',
-    html: layout(
-      'Đánh giá không được duyệt',
-      `<p>Đánh giá của bạn cho sách <b>${escapeHtml(d.bookTitle)}</b> không được duyệt.</p>
-       <p>Lý do: ${escapeHtml(d.reason)}</p>`,
-    ),
-  }),
   'return-decision': (d) => ({
     subject: `Yêu cầu trả hàng đơn ${d.orderCode}: ${d.approved ? 'được duyệt' : 'bị từ chối'}`,
     html: layout(

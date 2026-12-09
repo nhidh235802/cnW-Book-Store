@@ -1,13 +1,4 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  Post,
-  Query,
-} from '@nestjs/common';
+import { Controller, Get, Post, Body, Param, HttpCode, HttpStatus } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { Public } from '../common/decorators/public.decorator';
 import {
@@ -16,11 +7,7 @@ import {
 } from '../common/decorators/current-user.decorator';
 import { OptionalAuth } from '../common/decorators/optional-auth.decorator';
 import { ApiData, ApiErrors, ApiPaged, E } from '../common/swagger/api-docs';
-import {
-  BlogListQueryDto,
-  BlogPostResponseDto,
-  BlogViewResponseDto,
-  ContactCreatedResponseDto,
+import { ContactCreatedResponseDto,
   ContactMessageDto,
   ContactMessageResponseDto,
   ContactTrackDto,
@@ -31,68 +18,10 @@ import {
 } from './content.dto';
 import { ContentService } from './content.service';
 
-@ApiTags('Blog / Content')
+@ApiTags('Content')
 @Controller()
 export class ContentController {
   constructor(private readonly service: ContentService) {}
-
-  @Public()
-  @Get('blog/posts')
-  @ApiOperation({
-    summary: 'Danh sách bài blog đã xuất bản',
-    description: 'Lọc theo topic/tag; mới xuất bản trước.',
-  })
-  @ApiPaged(BlogPostResponseDto, 'Trang bài blog')
-  @ApiErrors(E.validation())
-  listPosts(@Query() query: BlogListQueryDto) {
-    return this.service.listPublished(query);
-  }
-
-  @Public()
-  @Get('blog/posts/featured')
-  @ApiOperation({ summary: 'Bài blog nổi bật' })
-  @ApiPaged(BlogPostResponseDto, 'Trang bài nổi bật')
-  @ApiErrors(E.validation())
-  featured(@Query() query: BlogListQueryDto) {
-    return this.service.listFeatured(query);
-  }
-
-  @Public()
-  @Get('blog/posts/popular')
-  @ApiOperation({
-    summary: 'Bài blog phổ biến',
-    description: 'Xếp theo lượt xem tích lũy, sau đó theo ngày xuất bản.',
-  })
-  @ApiPaged(BlogPostResponseDto, 'Trang bài phổ biến')
-  @ApiErrors(E.validation())
-  popular(@Query() query: BlogListQueryDto) {
-    return this.service.listPopular(query);
-  }
-
-  @Public()
-  @Get('blog/posts/:slug')
-  @ApiParam({ name: 'slug' })
-  @ApiOperation({ summary: 'Chi tiết bài blog' })
-  @ApiData(BlogPostResponseDto, { description: 'Bài blog' })
-  @ApiErrors(E.notFound('bài viết'))
-  detail(@Param('slug') slug: string) {
-    return this.service.publicPost(slug);
-  }
-
-  @Public()
-  @Post('blog/posts/:slug/view')
-  @HttpCode(HttpStatus.OK)
-  @ApiParam({ name: 'slug' })
-  @ApiOperation({
-    summary: 'Ghi một lượt xem bài blog',
-    description:
-      'Trình duyệt gọi khi người đọc mở bài; `GET` chi tiết không đếm vì được lưu đệm.',
-  })
-  @ApiData(BlogViewResponseDto, { description: 'Lượt xem sau khi cộng' })
-  @ApiErrors(E.notFound('bài viết'))
-  view(@Param('slug') slug: string) {
-    return this.service.recordView(slug);
-  }
 
   @Public()
   @Get('pages/:slug')

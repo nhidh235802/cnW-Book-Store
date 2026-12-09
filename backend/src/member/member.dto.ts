@@ -24,7 +24,6 @@ import { PageQueryDto } from '../common/dto/page.dto';
 import {
   ComplaintStatus,
   ComplaintType,
-  ContentStatus,
   OrderStatus,
   PaymentMethod,
   ReturnStatus,
@@ -136,10 +135,6 @@ export class MemberOrdersQueryDto extends MemberPageDto {
   paymentMethod?: PaymentMethod;
 }
 export class MemberReviewsQueryDto extends MemberPageDto {
-  @ApiPropertyOptional({ enum: ContentStatus })
-  @IsOptional()
-  @IsEnum(ContentStatus)
-  status?: ContentStatus;
   @ApiPropertyOptional({ format: 'uuid', description: 'Review của một sách' })
   @IsOptional()
   @IsUUID()

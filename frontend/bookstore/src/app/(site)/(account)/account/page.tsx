@@ -9,7 +9,7 @@ import { formatDate } from "@/lib/utils/format-date";
 import { formatPrice } from "@/lib/utils/format-price";
 import { isOrderOpen } from "@/lib/utils/order-status";
 
-export const metadata: Metadata = { title: "My account" };
+export const metadata: Metadata = { title: "Tài khoản của tôi" };
 
 export default async function AccountPage() {
   const [user, { orders, total: orderCount }, addresses] = await Promise.all([
@@ -24,20 +24,20 @@ export default async function AccountPage() {
 
   return (
     <AccountSection
-      title={`Welcome back, ${user.fullName}`}
-      description={`Member since ${formatDate(user.memberSince)}`}
+      title={`Chào mừng bạn trở lại, ${user.fullName}`}
+      description={`Thành viên từ ${formatDate(user.memberSince)}`}
     >
       <OrderAutoRefresh active={orders.slice(0, 2).some((order) => isOrderOpen(order.status))} />
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatCard label="Orders" value={orderCount} icon="package" />
-        <StatCard label="Books collected" value={booksOwned} icon="book-open" />
-        <StatCard label="Total spent" value={formatPrice(totalSpent)} icon="credit-card" />
+        <StatCard label="Đơn hàng" value={orderCount} icon="package" />
+        <StatCard label="Sách đã mua" value={booksOwned} icon="book-open" />
+        <StatCard label="Tổng chi tiêu" value={formatPrice(totalSpent)} icon="credit-card" />
       </div>
 
       <div className="mt-10 flex items-center justify-between">
-        <h2 className="font-serif text-xl">Recent orders</h2>
+        <h2 className="font-serif text-xl">Đơn hàng gần đây</h2>
         <Link href="/account/orders" className="text-xs text-muted hover:text-foreground">
-          View all
+          Xem tất cả
         </Link>
       </div>
       <div className="mt-4 space-y-3">
@@ -48,16 +48,16 @@ export default async function AccountPage() {
 
       <div className="mt-10 grid gap-4 md:grid-cols-2">
         <div className="rounded-sm border border-line bg-surface p-5">
-          <p className="eyebrow">Profile</p>
+          <p className="eyebrow">Hồ sơ</p>
           <p className="mt-3 text-sm">{user.fullName}</p>
           <p className="text-sm text-muted">{user.email}</p>
           <p className="text-sm text-muted">{user.phone}</p>
           <Link href="/account/settings" className="mt-4 inline-block text-xs underline underline-offset-4">
-            Edit profile
+            Chỉnh sửa hồ sơ
           </Link>
         </div>
         <div className="rounded-sm border border-line bg-surface p-5">
-          <p className="eyebrow">Default address</p>
+          <p className="eyebrow">Địa chỉ mặc định</p>
           {defaultAddress ? (
             <p className="mt-3 text-sm leading-relaxed text-muted">
               {defaultAddress.fullName}
@@ -65,10 +65,10 @@ export default async function AccountPage() {
               {defaultAddress.line1}
             </p>
           ) : (
-            <p className="mt-3 text-sm text-muted">No default address yet.</p>
+            <p className="mt-3 text-sm text-muted">Chưa có địa chỉ mặc định.</p>
           )}
           <Link href="/account/addresses" className="mt-4 inline-block text-xs underline underline-offset-4">
-            Manage addresses
+            Quản lý địa chỉ
           </Link>
         </div>
       </div>

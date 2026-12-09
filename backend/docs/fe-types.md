@@ -45,12 +45,6 @@ CategoryInput  = Pick<Category,'name'|'parentId'|'sortOrder'> & { slug?: string 
 Publisher      { id; name; slug; bookCount; updatedAt }
 PublisherInput { name; slug?: string }
 
-// blog
-PostStatus = 'draft'|'published'|'archived'
-PostInput  { title; slug; excerpt: string|null; content; coverImageUrl: string|null; topic: string|null;
-             tags: string[]; status: PostStatus; isFeatured }
-Post extends PostInput { id; viewCount; publishedAt: string|null; createdAt }
-
 // messages
 MessageStatus  = 'new'|'in_progress'|'replied'|'closed'
 ContactMessage { id; userId: string|null; name; email; phone: string|null; subject; message; status;
@@ -136,10 +130,8 @@ PendingItem { label; to; count }
 PendingWork { total; items: PendingItem[] }
 
 // reviews
-ReviewStatus = 'pending'|'approved'|'rejected'
 Review { id; title; body; bookTitle; customerName; customerEmail; isVerifiedPurchase; rating;
-         createdAt; status; rejectReason: string|null; imageUrls: string[];
-         reviewedByName: string|null; reviewedAt: string|null }
+         createdAt; imageUrls: string[] }
 
 // settings
 AdminAccount   { fullName; email; phone: string|null; avatarUrl: string|null }
@@ -195,12 +187,11 @@ RevenuePoint      { period; revenue }
 OrdersPoint       { period; orderCount }
 CouponDto     extends Omit<Promotion,'status'|'description'> { description: string|null; state }
 ReviewDto     { id; rating; title: string|null; content: string|null; imageUrls: string[]|null;
-                isVerifiedPurchase; status; rejectReason: string|null; book: {title}; user: {fullName; email};
-                reviewedByName: string|null; reviewedAt: string|null; createdAt }
+                isVerifiedPurchase; book: {title}; user: {fullName; email}; createdAt }
 SearchDto     { books: {id; title; stock; authors: string[]}[];
                 orders: {id; code; status; totalAmount; recipientName}[];
                 users: {id; fullName; email; status}[] }
-NotificationsDto { returnRequests; complaints; contactMessages; reviews; orders; total }   // GET /admin/notifications
+NotificationsDto { returnRequests; complaints; contactMessages; orders; total }   // GET /admin/notifications
 StoreSettingsDto { return_window_days; shipping_fee; low_stock_threshold;
                    banking_qr_ttl_minutes; refused_restock_days }    // snake_case on GET
 AdminProfile  { id; email; fullName; phone: string|null; avatarUrl: string|null }
@@ -242,9 +233,6 @@ BankTransfer { orderNumber; status: 'pending'|'failed'; simulator; amount; refer
 TrackedOrder { orderNumber; status; timeline }
 User      { id; fullName; email; phone; birthDate; memberSince; avatarUrl? }
 
-// blog.ts
-BlogPost  { id; slug; title; excerpt; topic; author; date; readMinutes; tone; imageUrl? }
-BlogPostDetail extends BlogPost { contentHtml; tags: string[] }   // contentHtml is sanitised by the backend
 ```
 
 ### 1.4 Storefront: `src/lib/api/dto.ts` (wire shapes) and request inputs
@@ -264,9 +252,6 @@ AuthorDto   extends BriefDto { bio: string|null; avatarUrl: string|null }
 SuggestionsDto { books: {id;slug;title}[]; authors: BriefDto[]; publishers: BriefDto[] }
 // GET /recommendations?limit= (1–20) returns BookSummaryDto[] with no meta; called from the browser, personal when signed in.
 BookFacetsDto { categories; authors; publishers; availability: {value; count}[]; priceRange: {min: number|null; max: number|null} }
-BlogPostDto { id; slug; title; excerpt: string|null; content; topic: string|null; tags: string[];
-              author?: {id; fullName}; coverImageUrl: string|null; publishedAt: string|null; createdAt; viewCount: number }
-SavedArticleDto { savedAt; post: BlogPostDto }
 ContactMessageDto { id; subject; message; status: 'new'|'in_progress'|'replied'|'closed';
                     adminReply: string|null; repliedAt: string|null; createdAt }
 UserProfileDto { id; fullName; email; phone: string|null; avatarUrl: string|null; birthDate: string|null; createdAt }
@@ -293,8 +278,7 @@ MemberComplaintDto { id; code; orderId: string|null; orderCode: string|null; typ
 MemberComplaintDetailDto extends MemberComplaintDto { content; imageUrls: string[]; resolutionNote: string|null;
                   resolvedAt: string|null }
 MemberReviewDto { id; bookId; bookTitle: string|null; bookSlug: string|null; rating; title: string|null;
-                  content: string|null; imageUrls: string[]; isVerifiedPurchase;
-                  status: 'pending'|'approved'|'rejected'; rejectReason: string|null; createdAt }
+                  content: string|null; imageUrls: string[]; isVerifiedPurchase; createdAt }
 TrackOrderDto { orderNumber; status; timeline }
 ```
 
@@ -326,7 +310,6 @@ Legend: ✅ matches · ➖ not modelled in the FE (see Part 4).
 | `payment_status` | pending, success, failed, expired, refunded | `PaymentStatus`, inline `paymentStatus` | ✅ |
 | `order_status` | 9 values | `FulfillmentStatus`, `OrderStatus`, `MemberOrderStatusDto` | ✅ all 9 present, spelled the same |
 | `book_status` | active, hidden, discontinued | `PublicationStatus` | ✅ |
-| `content_status` | pending, approved, rejected | `ReviewStatus` | ✅ |
 | `discount_type` | percent, fixed | `DiscountType` | ✅ |
 | `actor_type` | user, admin, system | `OrderHistoryDto.actorType` | ✅ |
 | `user_role` | user, admin | none | ➖ the FE never reads `role` |
@@ -334,7 +317,6 @@ Legend: ✅ matches · ➖ not modelled in the FE (see Part 4).
 | `return_status` | requested, approved, rejected, completed | `ReturnStatus`, `ReturnStatusDto` | ✅ |
 | `complaint_type` | order, product, payment, service, other | `ComplaintType`, `ComplaintTypeDto` | ✅ |
 | `complaint_status` | new, in_progress, resolved, rejected | `ComplaintStatus`, `ComplaintStatusDto` | ✅ |
-| `blog_post_status` | draft, published, archived | admin `PostStatus` | ✅ |
 | `contact_message_status` | new, in_progress, replied, closed | admin `MessageStatus`, `ContactMessageDto.status` | ✅ |
 | `newsletter_status` | active, unsubscribed | none | ➖ |
 
@@ -363,8 +345,7 @@ Derived unions with no DB enum: `PromotionStatus` (`state` derived from `isActiv
 | **complaints** | admin `Complaint*`; Storefront `MemberComplaint*` | ✅ |
 | **stock_imports / stock_import_items** | admin `StockImport*` | ✅ |
 | **stock_movements** | admin `StockMovement`, `MovementDto` | ✅ |
-| **reviews** | Admin `Review`; Storefront `Review` | ✅ including `image_urls`, `reviewed_by`/`reviewed_at` (admin) |
-| **blog_posts** | Storefront `BlogPost*`, admin `Post` | ✅ (storefront reads `view_count` only to hide unread posts from "Most read") |
+| **reviews** | Admin `Review`; Storefront `Review` | ✅ review được công khai khi tạo |
 | **system_settings** | Admin `StoreSettings` | ✅ exactly the 5 seeded keys |
 | **contact_messages** | contact form payload, `ContactMessageDto`, admin `ContactMessage` | ✅ |
 | **newsletter_subscribers** | `{email}` | ✅ |
@@ -412,7 +393,7 @@ Derived unions with no DB enum: `PromotionStatus` (`state` derived from `isActiv
 | **M9** | No birth date on the profile (M12 spec) | **Fixed.** Shown and editable in account settings |
 | **M10** | Guest orders showed the recipient as "Customer" | **Fixed.** The admin shows "Guest" |
 | **M11** | Admin `OrderDetailDto.payment` nullable although every order has one | **Left as is.** Over-permissive only; the code handles it |
-| **M12** | Is `blog_posts.content` nullable? | **Resolved.** The migration declares it `not null`; dbV2 §4.6 now says so. `author` stays optional because a deleted account is not joined |
+| **M12** | Blog schema history | Retired by migration `20261207000001_remove_blog_review_moderation`; this row records the former schema question only |
 | **M13** | Category name/slug without `maxLength` | **Fixed.** 100 / 120 |
 | **M14** | Change/reset password only checked 8 characters | **Fixed.** One shared rule with register (`lib/utils/password.ts`) |
 
@@ -447,7 +428,7 @@ Not mismatches: spec features without a screen. What was left out on purpose is 
 
 ## Part 5. Verified matches (no action)
 
-- The shared enums line up value for value: `order_status` (9), `payment_status` (5), `payment_method` (2), `book_status` (3), `user_status` (3), `content_status`, `discount_type`, `actor_type`.
+- The shared enums line up value for value: `order_status` (9), `payment_status` (5), `payment_method` (2), `book_status` (3), `user_status` (3), `discount_type`, `actor_type`.
 - `StoreSettings` covers exactly the 5 keys seeded by `20261018100007_seed_system_settings`.
 - `Address`/`BankAccount` fields match their tables, including nullable `label` and `is_default`.
 - Order money fields (`subtotal`, `discountAmount`, `shippingFee`, `totalAmount`) match `orders`; `QuoteDto` uses the same four.

@@ -236,7 +236,6 @@ describe.skipIf(process.env.MEMBER_DB_TEST !== '1')(
       await content.favorite(member, book, false);
       const review = await content.createReview(member, book, { rating: 5 });
       expect(review).toMatchObject({
-        status: 'pending',
         isVerifiedPurchase: false,
       });
       await expect(content.review(other, review.id)).rejects.toMatchObject({

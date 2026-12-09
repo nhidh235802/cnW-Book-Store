@@ -79,7 +79,7 @@ export class Book {
   @Column({ type: 'int', default: 0 })
   stock: number;
 
-  /** Điểm sao trung bình 0–5, do trigger tính từ review đã duyệt. */
+  /** Điểm sao trung bình 0–5, do trigger tính từ review công khai. */
   @Column({
     name: 'rating_avg',
     type: 'numeric',

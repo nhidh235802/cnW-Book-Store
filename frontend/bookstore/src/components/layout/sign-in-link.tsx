@@ -16,7 +16,7 @@ export function SignInLink({ className, onClick }: { className?: string; onClick
       // Keeps its space but stays hidden until the session is known, so members never see it flash.
       className={cn(className, signedIn === undefined && "invisible")}
     >
-      Sign In
+      Đăng nhập
     </Link>
   );
 }

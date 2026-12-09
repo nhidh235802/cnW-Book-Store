@@ -14,7 +14,7 @@ export function AuthorAvatar({ name, photoUrl, className = "size-16 text-lg" }: 
   if (photoUrl && /^(https?:\/\/|data:image\/)/i.test(photoUrl)) {
     return (
       <span className={`relative shrink-0 overflow-hidden rounded-full bg-accent-soft ${className}`}>
-        <Image src={photoUrl} alt={`Portrait of ${name}`} fill sizes="96px" unoptimized className="object-cover" />
+        <Image src={photoUrl} alt={`Ảnh chân dung ${name}`} fill sizes="96px" unoptimized className="object-cover" />
       </span>
     );
   }
@@ -44,7 +44,7 @@ export function AuthorCard({ author, bookCount = author.bookCount }: { author: A
         <h3 className="font-serif text-lg leading-tight">{author.name}</h3>
         {author.bio && <p className="mt-2 line-clamp-2 text-xs leading-relaxed text-muted">{author.bio}</p>}
         <p className="mt-2 text-[10px] font-semibold tracking-wide uppercase">
-          {bookCount} {bookCount === 1 ? "title" : "titles"} in store
+          {bookCount.toLocaleString("vi-VN")} cuốn sách
         </p>
       </div>
     </Link>

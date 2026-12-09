@@ -10,8 +10,8 @@ import { LoginForm } from "./login-form";
 type Role = "member" | "admin";
 
 const ROLES: { value: Role; label: string }[] = [
-  { value: "member", label: "Member" },
-  { value: "admin", label: "Admin" },
+  { value: "member", label: "Khách hàng" },
+  { value: "admin", label: "Quản trị viên" },
 ];
 
 /** Sign-in screen for both roles. `?role=admin` opens the Admin tab; `?next=` is kept when switching. */
@@ -32,7 +32,7 @@ export function LoginPanel() {
 
   return (
     <>
-      <div role="tablist" aria-label="Sign in as" className="mb-8 grid grid-cols-2 gap-1 rounded-sm bg-panel p-1">
+      <div role="tablist" aria-label="Đăng nhập với tư cách" className="mb-8 grid grid-cols-2 gap-1 rounded-sm bg-panel p-1">
         {ROLES.map(({ value, label }) => (
           <button
             key={value}
@@ -52,12 +52,12 @@ export function LoginPanel() {
 
       {role === "admin" ? (
         <>
-          <AuthHeading eyebrow="Staff only" title="Admin sign in" description="Manage books, orders and customers." />
+          <AuthHeading eyebrow="Chỉ dành cho nhân viên" title="Đăng nhập quản trị" description="Quản lý sách, đơn hàng và khách hàng." />
           <AdminLoginForm next={next} />
         </>
       ) : (
         <>
-          <AuthHeading eyebrow="Welcome back" title="Sign in" description="Access your orders, wishlist, and library." />
+          <AuthHeading eyebrow="Chào mừng bạn quay lại" title="Đăng nhập" description="Theo dõi đơn hàng, sách yêu thích và thư viện của bạn." />
           <LoginForm />
           <p className="mt-6 text-center text-sm text-muted">
             New to cnW Books?{" "}

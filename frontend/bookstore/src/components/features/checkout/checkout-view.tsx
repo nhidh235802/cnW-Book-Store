@@ -22,8 +22,8 @@ import type { Address } from "@/types/order";
 const NEW_ADDRESS = "new";
 
 const PAYMENT_NAMES: Record<PaymentMethodCode, string> = {
-  cod: "Cash on delivery",
-  banking: "Bank transfer (QR code)",
+  cod: "Thanh toán khi nhận hàng",
+  banking: "Chuyển khoản (mã QR)",
 };
 
 interface CheckoutViewProps {
@@ -80,14 +80,14 @@ function PromoCode({
     return (
       <p className="mt-5 flex items-center justify-between text-xs">
         <span>
-          Code <span className="font-semibold">{applied}</span>
+          Mã giảm giá <span className="font-semibold">{applied}</span>
         </span>
         <button
           type="button"
           onClick={() => onChange(undefined)}
           className="text-muted underline-offset-4 hover:underline"
         >
-          Remove
+          Gỡ bỏ
         </button>
       </p>
     );
@@ -105,8 +105,8 @@ function PromoCode({
             event.preventDefault();
             if (code.trim()) onChange(code.trim().toUpperCase());
           }}
-          placeholder="Promo code"
-          aria-label="Promo code"
+          placeholder="Mã giảm giá"
+          aria-label="Mã giảm giá"
           maxLength={30}
           className={inputStyles}
         />
@@ -117,7 +117,7 @@ function PromoCode({
           disabled={!code.trim()}
           onClick={() => onChange(code.trim().toUpperCase())}
         >
-          Apply
+          Áp dụng
         </Button>
       </div>
       {error && (
@@ -126,7 +126,7 @@ function PromoCode({
             {applied}: {error}
           </span>
           <button type="button" onClick={() => onChange(undefined)} className="underline underline-offset-4">
-            Remove
+            Gỡ bỏ
           </button>
         </p>
       )}
@@ -192,17 +192,17 @@ export function CheckoutView({ guest, addresses: savedAddresses }: CheckoutViewP
     coupon !== undefined && currentQuote?.error instanceof ApiError && currentQuote.error.status === 422;
 
   if (cart.loading) {
-    return <p className="text-sm text-muted">Loading your cart…</p>;
+    return <p className="text-sm text-muted">Đang tải giỏ hàng…</p>;
   }
 
   if (lines.length === 0 && !submitting) {
     return (
       <div className="rounded-sm border border-dashed border-line bg-surface px-6 py-14 text-center">
-        <p className="font-serif text-xl">Nothing to check out yet</p>
-        {cart.items.length > 0 && <p className="mt-2 text-sm text-muted">Tick the books you want in your cart first.</p>}
+        <p className="font-serif text-xl">Chưa có sản phẩm để thanh toán</p>
+        {cart.items.length > 0 && <p className="mt-2 text-sm text-muted">Trước tiên, hãy chọn những cuốn sách bạn muốn mua trong giỏ hàng.</p>}
         {cart.error && <p className="mt-2 text-xs text-[#9a3a2a]">{cart.error}</p>}
         <ButtonLink href={cart.items.length > 0 ? "/cart" : "/books"} size="sm" className="mt-5">
-          {cart.items.length > 0 ? "Back to cart" : "Browse the catalogue"}
+          {cart.items.length > 0 ? "Quay lại giỏ hàng" : "Khám phá cửa hàng"}
         </ButtonLink>
       </div>
     );
@@ -283,27 +283,27 @@ export function CheckoutView({ guest, addresses: savedAddresses }: CheckoutViewP
     <>
       <ConfirmDialog
         open={confirming !== undefined}
-        title="Place this order?"
-        confirmLabel="Place order"
-        cancelLabel="Not yet"
+        title="Xác nhận đặt hàng?"
+        confirmLabel="Đặt hàng"
+        cancelLabel="Chưa"
         onConfirm={() => confirming && submitOrder(confirming)}
         onClose={() => setConfirming(undefined)}
       >
-        Once placed, an order <strong className="text-foreground">can’t be cancelled</strong>.
-        {totals && <> You are ordering for {formatPrice(totals.totalAmount)}.</>}
+        Sau khi đặt, đơn hàng <strong className="text-foreground">không thể bị hủy</strong>.
+        {totals && <> Tổng giá trị đơn hàng là {formatPrice(totals.totalAmount)}.</>}
       </ConfirmDialog>
       <form onSubmit={handleSubmit} className="grid gap-10 lg:grid-cols-[1fr_360px]">
         <div className="space-y-10">
           <fieldset>
-            <legend className="mb-4 font-serif text-xl">{guest ? "Contact and delivery" : "Shipping address"}</legend>
+            <legend className="mb-4 font-serif text-xl">{guest ? "Thông tin liên hệ và giao hàng" : "Địa chỉ giao hàng"}</legend>
             {guest && (
               <div className="mb-4 space-y-4">
                 <p className="text-sm text-muted">
-                  Checking out as a guest.{" "}
+                  Bạn đang đặt hàng với tư cách khách.{" "}
                   <a href="/login?next=/checkout" className="text-foreground underline underline-offset-4">
-                    Sign in
+                    Đăng nhập
                   </a>{" "}
-                  to use saved addresses, promo codes and cash on delivery.
+                  để sử dụng địa chỉ đã lưu, mã giảm giá và thanh toán khi nhận hàng.
                 </p>
                 <Field label="Email" name="email" type="email" autoComplete="email" maxLength={254} required />
               </div>
@@ -328,7 +328,7 @@ export function CheckoutView({ guest, addresses: savedAddresses }: CheckoutViewP
                   checked={addressId === NEW_ADDRESS}
                   onChange={() => setAddressId(NEW_ADDRESS)}
                 >
-                  Ship to a new address
+                  Giao đến địa chỉ mới
                 </OptionRow>
               </div>
             )}
@@ -337,7 +337,7 @@ export function CheckoutView({ guest, addresses: savedAddresses }: CheckoutViewP
                 <AddressFields />
                 {!guest && (
                   <label className="flex items-center gap-2 text-xs text-muted">
-                    <input type="checkbox" name="isDefault" className="accent-foreground" /> Save as my default address
+                    <input type="checkbox" name="isDefault" className="accent-foreground" /> Lưu làm địa chỉ mặc định
                   </label>
                 )}
               </div>
@@ -345,7 +345,7 @@ export function CheckoutView({ guest, addresses: savedAddresses }: CheckoutViewP
           </fieldset>
 
           <fieldset>
-            <legend className="mb-4 font-serif text-xl">Payment</legend>
+            <legend className="mb-4 font-serif text-xl">Thanh toán</legend>
             <div className="space-y-2">
               {methods.map((option) => (
                 <OptionRow
@@ -361,11 +361,11 @@ export function CheckoutView({ guest, addresses: savedAddresses }: CheckoutViewP
             </div>
           </fieldset>
 
-          <TextAreaField label="Order note (optional)" name="note" maxLength={500} className="max-w-xl" />
+          <TextAreaField label="Ghi chú đơn hàng (không bắt buộc)" name="note" maxLength={500} className="max-w-xl" />
         </div>
 
         <aside className="h-fit rounded-sm border border-line bg-surface p-6">
-          <h2 className="font-serif text-xl">Your order</h2>
+          <h2 className="font-serif text-xl">Đơn hàng của bạn</h2>
           <ul className="mt-5 space-y-4">
             {lines.map((item) => (
               <li key={item.id} className="flex items-center gap-3">
@@ -374,7 +374,7 @@ export function CheckoutView({ guest, addresses: savedAddresses }: CheckoutViewP
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-serif text-sm">{item.title}</p>
-                  <p className="text-xs text-muted">Qty {item.quantity}</p>
+                  <p className="text-xs text-muted">SL {item.quantity}</p>
                 </div>
                 <span className="text-sm">{formatPrice(item.lineSubtotal)}</span>
               </li>
@@ -392,13 +392,13 @@ export function CheckoutView({ guest, addresses: savedAddresses }: CheckoutViewP
                 total={totals.totalAmount}
               />
             ) : (
-              <p className="text-sm text-muted">{quoteError ? "The total is not available." : "Calculating the total…"}</p>
+              <p className="text-sm text-muted">{quoteError ? "Chưa thể tính tổng tiền." : "Đang tính tổng tiền…"}</p>
             )}
           </div>
           {quoteError && !couponRejected && <p className="mt-4 text-xs text-[#9a3a2a]">{quoteError}</p>}
           {error && <p className="mt-4 text-xs text-[#9a3a2a]">{error}</p>}
           <Button type="submit" size="lg" className="mt-6 w-full" disabled={submitting || cart.pending || !totals}>
-            {submitting ? "Placing order…" : "Place order"}
+            {submitting ? "Đang đặt hàng…" : "Đặt hàng"}
           </Button>
         </aside>
       </form>

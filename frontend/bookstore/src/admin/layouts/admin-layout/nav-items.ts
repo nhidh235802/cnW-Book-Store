@@ -6,7 +6,6 @@ import {
   Mail,
   MessageCircleWarning,
   MessageSquareText,
-  Newspaper,
   ScrollText,
   Settings,
   ShoppingBag,
@@ -40,7 +39,6 @@ export const NAV_GROUPS: NavItem[][] = [
     { to: paths.reviews, label: 'Reviews', icon: MessageSquareText },
     { to: paths.inventory, label: 'Inventory', icon: Archive },
     { to: paths.promotions, label: 'Promotions', icon: Tag },
-    { to: paths.blog, label: 'Blog', icon: Newspaper },
   ],
   [
     { to: paths.reports, label: 'Reports', icon: ChartLine },

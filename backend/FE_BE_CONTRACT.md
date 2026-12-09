@@ -2,7 +2,7 @@
 
 Mô tả **dữ liệu JSON** mà API trả về / nhận vào, viết bằng TypeScript để FE hình dung kiểu hiển thị. Nguồn: [dbV2.md](docs/dbV2.md), [supabase/migrations/](supabase/migrations/), entity ở [src/entities/](src/entities/).
 
-> Đây là hợp đồng dữ liệu (shape), chưa phải danh sách endpoint. Base URL `/api/v1` (admin: `/api/v1/admin`). Xem [docs/API.md](docs/API.md). Các shape "màn hình" (mục 4–10) là gợi ý để BE làm DTO; entity thô (bảng ở mục 11) không trả nguyên ra FE. Shape chỉ liệt kê field UI cần; cột DB nội bộ (`reviewedBy`, `createdBy`, `cart_merges`…) cố ý không trả; riêng endpoint admin có thêm `reviewedAt`, `refundTransferNote`, `userAgent`, `actorId` (xem mục 7, 10). Shape admin ở mục 7 và 10 mô tả đúng response thật của `src/admin/` (chưa nêu ở đây: GET `/admin/reviews|complaints` có `.../stats`, khiếu nại và review admin trả `user`/`book`/`order` lồng nhau). Tên field nhận tiền hoàn giữ theo cột DB (`bankAccountNumber`, `bankAccountName`) nên khác `BankAccount.accountNumber`/`accountName`; FE tự map khi autofill.
+> Đây là hợp đồng dữ liệu (shape), chưa phải danh sách endpoint. Base URL `/api/v1` (admin: `/api/v1/admin`). Xem [docs/API.md](docs/API.md). Review được công khai ngay khi tạo; API admin review chỉ đọc. Blog và saved articles đã gỡ. Các shape trang tĩnh/liên hệ/newsletter vẫn còn.
 
 ## 1. Quy ước chung
 
@@ -63,7 +63,6 @@ type UserStatus = 'unverified' | 'active' | 'locked';
 type PaymentMethod = 'cod' | 'banking';
 type PaymentStatus = 'pending' | 'success' | 'failed' | 'expired' | 'refunded';
 type BookStatus = 'active' | 'hidden' | 'discontinued';
-type ContentStatus = 'pending' | 'approved' | 'rejected';          // review
 type DiscountType = 'percent' | 'fixed';
 type ReturnStatus = 'requested' | 'approved' | 'rejected' | 'completed';
 type ComplaintType = 'order' | 'product' | 'payment' | 'service' | 'other';
@@ -94,7 +93,6 @@ Nhãn tiếng Việt gợi ý cho FE:
 | `BookStatus` | active → Đang bán · hidden → Ẩn · discontinued → Ngừng kinh doanh |
 | `ReturnStatus` | requested → Chờ duyệt · approved → Đã duyệt, chờ điền STK · rejected → Từ chối · completed → Đã hoàn tiền |
 | `ComplaintStatus` | new → Mới · in_progress → Đang xử lý · resolved → Đã giải quyết · rejected → Từ chối |
-| `ContentStatus` | pending → Chờ duyệt · approved → Đã duyệt · rejected → Bị từ chối |
 
 Luồng trạng thái đơn (để vẽ timeline): xem [dbV2.md mục 3](docs/dbV2.md).
 
@@ -473,7 +471,7 @@ interface TransactionHistoryItem {
 ## 9. Review, yêu thích, khiếu nại
 
 ```ts
-interface ReviewView {           // chỉ review đã duyệt hiển thị công khai
+interface ReviewView {           // review công khai ngay khi tạo
   id: Uuid;
   author: { id: Uuid; fullName: string; avatarUrl: string | null };
   bookId: Uuid;
@@ -493,12 +491,8 @@ interface ReviewQuery {          // lọc review
   sort?: 'created_desc' | 'created_asc'; page?: number; limit?: number;
 }
 /** Chủ review thấy thêm */
-interface MyReviewView extends ReviewView {
-  status: ContentStatus;
-  rejectReason: string | null;
-}
-/** Admin duyệt */
-interface ModerateReviewRequest { status: 'approved' | 'rejected'; rejectReason?: string } // PATCH /admin/reviews/:id/status; rejectReason bắt buộc (<= 500) khi rejected; bulk: POST /admin/reviews/bulk-action { action: 'approve'|'reject', ids, rejectReason? }
+type MyReviewView = ReviewView;
+// Review được công khai ngay khi tạo; admin có thể xem danh sách/chi tiết nhưng không duyệt.
 
 interface ToggleFavoriteResponse { isFavorited: boolean; favoriteCount: number }
 

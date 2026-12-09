@@ -10,13 +10,12 @@ import {
   Unique,
   UpdateDateColumn,
 } from 'typeorm';
-import { ContentStatus } from './enums';
 import { User } from './user.entity';
 import { Book } from './book.entity';
 
 @Entity('reviews')
 @Unique(['userId', 'bookId'])
-@Index('idx_reviews_book_status', ['bookId', 'status', 'createdAt'])
+@Index('idx_reviews_book_created', ['bookId', 'createdAt'])
 export class Review {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -51,27 +50,6 @@ export class Review {
 
   @Column({ name: 'image_urls', type: 'text', array: true, nullable: true })
   imageUrls: string[] | null;
-
-  @Column({
-    type: 'enum',
-    enum: ContentStatus,
-    enumName: 'content_status',
-    default: ContentStatus.Pending,
-  })
-  status: ContentStatus;
-
-  @Column({ name: 'reject_reason', type: 'text', nullable: true })
-  rejectReason: string | null;
-
-  @Column({ name: 'reviewed_by', type: 'uuid', nullable: true })
-  reviewedById: string | null;
-
-  @ManyToOne(() => User)
-  @JoinColumn({ name: 'reviewed_by' })
-  reviewedBy: Relation<User> | null;
-
-  @Column({ name: 'reviewed_at', type: 'timestamptz', nullable: true })
-  reviewedAt: Date | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

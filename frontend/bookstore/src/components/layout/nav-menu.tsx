@@ -35,7 +35,7 @@ export function NavLinks({ pathname = "" }: { pathname?: string }) {
 
 export function NavMenu() {
   return (
-    <nav aria-label="Main">
+    <nav aria-label="Điều hướng chính">
       <NavLinks pathname={usePathname()} />
     </nav>
   );
@@ -51,7 +51,7 @@ export function MobileNav() {
       <button
         type="button"
         className="-ml-2 flex size-9 items-center justify-center lg:hidden"
-        aria-label={open ? "Close menu" : "Open menu"}
+        aria-label={open ? "Đóng menu" : "Mở menu"}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
@@ -60,7 +60,7 @@ export function MobileNav() {
 
       {open && (
         <nav
-          aria-label="Main"
+          aria-label="Điều hướng chính"
           className="absolute inset-x-0 top-full z-40 border-t border-line bg-cream px-4 py-3 shadow-md md:px-8 lg:hidden"
         >
           <ul>

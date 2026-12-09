@@ -1,8 +1,8 @@
 # API — Book Store
 
-**Cập nhật 03/12/2026:** API Auth, Catalog, Cart, Checkout, Member, Admin, Blog/Content, thanh toán giả lập/thanh toán lại và các job đơn hàng S07/S08/S09 đã có. Phần backend còn lại chủ yếu là webhook SePay. Bảng trạng thái tổng thể và ghi chú route review được đặt ở [mục 5.20](#520-tiến-độ-backend-và-phần-còn-lại); thiết kế nghiệp vụ/schema xem [dbV2.md](dbV2.md).
+**Cập nhật 07/12/2026:** Blog và quy trình admin duyệt review đã được gỡ. Review công khai ngay khi tạo; API admin review chỉ đọc. Blog-only database objects được xóa bằng migration `20261207000001_remove_blog_review_moderation.sql`. Phần trang tĩnh, liên hệ và newsletter vẫn hoạt động.
 
-**15/11/2026 — Bổ sung 30 API Member:** hồ sơ/địa chỉ, đơn hàng, yêu thích, review, khiếu nại, trả hàng/hoàn tiền, ngân hàng/giao dịch và upload ảnh. Xem [mục 5.19](#519-member--30-api-mới-15112026) và [ghi chú bàn giao](MEMBER_NOTES.md). Webhook SePay chưa triển khai; các worker đã có từ 03/12/2026 (mục 5.8).
+**15/11/2026 — Bổ sung 30 API Member:** hồ sơ/địa chỉ, đơn hàng, yêu thích, review, khiếu nại, trả hàng/hoàn tiền, ngân hàng/giao dịch và upload ảnh. Xem [mục 5.19](#519-member--30-api-mới-15112026) và [ghi chú bàn giao](MEMBER_NOTES.md). Webhook SePay được bổ sung tại `POST /api/v1/webhooks/sepay`.
 
 **09/11/2026 - Xong Catalog cho khách và người dùng đăng nhập**
 
@@ -279,9 +279,9 @@ Ví dụ thứ hai cần header X-Cart-Token. Ví dụ Member (Bearer):
 
 Quyền như confirmation: Member phải là chủ đơn (Bearer), Guest gửi `token` = trackingToken trong body; sai trả 404. `success` ghi một giao dịch `SIM-<uuid>` đúng số tiền: payment `success`, đơn `pending_payment → confirmed`, lịch sử actor `system`, gửi email sau commit; gọi lại khi đã trả không tạo giao dịch mới. `fail` chuyển payment `pending → failed`; retry chuyển `failed → pending`, giữ nguyên QR và `expiresAt`. Đã hết hạn, đơn không còn chờ thanh toán hoặc đơn COD trả 409. Khi bật simulator mà chưa cấu hình SePay, `qrCodeUrl` là ảnh giữ chỗ `/placeholder-qr.svg` của FE. **Không bật simulator khi nhận đơn thật.**
 
-Xử lý giao dịch nằm ở `PaymentsService.applyBankTransaction()` (phân loại `matched/overpaid/underpaid/late/unmatched`, ghi `record_payment_webhook_event`); webhook SePay sau này chỉ cần thêm route và kiểm tra chữ ký.
+Webhook SePay nhận `POST /api/v1/webhooks/sepay`, xác thực `Authorization: Apikey <SEPAY_WEBHOOK_API_KEY>`, chỉ xử lý tiền vào và trả JSON `{ "success": true }`. Các trường `code`, `content`, `description` được dò mã đơn dạng `DH...`; giao dịch không có mã đơn vẫn được lưu để đối soát. Xử lý giao dịch dùng `PaymentsService.applyBankTransaction()` (phân loại `matched/overpaid/underpaid/late/unmatched`, ghi `record_payment_webhook_event` idempotent). Cấu hình webhook phía SePay dùng loại xác thực **API Key** và bật sự kiện tiền vào.
 
-**Thanh toán ở giai đoạn hiện tại.** COD vào pending_confirmation. Banking vào pending_payment, dùng mã đơn làm nội dung chuyển khoản. Backend cần SEPAY_BANK và SEPAY_ACCOUNT để tạo URL QR (thiếu cấu hình trả 503 và rollback, trừ khi bật simulator). Hạn QR = thời điểm tạo payment + banking_qr_ttl_minutes, mặc định 10 phút. Khi đọc lại confirmation từ mốc hết hạn, payment đang chờ có qrExpired=true và qrCodeUrl=null. FE dừng đếm ngược theo expiresAt. Webhook xác nhận tiền thuộc giai đoạn sau. Hết hạn mà chưa trả: job đơn hàng hủy đơn và trả lại tồn/coupon, chỉ khi bật `ORDER_JOBS_ENABLED` (xem dưới).
+**Thanh toán.** COD vào pending_confirmation. Banking vào pending_payment, dùng mã đơn làm nội dung chuyển khoản. Backend cần SEPAY_BANK và SEPAY_ACCOUNT để tạo URL QR (thiếu cấu hình trả 503 và rollback, trừ khi bật simulator). Hạn QR = thời điểm tạo payment + banking_qr_ttl_minutes, mặc định 10 phút. Khi đọc lại confirmation từ mốc hết hạn, payment đang chờ có qrExpired=true và qrCodeUrl=null. FE dừng đếm ngược theo expiresAt. Webhook xác nhận giao dịch tiền vào khi có `SEPAY_WEBHOOK_API_KEY` và SePay gửi đủ dữ liệu. Hết hạn mà chưa trả: job đơn hàng hủy đơn và trả lại tồn/coupon, chỉ khi bật `ORDER_JOBS_ENABLED` (xem dưới).
 
 **Job đơn hàng (03/12/2026).** Tắt mặc định; đặt `ORDER_JOBS_ENABLED=true` để quét mỗi 30 giây (hàng đợi BullMQ `order-jobs`). Mỗi đơn một transaction, khóa đơn đang đúng trạng thái cũ; lịch sử ghi actor `system`. Không có endpoint mới.
 
@@ -325,7 +325,7 @@ Nguồn chuẩn: `docs/dbV2.md`. Đề xuất FE ở `docs/draft_admin.md` chỉ
 | Admin / Dashboard | Admin | GET | `/admin/dashboard/low-stock` | Sách tồn thấp | `limit?` (1–20, mặc định 10) | Sách chưa xóa, `status ≠ discontinued`, `stock ≤ low_stock_threshold` (cùng quy tắc với `/admin/inventory/stats`), sort stock tăng |
 | Admin / Dashboard | Admin | GET | `/admin/dashboard/top-selling` | Top sách bán chạy | `from?`, `to?` (như summary, mặc định 30 ngày), `limit?` (1–20, mặc định 5) | Gọi lại best-sellers với cùng range |
 | Admin / Search | Admin | GET | `/admin/search` | Tìm nhanh toàn cục | `q*` (≥ 2 ký tự sau trim, ≤ 100) | Trả `{books,orders,users}`, mỗi nhóm tối đa 5. `books` (kèm `authors`): tên (không dấu), slug, tác giả; `orders` (kèm `recipientName`): mã, người nhận, SĐT, email guest, tên/email tài khoản; `users`: chỉ khách hàng (không gồm admin), theo họ tên/email/SĐT |
-| Admin / Notifications | Admin | GET | `/admin/notifications` | Số việc đang chờ (chuông trên header) | — | Trả `{returnRequests, complaints, contactMessages, reviews, orders, total}`: yêu cầu trả hàng `requested`, khiếu nại `new`, tin liên hệ `new`, đánh giá `pending`, đơn `pending_confirmation`. Tính trực tiếp từ dữ liệu, không có bảng thông báo hay trạng thái đã đọc |
+| Admin / Notifications | Admin | GET | `/admin/notifications` | Số việc đang chờ (chuông trên header) | — | Trả `{returnRequests, complaints, contactMessages, orders, total}`: yêu cầu trả hàng `requested`, khiếu nại `new`, tin liên hệ `new`, đơn `pending_confirmation`. Tính trực tiếp từ dữ liệu |
 
 ### 5.10 Admin — Catalog bổ sung (uploads)
 
@@ -366,13 +366,11 @@ Xem Swagger tag `Admin / Orders`, `Admin / Users`. Tóm tắt: `GET /admin/order
 
 | Method | Endpoint | Mô tả | Ghi chú |
 |---|---|---|---|
-| GET | `/admin/reviews/stats` | `{total,pending,approved,rejected}` | — |
-| GET | `/admin/reviews` | Lọc `status`, `rating` (1–5), `bookId`, `q` (tên sách, tiêu đề review, tên/email người viết); sort `created\|rating` | Mỗi dòng có `imageUrls`, `reviewedAt`, `reviewedByName`; gồm cả review của sách đã xóa |
+| GET | `/admin/reviews/stats` | `{total}` | — |
+| GET | `/admin/reviews` | Lọc `rating` (1–5), `bookId`, `q` (tên sách, tiêu đề review, tên/email người viết); sort `created\|rating` | Gồm cả review của sách đã xóa |
 | GET | `/admin/reviews/{id}` | Chi tiết | — |
-| PATCH | `/admin/reviews/{id}/status` | `{status:'approved'\|'rejected', rejectReason?}` | `rejectReason` bắt buộc khi `rejected`; không cho đặt lại trạng thái đang có; set `reviewedBy`/`reviewedAt`; trigger DB tự tính lại `rating_avg`/`rating_count`; gửi mail `review-rejected`; audit `review.approve`/`review.reject`. Người khác vừa đổi trạng thái → `409` |
-| POST | `/admin/reviews/bulk-action` | `{action:'approve'\|'reject', ids[], rejectReason?}` | `ids` 1–100. Trả `200 {succeeded, failed[]}` kể cả khi một số id lỗi, `failed[].reason` là lý do cụ thể; audit `review.bulk_action` |
 
-Khác draft_admin: trạng thái `approved/rejected` (không có `published/hidden`), không có `publish/hide` riêng.
+Review được công khai ngay sau khi tạo. Các API admin review còn lại chỉ đọc.
 
 ### 5.13 Admin — Inventory & nhập kho (A01 phần kho)
 
@@ -442,36 +440,19 @@ Khác draft_admin: không làm report tồn kho riêng (đã có `/admin/invento
 
 Không làm `/admin/settings/account` (draft #65–67): hồ sơ admin dùng `GET /admin/auth/me` + `POST /auth/change-password` sẵn có.
 
-### 5.18 Blog, trang tĩnh, liên hệ & newsletter
+### 5.18 Trang tĩnh, liên hệ & newsletter
 
-Tất cả endpoint dùng base `/api/v1`; response theo envelope chung ở mục 1. Bài blog biên tập do Admin quản lý, còn cảm nhận/đánh giá khách hàng về sách dùng `reviews` (mục 5.6 và 5.12). `topic` và `tags` của blog độc lập với thể loại sách. Bài popular xếp theo lượt xem tích lũy; lượt xem **chỉ** tăng khi gọi `POST /blog/posts/{slug}/view` (storefront lưu đệm bài viết nên lệnh GET không phản ánh số người đọc).
-
-**HTML bài viết** được làm sạch khi tạo/sửa và khi trả cho trang công khai: giữ thẻ định dạng, liên kết, ảnh; bỏ script, style, iframe, thuộc tính sự kiện và URL `javascript:`/`data:`. Nếu sau khi làm sạch không còn chữ hoặc ảnh thì trả `422`. Giới hạn 50 000 ký tự. `slug` không được là `featured` hoặc `popular`; `coverImageUrl` phải là URL `http(s)`.
+Blog và bài viết đã lưu đã được gỡ; các bảng blog được xóa bằng migration `20261207000001_remove_blog_review_moderation.sql`. Những endpoint nội dung còn lại dưới đây vẫn hoạt động.
 
 | Role | Method | Endpoint | Request / query | Ghi chú |
 |---|---|---|---|---|
-| Public | GET | `/blog/posts` | `page`, `limit`, `topic`, `tag` | Danh sách published mới nhất |
-| Public | GET | `/blog/posts/featured` | `page`, `limit`, `topic`, `tag` | Chỉ bài `isFeatured=true` |
-| Public | GET | `/blog/posts/popular` | `page`, `limit`, `topic`, `tag` | `viewCount` giảm dần |
-| Public | GET | `/blog/posts/{slug}` | — | Chi tiết published; **không** đếm lượt xem |
-| Public | POST | `/blog/posts/{slug}/view` | — | Trình duyệt gọi khi người đọc mở bài; trả `{slug,viewCount}` |
 | Public | GET | `/pages/{slug}` | — | About, FAQ, chính sách và trang tĩnh |
 | Public / User | POST | `/contact` | `{name,email,phone?,subject,message}` | User tùy chọn; Guest nhận `{id,accessToken}` để tra cứu, Member xem trong tài khoản; không gửi email |
 | Public | POST | `/contact/messages/track` | `{id,accessToken}` | Guest xem trạng thái và phản hồi; token không đặt trong URL |
 | Public | POST | `/newsletter/subscribe` | `{email}` | Không gửi email xác nhận; trả `unsubscribeToken`, đăng ký lại kích hoạt lại cùng email và cấp token mới |
 | Public | POST | `/newsletter/unsubscribe` | `{token}` | Hủy idempotent; DB chỉ lưu hash token |
-| User | GET | `/me/saved-articles` | `page`, `limit` | Danh sách bài blog đã lưu |
-| User | GET | `/me/saved-articles/{postId}` | — | `{postId,saved}` |
-| User | POST | `/me/saved-articles/{postId}` | — | Lưu bài published; gọi lặp không tạo bản ghi trùng |
-| User | DELETE | `/me/saved-articles/{postId}` | — | Bỏ lưu |
 | User | GET | `/me/contact-messages` | `page`, `limit` | Tin liên hệ và phản hồi của chính Member |
 | User | GET | `/me/contact-messages/{id}` | — | Chỉ xem liên hệ thuộc tài khoản mình |
-| Admin | GET | `/admin/blog/posts` | `page`, `limit`, `status`, `topic`, `tag`, `q`, `sort` (`created\|published\|title\|views` + `_asc\|_desc`) | Danh sách quản trị, mặc định mới tạo trước |
-| Admin | GET | `/admin/blog/posts/stats` | — | `{total,draft,published,archived}` |
-| Admin | POST | `/admin/blog/posts` | `title,slug,content`; tùy chọn `excerpt,coverImageUrl,topic,tags,status,isFeatured` | Tạo bài; publish lần đầu tự ghi `publishedAt` |
-| Admin | GET | `/admin/blog/posts/{id}` | — | Chi tiết cả draft/archived |
-| Admin | PATCH | `/admin/blog/posts/{id}` | Các field cần cập nhật | Chỉ ghi field được gửi (không đè `view_count`); `excerpt`/`topic`/`coverImageUrl` nhận `null` để xóa |
-| Admin | DELETE | `/admin/blog/posts/{id}` | — | Xóa bài và các bản ghi saved liên quan |
 | Admin | GET | `/admin/pages` | `page`, `limit` | Danh sách trang tĩnh |
 | Admin | POST | `/admin/pages` | `{slug,title,content}` | Tạo trang |
 | Admin | GET | `/admin/pages/{id}` | — | Chi tiết trang |
@@ -487,7 +468,7 @@ Lỗi chuẩn: `401` token sai/thiếu hoặc token tra cứu không hợp lệ;
 
 ### Email mới thêm cho các luồng trên
 
-`review-rejected` `{bookTitle, reason}`, `return-decision` `{orderCode, approved, refundAmount?, note?}` — xem `mail/templates/index.ts`.
+`return-decision` `{orderCode, approved, refundAmount?, note?}` — xem `mail/templates/index.ts`.
 
 ### 5.19 Member — 30 API mới (15/11/2026)
 
@@ -508,8 +489,8 @@ Tất cả cần Bearer access token. Dữ liệu được giới hạn theo ng�
 | Yêu thích | PUT | `/users/me/favorites/{bookId}` | 200 `{bookId,isFavorited,favoriteCount}`; thêm lặp không tăng count |
 | Yêu thích | DELETE | `/users/me/favorites/{bookId}` | 200 như trên; bỏ lặp vẫn thành công |
 | Review | POST | `/books/{bookId}/reviews` | `rating` 1–5; `title?`, `content?`, `imageUrls?`. Path dùng UUID sách; GET review công khai đã có vẫn dùng slug. Chỉ role `user` (Admin nhận 403) |
-| Review | GET | `/users/me/reviews` | Phân trang, `status?`, `bookId?`, `sort?`; gồm pending/approved/rejected; mỗi dòng có `bookSlug` (null khi sách không còn bán) |
-| Review | GET | `/users/me/reviews/{id}` | Chi tiết của tôi, gồm `rejectReason` |
+| Review | GET | `/users/me/reviews` | Phân trang, `bookId?`, `sort?`; mỗi dòng có `bookSlug` (null khi sách không còn bán) |
+| Review | GET | `/users/me/reviews/{id}` | Chi tiết review của tôi |
 | Khiếu nại | POST | `/users/me/complaints` | `type`, `subject`, `content`; `orderId?`, `imageUrls?` |
 | Khiếu nại | GET | `/users/me/complaints` | Phân trang, `status?`, `type?`, `sort?`; mỗi dòng có `orderCode` (null nếu không gắn đơn) |
 | Khiếu nại | GET | `/users/me/complaints/{id}` | Nội dung, ảnh (bỏ qua ảnh đã mất trên Storage), `orderCode`, phản hồi `resolutionNote` và trạng thái |
@@ -530,7 +511,7 @@ Tất cả cần Bearer access token. Dữ liệu được giới hạn theo ng�
 
 **Hồ sơ và địa chỉ.** Tái sử dụng `GET /auth/me`, `POST /auth/change-password`, `POST /uploads/avatar`. Avatar phải là ảnh do chính người dùng upload. SĐT 8–15 chữ số, có thể bắt đầu bằng `+` (tổng độ dài tối đa 15); ngày sinh không được ở tương lai. Khi còn địa chỉ phải có đúng một mặc định. Địa chỉ đầu tiên tự mặc định. Không đặt `isDefault=false` cho địa chỉ mặc định hiện tại; chọn địa chỉ khác làm mặc định. Xóa mặc định chọn địa chỉ tạo gần nhất còn lại. Ngân hàng áp dụng cùng quy tắc mặc định; không cho lưu trùng tên ngân hàng (không phân biệt hoa thường) + số tài khoản trong cùng user. Số tài khoản là chuỗi chữ/số, giữ số 0 đầu.
 
-**Đơn hàng.** Dùng `orderNumber` như Checkout. Chi tiết có timeline `{status,at}`, `returnRequest` rút gọn và `returnDeadline`, `canRequestReturn`, `canComplete`, `needsRefundForm`. Không có hủy thủ công. Hoàn tất sớm chỉ khi delivered và không còn yêu cầu requested/approved; yêu cầu rejected không chặn hoàn tất. Banking vẫn chỉ phản ánh trạng thái DB, chưa có webhook tự xác nhận.
+**Đơn hàng.** Dùng `orderNumber` như Checkout. Chi tiết có timeline `{status,at}`, `returnRequest` rút gọn và `returnDeadline`, `canRequestReturn`, `canComplete`, `needsRefundForm`. Không có hủy thủ công. Hoàn tất sớm chỉ khi delivered và không còn yêu cầu requested/approved; yêu cầu rejected không chặn hoàn tất. Banking phản ánh trạng thái DB; tiền vào được xác nhận qua webhook SePay khi cấu hình.
 
 **Review.** Không bắt buộc mua hàng. Mỗi user/sách tối đa một review, kể cả review bị từ chối. Nhãn Đã mua hàng chụp lúc viết từ đơn delivered/completed chứa sách. Review mới pending, Admin duyệt mới công khai. Chưa có sửa/xóa review. Review toàn shop: `GET /reviews` (mục 5.6).
 
@@ -540,7 +521,7 @@ Tất cả cần Bearer access token. Dữ liệu được giới hạn theo ng�
 
 **Lịch sử giao dịch.** `kind=payment` lấy payments (kể cả pending/failed/expired/refunded); `kind=refund` lấy return_requests approved/completed, amount là refund_amount. Bản ghi payment giữ nguyên số tiền thanh toán ban đầu, bản ghi refund là số tiền hoàn không gồm ship; không cộng hai loại này làm doanh thu. `at` là paidAt/createdAt với payment, refundTransferredAt/reviewedAt/createdAt với refund. Không cần bảng giao dịch riêng.
 
-**Triển khai.** Không thêm thư viện, biến môi trường hoặc migration. Dùng schema và bốn bucket Storage hiện có. Đã sửa cách đọc kết quả UPDATE RETURNING ở Admin Returns/Orders để hoàn kho đúng và chặn ghi lịch sử khi cập nhật không tác động dòng nào. Webhook SePay vẫn chưa triển khai; thanh toán lại và các worker S07/S08/S09 đã có từ 03/12/2026 (mục 5.8).
+**Triển khai.** Webhook SePay dùng schema hiện có, không thêm migration/thư viện; cấu hình `SEPAY_WEBHOOK_API_KEY` trong backend. Thanh toán lại và các worker S07/S08/S09 đã có từ 03/12/2026 (mục 5.8).
 
 ### 5.20 Tiến độ backend và phần còn lại
 
@@ -552,16 +533,16 @@ Tình trạng rà theo controller/module hiện có ngày 03/12/2026. Chi tiết
 | Catalog công khai | Hoàn tất | 18 GET cho home/search suggestions, gợi ý sách, review toàn shop, sách, danh mục, tác giả, NXB — mục 5.6 |
 | Catalog Admin | Hoàn tất | CRUD sách, danh mục, tác giả, NXB, lookups và upload ảnh sách — mục 5.9–5.10 |
 | Cart | Hoàn tất | 7 API giỏ Guest/Member, merge, promo — mục 5.7 |
-| Checkout & Order | Hoàn tất phần tạo/tra cứu đơn | 5 route: payment methods, quote, place order, confirmation, guest tracking — mục 5.8. Tạo QR và thời hạn QR đã có; đã có thanh toán lại, thanh toán giả lập và job hủy đơn hết hạn (S07); chưa có webhook |
+| Checkout & Order | Hoàn tất phần tạo/tra cứu đơn | 5 route: payment methods, quote, place order, confirmation, guest tracking — mục 5.8. Tạo QR và thời hạn QR đã có; đã có thanh toán lại, thanh toán giả lập và job hủy đơn hết hạn (S07); webhook SePay nhận tiền vào qua `POST /webhooks/sepay` |
 | Member | Hoàn tất 30 API | Hồ sơ/địa chỉ/ngân hàng, đơn, favorites, review, complaints, returns/refund, transactions và upload — mục 5.19 |
 | Admin nghiệp vụ | Hoàn tất | Orders/customers, review moderation, inventory/import, coupons, reports, complaints/returns, audit/settings, dashboard/search — mục 5.9–5.17 |
-| Blog, Content | Hoàn tất 32 endpoint | Blog public/Admin, trang tĩnh, contact, newsletter, saved articles và hộp thư Member — mục 5.18. Reply contact chỉ hiện trong hệ thống, không gửi email |
+| Content | Đang dùng | Trang tĩnh, contact, newsletter và hộp thư Member — mục 5.18. Blog và saved articles đã gỡ |
 
-**Trường dữ liệu cần tra theo API:** Member review nhận `rating` (1–5), `title?`, `content?`, `imageUrls?` (tối đa 5); trả `id`, `bookId`, `rating`, `title`, `content`, `imageUrls`, `isVerifiedPurchase`, `status`, `createdAt`. Bài blog nhận `title`, `slug`, `content` và tùy chọn `excerpt`, `coverImageUrl`, `topic`, `tags`, `status`, `isFeatured`. Trang tĩnh nhận `slug`, `title`, `content`; contact nhận `name`, `email`, `phone?`, `subject`, `message`; newsletter nhận `email` và trả token hủy. DTO/giới hạn đầy đủ được khai báo trong Swagger và phần route tương ứng.
+**Trường dữ liệu cần tra theo API:** Member review nhận `rating` (1–5), `title?`, `content?`, `imageUrls?` (tối đa 5); trả `id`, `bookId`, `rating`, `title`, `content`, `imageUrls`, `isVerifiedPurchase`, `createdAt`. Trang tĩnh nhận `slug`, `title`, `content`; contact nhận `name`, `email`, `phone?`, `subject`, `message`; newsletter nhận `email` và trả token hủy. DTO/giới hạn đầy đủ được khai báo trong Swagger và phần route tương ứng.
 
 **Còn phải làm hoặc chốt:**
 
-- Webhook SePay: xác minh chữ ký, ghi nhận sự kiện idempotent và cập nhật payment/order theo đặc tả mục 3.2 của `dbV2.md`.
+- Mở rộng webhook nếu cần HMAC-SHA256 hoặc đối soát giao dịch tự động; hiện tại endpoint dùng API Key và idempotency theo transaction ID.
 - Thông báo trong ứng dụng cho thành viên, wishlist mở rộng, 2FA/Google Login, đọc thử và book requests không thuộc phạm vi hiện tại.
 
 ## 6. Schemas dùng chung

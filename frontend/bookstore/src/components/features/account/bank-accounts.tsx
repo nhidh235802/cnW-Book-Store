@@ -42,7 +42,7 @@ export function BankAccounts({ accounts }: { accounts: BankAccount[] }) {
       isDefault: data.get("isDefault") === "on",
     };
     if (!/^[a-zA-Z0-9]{1,30}$/.test(input.accountNumber)) {
-      setError("The account number can only contain letters and digits.");
+      setError("Số tài khoản chỉ được chứa chữ cái và chữ số.");
       return;
     }
     if (await run(() => createBankAccount(input))) setAdding(false);
@@ -53,30 +53,30 @@ export function BankAccounts({ accounts }: { accounts: BankAccount[] }) {
       {adding ? (
         <form onSubmit={handleSubmit} className="mb-6 space-y-4 rounded-sm border border-line bg-surface p-6">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Bank" name="bankName" maxLength={100} required />
-            <Field label="Account number" name="accountNumber" inputMode="numeric" maxLength={30} required />
+            <Field label="Ngân hàng" name="bankName" maxLength={100} required />
+            <Field label="Số tài khoản" name="accountNumber" inputMode="numeric" maxLength={30} required />
           </div>
-          <Field label="Account holder" name="accountName" maxLength={100} required />
+          <Field label="Chủ tài khoản" name="accountName" maxLength={100} required />
           <label className="flex items-center gap-2 text-xs text-muted">
-            <input type="checkbox" name="isDefault" className="accent-foreground" /> Use as my default account
+            <input type="checkbox" name="isDefault" className="accent-foreground" /> Đặt làm tài khoản mặc định
           </label>
           <div className="flex gap-2">
             <Button type="submit" size="sm" disabled={busy}>
-              {busy ? "Saving…" : "Save account"}
+              {busy ? "Đang lưu…" : "Lưu tài khoản"}
             </Button>
             <Button variant="ghost" size="sm" onClick={() => setAdding(false)}>
-              Cancel
+              Hủy
             </Button>
           </div>
         </form>
       ) : (
         <Button size="sm" className="mb-6" onClick={() => setAdding(true)}>
-          <Icon name="plus" size={12} /> Add bank account
+          <Icon name="plus" size={12} /> Thêm tài khoản ngân hàng
         </Button>
       )}
 
       {error && <p className="mb-4 text-xs text-[#9a3a2a]">{error}</p>}
-      {accounts.length === 0 && <p className="text-sm text-muted">No bank accounts yet.</p>}
+      {accounts.length === 0 && <p className="text-sm text-muted">Chưa có tài khoản ngân hàng nào.</p>}
 
       <ul className="grid gap-4 md:grid-cols-2">
         {accounts.map((account) => (
@@ -84,7 +84,7 @@ export function BankAccounts({ accounts }: { accounts: BankAccount[] }) {
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-serif text-lg">{account.bankName}</h2>
               {account.isDefault && (
-                <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-medium">Default</span>
+                <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-medium">Mặc định</span>
               )}
             </div>
             <p className="text-sm font-medium">{account.accountNumber}</p>
@@ -97,11 +97,11 @@ export function BankAccounts({ accounts }: { accounts: BankAccount[] }) {
                   disabled={busy}
                   onClick={() => run(() => setDefaultBankAccount(account.id))}
                 >
-                  Set as default
+                  Đặt làm mặc định
                 </Button>
               )}
               <Button variant="ghost" size="sm" disabled={busy} onClick={() => run(() => deleteBankAccount(account.id))}>
-                Remove
+                Xóa
               </Button>
             </div>
           </li>

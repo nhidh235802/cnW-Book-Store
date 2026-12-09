@@ -42,23 +42,23 @@ export function ContactMessageForm() {
   if (sent) {
     return (
       <div className="rounded-sm border border-line bg-surface p-8 text-center">
-        <p className="font-serif text-2xl">Message received</p>
+        <p className="font-serif text-2xl">Đã nhận được tin nhắn</p>
         <p className="mt-2 text-sm text-muted">
           {sent === "member" ? (
             <>
-              Our reply will appear on your{" "}
+              Câu trả lời sẽ xuất hiện trong mục{" "}
               <Link href="/account/messages" className="underline underline-offset-4">
-                Messages
+                Tin nhắn
               </Link>{" "}
-              page. We don’t email it.
+              của bạn. Chúng tôi không gửi câu trả lời qua email.
             </>
           ) : (
             <>
-              You sent this without signing in, so there is no reply page for it.{" "}
+              Bạn đã gửi tin nhắn khi chưa đăng nhập nên sẽ không có trang để xem câu trả lời.{" "}
               <Link href={SIGN_IN} className="underline underline-offset-4">
-                Sign in
+                Đăng nhập
               </Link>{" "}
-              before your next message to see replies.
+              trước khi gửi tin nhắn lần sau để xem câu trả lời.
             </>
           )}
         </p>
@@ -69,25 +69,25 @@ export function ContactMessageForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-4 rounded-sm border border-line bg-surface p-6 sm:p-8">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Name" name="name" autoComplete="name" maxLength={100} required />
+        <Field label="Họ và tên" name="name" autoComplete="name" maxLength={100} required />
         <Field label="Email" name="email" type="email" autoComplete="email" required />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Phone (optional)" name="phone" type="tel" autoComplete="tel" maxLength={15} />
-        <Field label="Subject" name="subject" placeholder="Order enquiry, rare book request…" maxLength={200} required />
+        <Field label="Điện thoại (không bắt buộc)" name="phone" type="tel" autoComplete="tel" maxLength={15} />
+        <Field label="Chủ đề" name="subject" placeholder="Hỏi về đơn hàng, tìm sách quý..." maxLength={200} required />
       </div>
-      <TextAreaField label="Message" name="message" maxLength={5000} required />
+      <TextAreaField label="Tin nhắn" name="message" maxLength={5000} required />
       {signedIn === false && (
         <p className="text-xs text-muted">
           <Link href={SIGN_IN} className="underline underline-offset-4">
-            Sign in to see replies
+            Đăng nhập để xem câu trả lời
           </Link>
-          . We can only show our answer to signed-in readers.
+          . Chỉ độc giả đã đăng nhập mới xem được câu trả lời.
         </p>
       )}
       {error && <p className="text-xs text-[#9a3a2a]">{error}</p>}
       <Button type="submit" size="lg" disabled={submitting}>
-        {submitting ? "Sending…" : "Send message"}
+        {submitting ? "Đang gửi…" : "Gửi tin nhắn"}
       </Button>
     </form>
   );

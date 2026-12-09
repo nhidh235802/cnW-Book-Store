@@ -8,7 +8,7 @@ import { MailService } from '../mail/mail.service';
 export interface BankTransaction {
   gatewayTransactionId: string;
   /** Nội dung chuyển khoản (= orders.code). */
-  transferRef: string;
+  transferRef: string | null;
   /** Số tiền thực nhận (VND). */
   amount: number;
   payload: Record<string, unknown>;
@@ -165,7 +165,7 @@ export class PaymentsService {
 
   private async lockOrder(
     em: EntityManager,
-    code: string,
+    code: string | null,
   ): Promise<LockedOrder | undefined> {
     const [order] = await em.query(
       `select o.id, o.code, o.status, o.total_amount as total, coalesce(u.email, o.guest_email)::text as email

@@ -7,42 +7,40 @@ import { Logo } from "./header";
 
 const columns = [
   {
-    title: "Shop",
+    title: "Mua sắm",
     links: [
-      { href: "/books", label: "Shop" },
-      { href: "/categories", label: "Categories" },
-      { href: "/authors", label: "Authors" },
-      { href: "/books?sort=newest", label: "New Arrivals" },
-      { href: "/books?sort=featured", label: "Best Sellers" },
-      { href: "/reviews", label: "Reader Reviews" },
+      { href: "/books", label: "Cửa hàng" },
+      { href: "/categories", label: "Danh mục" },
+      { href: "/authors", label: "Tác giả" },
+      { href: "/reviews", label: "Đánh giá sách" },
     ],
   },
   {
-    title: "Help",
+    title: "Hỗ trợ",
     links: [
-      { href: "/faq", label: "FAQ" },
-      { href: "/track-order", label: "Track Order" },
-      { href: "/contact", label: "Contact" },
+      { href: "/faq", label: "Câu hỏi thường gặp" },
+      { href: "/track-order", label: "Tra cứu đơn hàng" },
+      { href: "/contact", label: "Liên hệ" },
     ],
   },
   {
-    title: "Account",
+    title: "Tài khoản",
     links: [
-      { href: "/login", label: "Sign In" },
-      { href: "/register", label: "Create Account" },
+      { href: "/login", label: "Đăng nhập" },
+      { href: "/register", label: "Tạo tài khoản" },
     ],
   },
 ];
 
 const legalLinks = [
-  { href: "/privacy", label: "Privacy Policy" },
-  { href: "/terms", label: "Terms of Service" },
+  { href: "/privacy", label: "Chính sách quyền riêng tư" },
+  { href: "/terms", label: "Điều khoản dịch vụ" },
 ];
 
 const socialLinks = [
-  { href: "/blogs", label: "Book Club", icon: bookClubIcon },
-  { href: "/blogs", label: "Press Feed", icon: rssIcon },
-  { href: "/contact", label: "Correspondence", icon: mailIcon },
+  { href: "/blogs", label: "Câu lạc bộ sách", icon: bookClubIcon },
+  { href: "/blogs", label: "Tin tức", icon: rssIcon },
+  { href: "/contact", label: "Liên hệ", icon: mailIcon },
 ];
 
 export function Footer() {
@@ -53,9 +51,9 @@ export function Footer() {
           <div className="col-span-2 flex flex-col gap-2 md:col-span-1">
             <Logo size="md" />
             <p className="max-w-72 text-meta leading-5.25 text-muted">
-              An independent boutique bookseller dedicated to curated discovery, bibliographic
-              provenance, and enduring literary culture. Purveyors of physical craft and rare
-              unbleached bindings.
+              Hiệu sách độc lập dành cho những độc giả yêu thích khám phá sách được tuyển chọn,
+              giá trị xuất bản và văn hóa đọc bền vững. Chúng tôi trân trọng nghề làm sách thủ công
+              và những ấn bản quý hiếm.
             </p>
           </div>
           {columns.map((column) => (
@@ -86,7 +84,7 @@ export function Footer() {
                 {link.label}
               </Link>
             ))}
-            <span>Copyright © BOOKSTORE. All rights reserved.</span>
+            <span>Bản quyền © BOOKSTORE. Bảo lưu mọi quyền.</span>
           </div>
           <div className="flex items-center gap-4">
             {socialLinks.map((link) => (

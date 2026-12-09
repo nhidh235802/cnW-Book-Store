@@ -29,7 +29,7 @@ export function RefundForm({ returnId, accounts }: { returnId: string; accounts:
       saveAsDefault: data.get("saveAsDefault") === "on",
     };
     if (!/^[a-zA-Z0-9]{1,30}$/.test(input.bankAccountNumber)) {
-      setError("The account number can only contain letters and digits.");
+      setError("Số tài khoản chỉ được chứa chữ cái và chữ số.");
       return;
     }
     setSending(true);
@@ -47,7 +47,7 @@ export function RefundForm({ returnId, accounts }: { returnId: string; accounts:
     <div className="mt-4 space-y-4">
       {accounts.length > 1 && (
         <Select
-          aria-label="Saved bank account"
+          aria-label="Tài khoản ngân hàng đã lưu"
           value={selected.id}
           onChange={(event) => setSelected(accounts.find((account) => account.id === event.target.value) ?? accounts[0])}
           options={accounts.map((account) => ({
@@ -59,9 +59,9 @@ export function RefundForm({ returnId, accounts }: { returnId: string; accounts:
       {/* The key re-reads the defaults when another saved account is picked. */}
       <form key={selected?.id} onSubmit={handleSubmit} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Bank" name="bankName" defaultValue={selected?.bankName} maxLength={100} required />
+          <Field label="Ngân hàng" name="bankName" defaultValue={selected?.bankName} maxLength={100} required />
           <Field
-            label="Account number"
+            label="Số tài khoản"
             name="bankAccountNumber"
             defaultValue={selected?.accountNumber}
             inputMode="numeric"
@@ -70,23 +70,23 @@ export function RefundForm({ returnId, accounts }: { returnId: string; accounts:
           />
         </div>
         <Field
-          label="Account holder"
+          label="Chủ tài khoản"
           name="bankAccountName"
           defaultValue={selected?.accountName}
           maxLength={100}
           required
         />
         <label className="flex items-center gap-2 text-xs text-muted">
-          <input type="checkbox" name="saveAsDefault" className="accent-foreground" /> Save as my default account
+          <input type="checkbox" name="saveAsDefault" className="accent-foreground" /> Đặt làm tài khoản mặc định
         </label>
-        <p className="text-xs text-muted">Please check the details: they can’t be changed after you send them.</p>
+        <p className="text-xs text-muted">Vui lòng kiểm tra thông tin vì bạn không thể thay đổi sau khi gửi.</p>
         {error && (
           <p role="alert" className="text-xs text-[#9a3a2a]">
             {error}
           </p>
         )}
         <Button type="submit" size="sm" disabled={busy}>
-          {busy ? "Sending…" : "Send my refund"}
+          {busy ? "Đang gửi…" : "Gửi yêu cầu hoàn tiền"}
         </Button>
       </form>
     </div>

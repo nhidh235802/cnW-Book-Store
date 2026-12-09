@@ -9,27 +9,27 @@ import { cn } from "@/lib/utils/cn";
 import { formatDate } from "@/lib/utils/format-date";
 import { formatPrice } from "@/lib/utils/format-price";
 
-export const metadata: Metadata = { title: "Transactions" };
+export const metadata: Metadata = { title: "Giao dịch" };
 
 const PATH = "/account/transactions";
 
 const FILTERS: { kind?: TransactionDto["kind"]; label: string }[] = [
-  { label: "All" },
-  { kind: "payment", label: "Payments" },
-  { kind: "refund", label: "Refunds" },
+  { label: "Tất cả" },
+  { kind: "payment", label: "Thanh toán" },
+  { kind: "refund", label: "Hoàn tiền" },
 ];
 
 const STATUS_LABELS: Record<TransactionDto["status"], string> = {
-  pending: "Awaiting payment",
-  success: "Paid",
-  failed: "Failed",
-  expired: "Expired",
-  refunded: "Paid, later refunded",
-  approved: "Waiting for your bank details",
-  completed: "Refunded",
+  pending: "Chờ thanh toán",
+  success: "Đã thanh toán",
+  failed: "Thất bại",
+  expired: "Đã hết hạn",
+  refunded: "Đã thanh toán, sau đó được hoàn tiền",
+  approved: "Chờ thông tin tài khoản ngân hàng",
+  completed: "Đã hoàn tiền",
 };
 
-const METHOD_LABELS = { cod: "Cash on delivery", banking: "Bank transfer" } as const;
+const METHOD_LABELS = { cod: "Thanh toán khi nhận hàng", banking: "Chuyển khoản ngân hàng" } as const;
 
 // Reads the query string, so it streams in behind <Suspense>.
 async function Transactions({ searchParams }: { searchParams: PageProps<"/account/transactions">["searchParams"] }) {
@@ -40,7 +40,7 @@ async function Transactions({ searchParams }: { searchParams: PageProps<"/accoun
 
   return (
     <>
-      <nav aria-label="Filter" className="mb-5 flex gap-2">
+      <nav aria-label="Lọc giao dịch" className="mb-5 flex gap-2">
         {FILTERS.map((filter) => (
           <Link
             key={filter.label}
@@ -57,14 +57,14 @@ async function Transactions({ searchParams }: { searchParams: PageProps<"/accoun
       </nav>
 
       {transactions.length === 0 ? (
-        <p className="text-sm text-muted">Nothing here yet.</p>
+        <p className="text-sm text-muted">Chưa có giao dịch nào.</p>
       ) : (
         <ul className="divide-y divide-line rounded-sm border border-line bg-surface px-5">
           {transactions.map((transaction) => (
             <li key={`${transaction.kind}-${transaction.id}`} className="flex flex-wrap items-center gap-3 py-4">
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium">
-                  {transaction.kind === "refund" ? "Refund" : "Payment"} ·{" "}
+                  {transaction.kind === "refund" ? "Hoàn tiền" : "Thanh toán"} ·{" "}
                   <Link href={`/account/orders/${transaction.orderCode}`} className="underline underline-offset-4">
                     {transaction.orderCode}
                   </Link>
@@ -90,8 +90,8 @@ async function Transactions({ searchParams }: { searchParams: PageProps<"/accoun
 
 export default function TransactionsPage({ searchParams }: PageProps<"/account/transactions">) {
   return (
-    <AccountSection title="Transactions" description="Your payments and refunds, newest first.">
-      <Suspense fallback={<p className="text-sm text-muted">Loading…</p>}>
+    <AccountSection title="Giao dịch" description="Các khoản thanh toán và hoàn tiền của bạn, mới nhất trước.">
+      <Suspense fallback={<p className="text-sm text-muted">Đang tải…</p>}>
         <Transactions searchParams={searchParams} />
       </Suspense>
     </AccountSection>

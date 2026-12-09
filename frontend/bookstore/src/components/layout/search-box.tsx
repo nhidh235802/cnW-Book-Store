@@ -13,10 +13,10 @@ const DEBOUNCE_MS = 300;
 /** The suggestions as titled groups, each option knowing where it leads. */
 function toGroups({ books, authors, publishers }: SuggestionsDto) {
   return [
-    { title: "Books", options: books.map((b) => ({ id: b.id, label: b.title, href: `/books/${b.slug}` })) },
-    { title: "Authors", options: authors.map((a) => ({ id: a.id, label: a.name, href: `/authors/${a.id}` })) },
+    { title: "Sách", options: books.map((b) => ({ id: b.id, label: b.title, href: `/books/${b.slug}` })) },
+    { title: "Tác giả", options: authors.map((a) => ({ id: a.id, label: a.name, href: `/authors/${a.id}` })) },
     {
-      title: "Publishers",
+      title: "Nhà xuất bản",
       options: publishers.map((p) => ({ id: p.id, label: p.name, href: `/books?publisherId=${p.id}` })),
     },
   ].filter((group) => group.options.length > 0);
@@ -93,8 +93,8 @@ export function SearchBox({ className }: { className?: string }) {
       <input
         type="search"
         name="q"
-        placeholder="Search books, authors, publishers..."
-        aria-label="Search books"
+        placeholder="Tìm sách, tác giả, nhà xuất bản..."
+        aria-label="Tìm sách"
         role="combobox"
         aria-autocomplete="list"
         aria-expanded={expanded}
@@ -114,7 +114,7 @@ export function SearchBox({ className }: { className?: string }) {
       />
       <button
         type="submit"
-        aria-label="Search"
+        aria-label="Tìm kiếm"
         className="absolute top-1/2 right-4 flex -translate-y-1/2 items-center"
       >
         <Image src={searchIcon} alt="" />
@@ -123,7 +123,7 @@ export function SearchBox({ className }: { className?: string }) {
       <div
         id={listId}
         role="listbox"
-        aria-label="Suggestions"
+        aria-label="Gợi ý tìm kiếm"
         hidden={!expanded}
         // Keeps the focus in the input, so a click lands before the list closes.
         onMouseDown={(event) => event.preventDefault()}

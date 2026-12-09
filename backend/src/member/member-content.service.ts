@@ -9,7 +9,6 @@ import {
   BookStatus,
   Complaint,
   ComplaintStatus,
-  ContentStatus,
   Favorite,
   Order,
   Review,
@@ -118,7 +117,6 @@ export class MemberContentService {
             userId,
             bookId,
             isVerifiedPurchase: verified.value,
-            status: ContentStatus.Pending,
           }),
         );
         return r.id;
@@ -137,7 +135,6 @@ export class MemberContentService {
     const [rows, total] = await this.db.getRepository(Review).findAndCount({
       where: {
         userId,
-        ...(q.status ? { status: q.status } : {}),
         ...(q.bookId ? { bookId: q.bookId } : {}),
       },
       relations: { book: true },
@@ -181,8 +178,6 @@ export class MemberContentService {
       content: r.content,
       imageUrls: r.imageUrls ?? [],
       isVerifiedPurchase: r.isVerifiedPurchase,
-      status: r.status,
-      rejectReason: r.rejectReason,
       createdAt: r.createdAt,
     };
   }

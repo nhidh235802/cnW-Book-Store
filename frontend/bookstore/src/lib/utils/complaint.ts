@@ -1,16 +1,16 @@
 import type { ComplaintStatusDto, ComplaintTypeDto } from "@/lib/api/dto";
 
 export const COMPLAINT_TYPE_LABELS: Record<ComplaintTypeDto, string> = {
-  order: "An order",
-  product: "A book",
-  payment: "A payment",
-  service: "Our service",
-  other: "Something else",
+  order: "Đơn hàng",
+  product: "Sản phẩm",
+  payment: "Thanh toán",
+  service: "Dịch vụ",
+  other: "Khác",
 };
 
 export const COMPLAINT_STATUS_LABELS: Record<ComplaintStatusDto, string> = {
-  new: "Sent",
-  in_progress: "In progress",
-  resolved: "Resolved",
-  rejected: "Closed",
+  new: "Đã gửi",
+  in_progress: "Đang xử lý",
+  resolved: "Đã giải quyết",
+  rejected: "Đã đóng",
 };

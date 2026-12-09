@@ -21,7 +21,7 @@ export function Star({ filled = true, size = 12 }: { filled?: boolean; size?: nu
 
 export function Stars({ value, size = 14, className }: { value: number; size?: number; className?: string }) {
   return (
-    <span className={cn("inline-flex gap-0.5", className)} aria-label={`${value} out of 5`}>
+    <span className={cn("inline-flex gap-0.5", className)} aria-label={`${value} trên 5 sao`}>
       {[1, 2, 3, 4, 5].map((n) => (
         <Star key={n} filled={n <= Math.round(value)} size={size} />
       ))}

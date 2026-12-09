@@ -113,7 +113,7 @@ export class BooksController {
 
   @Get(':slug/reviews')
   @slugParam()
-  @ApiOperation({ summary: 'Review đã duyệt của sách' })
+  @ApiOperation({ summary: 'Review công khai của sách' })
   @ApiPaged(CatalogReviewDto, 'Trang review')
   @errors()
   reviews(@Param('slug') slug: string, @Query() q: ReviewQueryDto) {
@@ -270,7 +270,7 @@ export class CatalogController {
   @ApiOperation({
     summary: 'Review mới nhất toàn shop',
     description:
-      'Chỉ review đã duyệt của sách còn bán. Lọc `rating`, `hasImage`, `verifiedOnly`; sort theo ngày viết.',
+      'Review công khai của sách còn bán. Lọc `rating`, `hasImage`, `verifiedOnly`; sort theo ngày viết.',
   })
   @ApiPaged(CatalogShopReviewDto, 'Trang review')
   @ApiErrors(E.unauthorized(), E.validation())

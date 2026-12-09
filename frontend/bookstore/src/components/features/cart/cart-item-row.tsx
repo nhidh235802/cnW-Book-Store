@@ -7,10 +7,10 @@ import { formatPrice } from "@/lib/utils/format-price";
 import type { CartItem, CartWarning } from "@/types/order";
 
 export const CART_WARNINGS: Record<CartWarning, string> = {
-  price_changed: "The price has changed since you added this book.",
-  out_of_stock: "Out of stock. Untick or remove this book to check out.",
-  insufficient_stock: "Not enough copies left. Lower the quantity to check out.",
-  unavailable: "No longer for sale. Untick or remove this book to check out.",
+  price_changed: "Giá sách đã thay đổi kể từ khi bạn thêm vào giỏ.",
+  out_of_stock: "Sách đã hết hàng. Bỏ chọn hoặc xóa sách này để tiếp tục thanh toán.",
+  insufficient_stock: "Số lượng còn lại không đủ. Hãy giảm số lượng để tiếp tục thanh toán.",
+  unavailable: "Sách không còn được bán. Bỏ chọn hoặc xóa sách này để tiếp tục thanh toán.",
 };
 
 interface CartItemRowProps {
@@ -36,7 +36,7 @@ export function QuantityStepper({
     <div className="inline-flex h-9 items-center rounded-[3px] border border-line bg-surface">
       <button
         type="button"
-        aria-label="Decrease quantity"
+        aria-label="Giảm số lượng"
         disabled={disabled || value <= min}
         onClick={() => onChange(value - 1)}
         className="flex h-full w-8 items-center justify-center text-muted hover:text-foreground disabled:opacity-40"
@@ -46,7 +46,7 @@ export function QuantityStepper({
       <span className="w-8 text-center text-sm tabular-nums">{value}</span>
       <button
         type="button"
-        aria-label="Increase quantity"
+        aria-label="Tăng số lượng"
         disabled={disabled}
         onClick={() => onChange(value + 1)}
         className="flex h-full w-8 items-center justify-center text-muted hover:text-foreground disabled:opacity-40"
@@ -65,7 +65,7 @@ export function CartItemRow({ item, onQuantityChange, onSelectedChange, onRemove
         checked={item.selected}
         disabled={disabled}
         onChange={(event) => onSelectedChange(event.target.checked)}
-        aria-label={`Check out ${item.title}`}
+        aria-label={`Chọn ${item.title} để thanh toán`}
         className="mt-1 size-4 shrink-0 accent-foreground"
       />
       <Link href={`/books/${item.slug}`} className="w-20 shrink-0">
@@ -88,7 +88,7 @@ export function CartItemRow({ item, onQuantityChange, onSelectedChange, onRemove
             type="button"
             onClick={onRemove}
             disabled={disabled}
-            aria-label={`Remove ${item.title}`}
+            aria-label={`Xóa ${item.title}`}
             className="text-muted hover:text-foreground"
           >
             <Icon name="trash" size={16} />

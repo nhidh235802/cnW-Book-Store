@@ -22,7 +22,7 @@ export function LoginForm() {
     const password = String(data.get("password") ?? "");
     const remember = data.get("remember") === "on";
     if (!email || !password) {
-      setError("Please enter your email and password.");
+      setError("Vui lòng nhập email và mật khẩu.");
       return;
     }
     setSubmitting(true);
@@ -38,8 +38,8 @@ export function LoginForm() {
       }
       setError(
         err instanceof ApiError && err.code === "CUSTOMER_ONLY"
-          ? "This is a staff account. Use the Admin tab to sign in."
-          : errorMessage(err, "Email or password is incorrect."),
+          ? "Đây là tài khoản nhân viên. Vui lòng chọn tab Quản trị viên để đăng nhập."
+          : errorMessage(err, "Email hoặc mật khẩu không chính xác."),
       );
       setSubmitting(false);
     }
@@ -47,19 +47,19 @@ export function LoginForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-      <Field label="Email" name="email" type="email" autoComplete="email" placeholder="you@example.com" />
-      <Field label="Password" name="password" type="password" autoComplete="current-password" />
+      <Field label="Email" name="email" type="email" autoComplete="email" placeholder="ban@example.com" />
+      <Field label="Mật khẩu" name="password" type="password" autoComplete="current-password" />
       <div className="flex items-center justify-between text-xs">
         <label className="flex items-center gap-2 text-muted">
-          <input type="checkbox" name="remember" className="accent-foreground" /> Remember me
+          <input type="checkbox" name="remember" className="accent-foreground" /> Ghi nhớ đăng nhập
         </label>
         <Link href="/forgot-password" className="text-muted underline-offset-4 hover:text-foreground hover:underline">
-          Forgot password?
+          Quên mật khẩu?
         </Link>
       </div>
       {error && <p className="text-xs text-[#9a3a2a]">{error}</p>}
       <Button type="submit" size="lg" className="w-full" disabled={submitting}>
-        {submitting ? "Signing in…" : "Sign in"}
+        {submitting ? "Đang đăng nhập…" : "Đăng nhập"}
       </Button>
     </form>
   );

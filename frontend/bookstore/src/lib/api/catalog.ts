@@ -7,7 +7,6 @@ import type { ReviewFilters } from "@/lib/utils/review-filters";
 import { ApiError, isNotFound } from "./client";
 import type {
   AuthorDto,
-  BlogPostDto,
   BookDetailDto,
   BookFacetsDto,
   BookSummaryDto,
@@ -17,8 +16,6 @@ import type {
 } from "./dto";
 import {
   toAuthor,
-  toBlogPost,
-  toBlogPostDetail,
   toBook,
   toBookDetail,
   toCategory,
@@ -316,34 +313,25 @@ export async function search(q: string): Promise<SearchResults> {
 
 /** GET /blog/posts */
 export async function getBlogPosts(limit = 12): Promise<BlogPost[]> {
-  "use cache";
-  cacheLife("minutes");
-  const { data } = await publicRequest<BlogPostDto[]>("/blog/posts", { query: { page: 1, limit } });
-  return data.map(toBlogPost);
+  void limit;
+  return [];
 }
 
 /** GET /blog/posts/featured */
 export async function getFeaturedPost(): Promise<BlogPost | undefined> {
-  "use cache";
-  cacheLife("minutes");
-  const { data } = await publicRequest<BlogPostDto[]>("/blog/posts/featured", { query: { page: 1, limit: 1 } });
-  return data[0] && toBlogPost(data[0]);
+  return undefined;
 }
 
 /** GET /blog/posts/popular: the most read posts, leaving out those nobody has read yet. */
 export async function getPopularPosts(limit = 4): Promise<BlogPost[]> {
-  "use cache";
-  cacheLife("minutes");
-  const { data } = await publicRequest<BlogPostDto[]>("/blog/posts/popular", { query: { page: 1, limit } });
-  return data.filter((post) => post.viewCount > 0).map(toBlogPost);
+  void limit;
+  return [];
 }
 
 /** GET /blog/posts/{slug} */
 export async function getBlogPostBySlug(slug: string): Promise<BlogPostDetail | undefined> {
-  "use cache";
-  cacheLife("minutes");
-  const result = await orUndefined(publicRequest<BlogPostDto>(`/blog/posts/${encodeURIComponent(slug)}`));
-  return result && toBlogPostDetail(result.data);
+  void slug;
+  return undefined;
 }
 
 /**

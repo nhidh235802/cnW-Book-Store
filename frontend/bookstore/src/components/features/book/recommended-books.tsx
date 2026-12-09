@@ -45,7 +45,7 @@ export function RecommendedBooks({ skip = [], className }: RecommendedBooksProps
   return (
     <section className={cn("py-16", className)}>
       <div className="container-page">
-        <SectionHeader eyebrow="Picked for you" title="Recommended for you" />
+        <SectionHeader eyebrow="Dành riêng cho bạn" title="Gợi ý cho bạn" />
         <BookGrid books={shown} />
       </div>
     </section>

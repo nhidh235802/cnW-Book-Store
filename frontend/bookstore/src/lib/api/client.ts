@@ -35,7 +35,7 @@ export function isNotFound(error: unknown) {
 }
 
 /** Turns any thrown value into a message that is safe to show in a form. */
-export function errorMessage(error: unknown, fallback = "Something went wrong. Please try again.") {
+export function errorMessage(error: unknown, fallback = "Đã xảy ra lỗi. Vui lòng thử lại.") {
   if (error instanceof ApiError) return error.details[0]?.message ?? error.message ?? fallback;
   return fallback;
 }
@@ -66,7 +66,7 @@ export function buildPath(path: string, query?: Record<string, QueryValue>) {
 }
 
 async function toApiError(response: Response) {
-  let message = response.statusText || `Request failed with status ${response.status}`;
+  let message = `Yêu cầu thất bại (mã ${response.status}).`;
   let code: string | undefined;
   let details: ApiErrorDetail[] | undefined;
   try {

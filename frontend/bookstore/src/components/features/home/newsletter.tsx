@@ -18,7 +18,7 @@ export function Newsletter() {
     event.preventDefault();
     const email = new FormData(event.currentTarget).get("email")?.toString().trim() ?? "";
     if (!EMAIL_PATTERN.test(email)) {
-      setError("Please enter a valid email address.");
+      setError("Vui lòng nhập địa chỉ email hợp lệ.");
       return;
     }
     setError("");
@@ -45,19 +45,19 @@ export function Newsletter() {
 
         <div className="relative mx-auto flex max-w-2xl flex-col items-center text-center">
           <p className="mb-1 text-label font-medium tracking-[1.1px] text-accent-soft uppercase">
-            Bi-weekly literary gazette
+            Bản tin văn học hai tuần một lần
           </p>
           <h2 className="mb-2 font-serif text-[32px] leading-10 font-medium tracking-[-0.8px] text-white sm:text-heading">
-            Join Our Literary Circle
+            Tham gia cộng đồng yêu sách
           </h2>
           <p className="mb-7 text-base leading-relaxed text-mist sm:text-lead">
-            Receive thoughtful monograph essays, advance access to limited letterpress printings,
-            and bibliographic reading recommendations directly from our curators.
+            Nhận bài viết chuyên sâu, quyền tiếp cận sớm các ấn bản in giới hạn và gợi ý đọc sách
+            được tuyển chọn trực tiếp từ đội ngũ của chúng tôi.
           </p>
 
           {subscribed ? (
             <p role="status" className="text-ui text-accent-soft">
-              Thank you — the next dispatch is on its way.
+              Cảm ơn bạn — bản tin tiếp theo sẽ sớm được gửi đến.
             </p>
           ) : (
             <form
@@ -69,8 +69,8 @@ export function Newsletter() {
                 <input
                   type="email"
                   name="email"
-                  placeholder="Enter your email address..."
-                  aria-label="Email address"
+                  placeholder="Nhập địa chỉ email của bạn..."
+                  aria-label="Địa chỉ email"
                   aria-invalid={error ? true : undefined}
                   aria-describedby={error ? "newsletter-error" : undefined}
                   onChange={() => error && setError("")}
@@ -87,17 +87,17 @@ export function Newsletter() {
                 disabled={submitting}
                 className="h-10 bg-accent-soft px-7 text-ui font-semibold text-accent-ink transition-colors hover:bg-tan disabled:opacity-60"
               >
-                Subscribe
+                Đăng ký
               </button>
             </form>
           )}
 
           <p className="mt-4 text-meta text-mist/70">
-            No marketing noise or ephemeral promotions. Read our{" "}
+            Không thư rác tiếp thị hay khuyến mãi nhất thời. Xem{" "}
             <Link href="/privacy" className="underline hover:text-mist">
-              Privacy Charter
+              Chính sách quyền riêng tư
             </Link>
-            . Unsubscribe with a single click at any time.
+            . Bạn có thể hủy đăng ký bất cứ lúc nào chỉ với một lần nhấn.
           </p>
         </div>
       </div>

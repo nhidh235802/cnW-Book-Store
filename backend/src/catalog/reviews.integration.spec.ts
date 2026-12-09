@@ -44,34 +44,24 @@ describe.skipIf(!hasTestDb)('Reviews: shop-wide list and the writer’s own list
   let writers = 0;
   async function review(
     bookId: string,
-    o: { status?: string; rating?: number; images?: string[]; verified?: boolean; at?: string } = {},
+    o: { rating?: number; images?: string[]; verified?: boolean; at?: string } = {},
   ) {
     writers += 1;
     const userId = await seed.user(ds, `Người viết ${writers}`, `w${writers}@test.local`);
     const [row] = (await ds.query(
-      `insert into reviews(user_id, book_id, rating, status, image_urls, is_verified_purchase, created_at)
-       values ($1, $2, $3, $4, $5, $6, $7) returning id`,
-      [
-        userId,
-        bookId,
-        o.rating ?? 4,
-        o.status ?? 'approved',
-        o.images ?? null,
-        o.verified ?? false,
-        o.at ?? new Date().toISOString(),
-      ],
+      `insert into reviews(user_id, book_id, rating, image_urls, is_verified_purchase, created_at)
+       values ($1, $2, $3, $4, $5, $6) returning id`,
+      [userId, bookId, o.rating ?? 4, o.images ?? null, o.verified ?? false, o.at ?? new Date().toISOString()],
     )) as { id: string }[];
     return row.id;
   }
 
-  it('lists approved reviews of books on sale, newest first, with the book', async () => {
+  it('lists reviews of books on sale, newest first, with the book', async () => {
     const open = await seed.book(ds, { title: 'Đang bán' });
     const hidden = await seed.book(ds, { title: 'Ẩn', status: 'hidden' });
     const deleted = await seed.book(ds, { title: 'Đã xóa', deleted: true });
     const older = await review(open, { at: '2026-01-01T00:00:00Z' });
     const newer = await review(open, { at: '2026-02-01T00:00:00Z' });
-    await review(open, { status: 'pending' });
-    await review(open, { status: 'rejected' });
     await review(hidden);
     await review(deleted);
 
@@ -106,7 +96,7 @@ describe.skipIf(!hasTestDb)('Reviews: shop-wide list and the writer’s own list
     const created = await member.createReview(writer, first, { rating: 5, title: 'Hay' });
     await member.createReview(writer, other, { rating: 2 });
 
-    expect(created).toMatchObject({ status: 'pending', bookTitle: 'Một', bookSlug: expect.any(String) });
+    expect(created).toMatchObject({ bookTitle: 'Một', bookSlug: expect.any(String) });
     const { items } = await member.reviews(writer, mine({ bookId: first }));
     expect(items.map((r) => r.id)).toEqual([created.id]);
     expect((await member.reviews(writer, mine())).meta.total).toBe(2);

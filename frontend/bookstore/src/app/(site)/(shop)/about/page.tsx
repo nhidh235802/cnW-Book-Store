@@ -3,53 +3,54 @@ import { ButtonLink } from "@/components/common/button";
 import { Icon, type IconName } from "@/components/common/icon";
 import { PageHeader } from "@/components/common/section-header";
 
-export const metadata: Metadata = { title: "About" };
+export const metadata: Metadata = { title: "Giới thiệu" };
 
 const values: { icon: IconName; title: string; text: string }[] = [
   {
     icon: "book-open",
-    title: "Permanence over trend",
-    text: "We stock books worth rereading in thirty years, not just this season’s bestsellers.",
+    title: "Giá trị bền lâu",
+    text: "Chúng tôi chọn những cuốn sách vẫn đáng đọc sau nhiều thập kỷ, không chỉ những tựa sách bán chạy nhất thời.",
   },
   {
     icon: "package",
-    title: "Archival care",
-    text: "Every copy is inspected by hand, wrapped in acid-free tissue, and shipped within 48 hours.",
+    title: "Chăm chút từng ấn bản",
+    text: "Mỗi cuốn sách đều được kiểm tra thủ công, bọc bằng giấy không axit và gửi đi trong vòng 48 giờ.",
   },
   {
     icon: "heart",
-    title: "Reader first",
-    text: "Our librarians answer every message personally and will hunt down rare editions on request.",
+    title: "Độc giả là ưu tiên",
+    text: "Đội ngũ của chúng tôi trực tiếp phản hồi mọi tin nhắn và sẵn lòng tìm ấn bản quý theo yêu cầu.",
   },
 ];
 
 const stats = [
-  { value: "4,800+", label: "Curated editions" },
-  { value: "38", label: "Partner binderies" },
-  { value: "120k", label: "Books delivered" },
-  { value: "2014", label: "Founded" },
+  { value: "4,800+", label: "Ấn bản tuyển chọn" },
+  { value: "38", label: "Đối tác đóng sách" },
+  { value: "120k", label: "Sách đã giao" },
+  { value: "2014", label: "Năm thành lập" },
 ];
 
 export default function AboutPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Our house"
-        title="A Bookshop Built to Last"
-        description="cnW Books began as a small reading room and a single shelf of rescued first editions. Today we are a curated house for readers who keep their books — and pass them on."
+        eyebrow="Về chúng tôi"
+        title="Hiệu sách dành cho những giá trị bền lâu"
+        description="cnW Books bắt đầu từ một phòng đọc nhỏ với một kệ sách gồm những ấn bản đầu tiên được gìn giữ. Hôm nay, chúng tôi tuyển chọn sách cho những độc giả trân trọng từng cuốn sách và muốn truyền lại chúng."
       />
 
       <section className="container-page grid gap-12 py-16 md:grid-cols-2 md:items-center">
         <div className="space-y-4 text-sm leading-relaxed text-muted">
-          <h2 className="font-serif text-3xl text-foreground">Why we curate</h2>
+          <h2 className="font-serif text-3xl text-foreground">Vì sao chúng tôi tuyển chọn sách</h2>
           <p>
-            There are more books in print than ever, and less time to read them. We believe a
-            bookshop’s job is to choose — to read widely so you can read well.
+            Sách được xuất bản ngày càng nhiều, nhưng thời gian đọc của chúng ta thì có hạn. Chúng
+            tôi tin rằng nhiệm vụ của hiệu sách là chọn lọc — đọc thật rộng để bạn có thể đọc thật
+            sâu.
           </p>
           <p>
-            Our curators appraise every title for the clarity of its ideas, the quality of its
-            translation, and the endurance of its paper and binding. What passes is catalogued on our
-            shelves; what doesn’t, we simply leave out.
+            Đội ngũ tuyển chọn đánh giá từng cuốn sách dựa trên chiều sâu tư tưởng, chất lượng bản
+            dịch và độ bền của giấy, bìa. Những cuốn phù hợp sẽ được đưa lên kệ; những cuốn còn lại
+            chúng tôi xin phép không giới thiệu.
           </p>
         </div>
         <dl className="grid grid-cols-2 gap-4">
@@ -75,14 +76,15 @@ export default function AboutPage() {
       </section>
 
       <section className="container-page py-16 text-center">
-        <h2 className="font-serif text-3xl">Begin your library</h2>
+        <h2 className="font-serif text-3xl">Bắt đầu xây dựng thư viện của bạn</h2>
         <p className="mx-auto mt-3 max-w-md text-sm text-muted">
-          Browse our shelves or write to us — we love helping readers find their next lifelong book.
+          Khám phá các kệ sách hoặc gửi lời nhắn cho chúng tôi — chúng tôi luôn sẵn lòng giúp bạn
+          tìm thấy cuốn sách sẽ đồng hành lâu dài.
         </p>
         <div className="mt-6 flex justify-center gap-3">
-          <ButtonLink href="/books">Shop Books</ButtonLink>
+          <ButtonLink href="/books">Xem sách</ButtonLink>
           <ButtonLink href="/contact" variant="secondary">
-            Contact us
+            Liên hệ
           </ButtonLink>
         </div>
       </section>

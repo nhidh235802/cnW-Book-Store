@@ -7,7 +7,6 @@ import {
   IsEmail,
   IsEnum,
   IsIn,
-  IsNotIn,
   IsOptional,
   IsString,
   IsUrl,
@@ -18,7 +17,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { PageQueryDto } from '../common/dto/page.dto';
-import { BlogPostStatus, ContactMessageStatus } from '../entities';
+import { ContactMessageStatus } from '../entities';
 
 /** Cắt khoảng trắng hai đầu trước khi kiểm tra: chuỗi toàn dấu cách bị coi là rỗng. */
 const Trim = () =>
@@ -26,143 +25,6 @@ const Trim = () =>
 
 /** Không gửi thì bỏ qua; gửi `null` vẫn bị kiểm tra (khác `@IsOptional`). */
 const IfSent = () => ValidateIf((_, value) => value !== undefined);
-
-export const BLOG_SORTS = ['created', 'published', 'title', 'views'] as const;
-/** `GET /blog/posts/featured|popular` đã chiếm hai slug này. */
-const RESERVED_SLUGS = ['featured', 'popular'];
-
-export class BlogListQueryDto extends PageQueryDto {
-  @ApiPropertyOptional({ maxLength: 100 })
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  topic?: string;
-
-  @ApiPropertyOptional({ maxLength: 50 })
-  @IsOptional()
-  @IsString()
-  @MaxLength(50)
-  tag?: string;
-}
-
-export class AdminBlogListQueryDto extends BlogListQueryDto {
-  @ApiPropertyOptional({ enum: BlogPostStatus })
-  @IsOptional()
-  @IsEnum(BlogPostStatus)
-  status?: BlogPostStatus;
-
-  @ApiPropertyOptional({ maxLength: 100 })
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  q?: string;
-
-  @ApiPropertyOptional({
-    description: `\`<tên>_<asc|desc>\`, tên: ${BLOG_SORTS.join(', ')}. Mặc định \`created_desc\`.`,
-  })
-  @IsOptional()
-  @IsString()
-  sort?: string;
-}
-
-export class SaveBlogPostDto {
-  @ApiProperty({ maxLength: 200 })
-  @Trim()
-  @IsString()
-  @MinLength(1)
-  @MaxLength(200)
-  title: string;
-
-  @ApiProperty({ maxLength: 220, pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$' })
-  @IsString()
-  @MinLength(1)
-  @MaxLength(220)
-  @Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
-  @IsNotIn(RESERVED_SLUGS)
-  slug: string;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsString()
-  @MaxLength(1000)
-  excerpt?: string | null;
-
-  @ApiProperty({ maxLength: 50000, description: 'HTML; được làm sạch khi lưu' })
-  @IsString()
-  @MinLength(1)
-  @MaxLength(50000)
-  content: string;
-
-  @ApiPropertyOptional()
-  @IsOptional()
-  @IsUrl({
-    require_tld: false,
-    require_protocol: true,
-    protocols: ['http', 'https'],
-  })
-  @MaxLength(2048)
-  coverImageUrl?: string | null;
-
-  @ApiPropertyOptional({ maxLength: 100 })
-  @IsOptional()
-  @IsString()
-  @MaxLength(100)
-  topic?: string | null;
-
-  @ApiPropertyOptional({ type: [String], maxItems: 20 })
-  @IfSent()
-  @IsArray()
-  @ArrayMaxSize(20)
-  @IsString({ each: true })
-  @MaxLength(50, { each: true })
-  tags?: string[];
-
-  @ApiPropertyOptional({ enum: BlogPostStatus })
-  @IfSent()
-  @IsEnum(BlogPostStatus)
-  status?: BlogPostStatus;
-
-  @ApiPropertyOptional()
-  @IfSent()
-  @IsBoolean()
-  isFeatured?: boolean;
-}
-
-// skipNullProperties: false → `title: null` bị từ chối thay vì đi xuống DB thành lỗi 500.
-export class UpdateBlogPostDto extends PartialType(SaveBlogPostDto, {
-  skipNullProperties: false,
-}) {}
-
-export class BlogStatsDto {
-  @ApiProperty() total: number;
-  @ApiProperty() draft: number;
-  @ApiProperty() published: number;
-  @ApiProperty() archived: number;
-}
-
-export class BlogViewResponseDto {
-  @ApiProperty() slug: string;
-  @ApiProperty() viewCount: number;
-}
-
-export class BlogPostResponseDto {
-  @ApiProperty() id: string;
-  @ApiPropertyOptional({ type: Object })
-  author?: { id: string; fullName: string };
-  @ApiProperty() title: string;
-  @ApiProperty() slug: string;
-  @ApiPropertyOptional({ nullable: true }) excerpt: string | null;
-  @ApiProperty() content: string;
-  @ApiPropertyOptional({ nullable: true }) coverImageUrl: string | null;
-  @ApiPropertyOptional({ nullable: true }) topic: string | null;
-  @ApiProperty({ type: [String] }) tags: string[];
-  @ApiProperty({ enum: BlogPostStatus }) status: BlogPostStatus;
-  @ApiProperty() isFeatured: boolean;
-  @ApiProperty() viewCount: number;
-  @ApiPropertyOptional({ nullable: true }) publishedAt: Date | null;
-  @ApiProperty() createdAt: Date;
-  @ApiProperty() updatedAt: Date;
-}
 
 export class ContactMessageDto {
   @ApiProperty({ maxLength: 100 })
@@ -221,16 +83,6 @@ export class ContactMessageResponseDto {
   @ApiPropertyOptional({ nullable: true }) adminReply: string | null;
   @ApiPropertyOptional({ nullable: true }) repliedAt: Date | null;
   @ApiProperty() createdAt: Date;
-}
-
-export class SavedArticleResponseDto {
-  @ApiProperty() savedAt: Date;
-  @ApiProperty({ type: BlogPostResponseDto }) post: BlogPostResponseDto;
-}
-
-export class SavedActionResponseDto {
-  @ApiProperty() postId: string;
-  @ApiProperty() saved: boolean;
 }
 
 export class DeleteResponseDto {

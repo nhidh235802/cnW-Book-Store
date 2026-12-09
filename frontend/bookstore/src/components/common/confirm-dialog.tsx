@@ -20,7 +20,7 @@ export function ConfirmDialog({
   title,
   children,
   confirmLabel,
-  cancelLabel = "Cancel",
+  cancelLabel = "Hủy",
   busy = false,
   onConfirm,
   onClose,

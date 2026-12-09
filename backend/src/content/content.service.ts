@@ -8,38 +8,9 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomBytes } from 'node:crypto';
 import { Brackets, Repository } from 'typeorm';
 import { toPage } from '../common/dto/page.dto';
-import { parseSort } from '../common/dto/sort';
 import { validationError } from '../common/errors';
-import {
-  BlogPost,
-  BlogPostStatus,
-  ContactMessage,
-  ContactMessageStatus,
-  NewsletterStatus,
-  NewsletterSubscriber,
-  SavedArticle,
-  StaticPage,
-} from '../entities';
-import {
-  AdminBlogListQueryDto,
-  AdminContactQueryDto,
-  BlogListQueryDto,
-  ContactMessageDto,
-  ReplyContactDto,
-  SaveBlogPostDto,
-  SaveStaticPageDto,
-  UpdateBlogPostDto,
-  UpdateContactStatusDto,
-  UpdateStaticPageDto,
-} from './content.dto';
-import { cleanBlogHtml, hasVisibleContent } from './sanitize';
-
-const ADMIN_POST_SORTS = {
-  created: 'p.createdAt',
-  published: 'p.publishedAt',
-  title: 'p.title',
-  views: 'p.viewCount',
-};
+import { ContactMessage, ContactMessageStatus, NewsletterStatus, NewsletterSubscriber, StaticPage } from '../entities';
+import { AdminContactQueryDto, ContactMessageDto, ReplyContactDto, SaveStaticPageDto, UpdateContactStatusDto, UpdateStaticPageDto } from './content.dto';
 
 /**
  * Trạng thái được chuyển tới bằng `PATCH …/status`, tùy tin đã được trả lời hay chưa:
@@ -54,30 +25,12 @@ const CONTACT_STATUSES = {
   ],
 };
 
-const cleanTags = (tags: string[]) =>
-  tags.map((tag) => tag.trim()).filter(Boolean);
-
-/** Làm sạch HTML trước khi lưu; không còn gì để hiển thị thì từ chối. */
-function storedContent(html: string) {
-  const content = cleanBlogHtml(html);
-  if (!hasVisibleContent(content)) {
-    throw validationError(
-      'content',
-      'Nội dung không còn gì sau khi bỏ script và thẻ không được phép',
-    );
-  }
-  return content;
-}
-
 const tokenHash = (token: string) =>
   createHash('sha256').update(token).digest('hex');
 
 @Injectable()
 export class ContentService {
   constructor(
-    @InjectRepository(BlogPost) private readonly posts: Repository<BlogPost>,
-    @InjectRepository(SavedArticle)
-    private readonly saved: Repository<SavedArticle>,
     @InjectRepository(StaticPage)
     private readonly pages: Repository<StaticPage>,
     @InjectRepository(ContactMessage)
@@ -86,264 +39,11 @@ export class ContentService {
     private readonly subscribers: Repository<NewsletterSubscriber>,
   ) {}
 
-  private blogQuery() {
-    return this.posts
-      .createQueryBuilder('p')
-      .leftJoin('p.author', 'a')
-      .addSelect(['a.id', 'a.fullName']);
-  }
-
   private contactQuery() {
     return this.contacts
       .createQueryBuilder('c')
       .leftJoin('c.user', 'u')
       .addSelect(['u.id', 'u.fullName']);
-  }
-
-  private blogRow(post: BlogPost, author?: { id: string; fullName: string }) {
-    return {
-      id: post.id,
-      author: author ?? undefined,
-      title: post.title,
-      slug: post.slug,
-      excerpt: post.excerpt,
-      content: post.content,
-      coverImageUrl: post.coverImageUrl,
-      topic: post.topic,
-      tags: post.tags,
-      status: post.status,
-      isFeatured: post.isFeatured,
-      viewCount: Number(post.viewCount),
-      publishedAt: post.publishedAt,
-      createdAt: post.createdAt,
-      updatedAt: post.updatedAt,
-    };
-  }
-
-  /** Dòng trả cho trang công khai: làm sạch lại, phòng bài được lưu trước khi có bước làm sạch. */
-  private publicRow(post: BlogPost) {
-    return {
-      ...this.blogRow(post, post.author),
-      content: cleanBlogHtml(post.content),
-    };
-  }
-
-  private async listPosts(
-    q: BlogListQueryDto,
-    options: { featured?: boolean; popular?: boolean; admin?: boolean } = {},
-  ) {
-    const qb = this.blogQuery();
-    if (!options.admin)
-      qb.andWhere('p.status = :published', {
-        published: BlogPostStatus.Published,
-      });
-    if (options.featured) qb.andWhere('p.isFeatured = true');
-    if (q.topic) qb.andWhere('p.topic = :topic', { topic: q.topic });
-    if (q.tag) qb.andWhere(':tag = ANY(p.tags)', { tag: q.tag });
-    if (options.admin && q instanceof AdminBlogListQueryDto && q.status) {
-      qb.andWhere('p.status = :status', { status: q.status });
-    }
-    if (options.admin && q instanceof AdminBlogListQueryDto && q.q?.trim()) {
-      const term = `%${q.q.trim().replace(/[\\%_]/g, '\\$&')}%`;
-      qb.andWhere(
-        new Brackets((where) =>
-          where
-            .where('p.title ILIKE :term', { term })
-            .orWhere('p.slug ILIKE :term', { term }),
-        ),
-      );
-    }
-    if (options.admin && q instanceof AdminBlogListQueryDto) {
-      const order = parseSort(q.sort, ADMIN_POST_SORTS, {
-        column: 'p.createdAt',
-        dir: 'DESC',
-      });
-      qb.orderBy(order.column, order.dir, 'NULLS LAST');
-    } else if (options.popular) {
-      qb.orderBy('p.viewCount', 'DESC').addOrderBy('p.publishedAt', 'DESC');
-    } else qb.orderBy('p.publishedAt', 'DESC');
-    qb.addOrderBy('p.id', 'ASC').skip(q.skip).take(q.limit);
-    const [items, total] = await qb.getManyAndCount();
-    return toPage(
-      items.map((p) =>
-        options.admin ? this.blogRow(p, p.author) : this.publicRow(p),
-      ),
-      total,
-      q,
-    );
-  }
-
-  listPublished(q: BlogListQueryDto) {
-    return this.listPosts(q);
-  }
-
-  listFeatured(q: BlogListQueryDto) {
-    return this.listPosts(q, { featured: true });
-  }
-
-  listPopular(q: BlogListQueryDto) {
-    return this.listPosts(q, { popular: true });
-  }
-
-  private async publishedPost(slug: string) {
-    const post = await this.blogQuery()
-      .where('p.slug = :slug AND p.status = :status', {
-        slug,
-        status: BlogPostStatus.Published,
-      })
-      .getOne();
-    if (!post) throw new NotFoundException('Không tìm thấy bài viết');
-    return post;
-  }
-
-  /** Không đếm lượt xem: storefront lưu đệm kết quả này, xem `recordView`. */
-  async publicPost(slug: string) {
-    return this.publicRow(await this.publishedPost(slug));
-  }
-
-  /** Trình duyệt gọi mỗi lần một người đọc mở bài. */
-  async recordView(slug: string) {
-    const post = await this.publishedPost(slug);
-    await this.posts.increment({ id: post.id }, 'viewCount', 1);
-    const { viewCount } = await this.posts.findOneByOrFail({ id: post.id });
-    return { slug, viewCount: Number(viewCount) };
-  }
-
-  async postStats() {
-    const rows = (await this.posts.manager.query(
-      'select status, count(*)::int as n from blog_posts group by status',
-    )) as { status: BlogPostStatus; n: number }[];
-    const count = (status: BlogPostStatus) =>
-      rows.find((r) => r.status === status)?.n ?? 0;
-    return {
-      total: rows.reduce((sum, r) => sum + r.n, 0),
-      draft: count(BlogPostStatus.Draft),
-      published: count(BlogPostStatus.Published),
-      archived: count(BlogPostStatus.Archived),
-    };
-  }
-
-  async adminPosts(q: AdminBlogListQueryDto) {
-    return this.listPosts(q, { admin: true });
-  }
-
-  async adminPost(id: string) {
-    const post = await this.blogQuery().where('p.id = :id', { id }).getOne();
-    if (!post) throw new NotFoundException('Không tìm thấy bài viết');
-    return this.blogRow(post, post.author);
-  }
-
-  private async uniqueSlug<T>(write: () => Promise<T>) {
-    try {
-      return await write();
-    } catch (error) {
-      if (
-        (error as { driverError?: { code?: string } }).driverError?.code ===
-        '23505'
-      ) {
-        throw new ConflictException('Slug bài viết đã tồn tại');
-      }
-      throw error;
-    }
-  }
-
-  async createPost(dto: SaveBlogPostDto, adminId: string) {
-    const status = dto.status ?? BlogPostStatus.Draft;
-    const content = storedContent(dto.content);
-    const saved = await this.uniqueSlug(() =>
-      this.posts.save({
-        ...dto,
-        content,
-        authorId: adminId,
-        status,
-        publishedAt: status === BlogPostStatus.Published ? new Date() : null,
-        tags: cleanTags(dto.tags ?? []),
-      }),
-    );
-    return this.adminPost(saved.id);
-  }
-
-  /**
-   * Chỉ ghi những field được gửi: ghi lại cả bản ghi đã đọc sẽ đè mất `view_count`
-   * của người đọc vừa mở bài.
-   */
-  async updatePost(id: string, dto: UpdateBlogPostDto) {
-    const sent = Object.fromEntries(
-      Object.entries(dto).filter(([, value]) => value !== undefined),
-    ) as UpdateBlogPostDto;
-    if (sent.content !== undefined) sent.content = storedContent(sent.content);
-    if (sent.tags) sent.tags = cleanTags(sent.tags);
-
-    await this.uniqueSlug(() =>
-      this.posts.manager.transaction(async (em) => {
-        const posts = em.getRepository(BlogPost);
-        const old = await posts.findOne({
-          where: { id },
-          lock: { mode: 'pessimistic_write' },
-        });
-        if (!old) throw new NotFoundException('Không tìm thấy bài viết');
-        const status = sent.status ?? old.status;
-        const publishedAt =
-          status !== BlogPostStatus.Published
-            ? null
-            : old.status === BlogPostStatus.Published
-              ? (old.publishedAt ?? new Date())
-              : new Date();
-        await posts.update(id, { ...sent, status, publishedAt });
-      }),
-    );
-    return this.adminPost(id);
-  }
-
-  async deletePost(id: string) {
-    const result = await this.posts.delete(id);
-    if (!result.affected)
-      throw new NotFoundException('Không tìm thấy bài viết');
-    return { id, deleted: true };
-  }
-
-  async savedArticles(userId: string, page: number, limit: number) {
-    const qb = this.saved
-      .createQueryBuilder('s')
-      .innerJoinAndSelect('s.post', 'p')
-      .leftJoin('p.author', 'a')
-      .addSelect(['a.id', 'a.fullName'])
-      .where('s.userId = :userId', { userId })
-      .andWhere('p.status = :status', { status: BlogPostStatus.Published })
-      .orderBy('s.createdAt', 'DESC')
-      .addOrderBy('s.postId', 'ASC')
-      .skip((page - 1) * limit)
-      .take(limit);
-    const [rows, total] = await qb.getManyAndCount();
-    return toPage(
-      rows.map((r) => ({ savedAt: r.createdAt, post: this.publicRow(r.post) })),
-      total,
-      { page, limit },
-    );
-  }
-
-  async saveArticle(userId: string, postId: string) {
-    const post = await this.posts.findOne({
-      where: { id: postId, status: BlogPostStatus.Published },
-    });
-    if (!post) throw new NotFoundException('Không tìm thấy bài viết');
-    await this.saved
-      .createQueryBuilder()
-      .insert()
-      .values({ userId, postId })
-      .orIgnore()
-      .execute();
-    return { postId, saved: true };
-  }
-
-  async savedState(userId: string, postId: string) {
-    return { postId, saved: await this.saved.existsBy({ userId, postId }) };
-  }
-
-  async unsaveArticle(userId: string, postId: string) {
-    const result = await this.saved.delete({ userId, postId });
-    if (!result.affected) throw new NotFoundException('Bài viết chưa được lưu');
-    return { postId, saved: false };
   }
 
   async publicPage(slug: string) {

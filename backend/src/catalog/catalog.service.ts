@@ -6,7 +6,6 @@ import {
   Book,
   BookStatus,
   Category,
-  ContentStatus,
   Favorite,
   Publisher,
   Review,
@@ -367,13 +366,12 @@ export class CatalogService {
     );
   }
 
-  /** Review đã duyệt theo bộ lọc, kèm người viết (chỉ các trường công khai). */
+  /** Review công khai theo bộ lọc, kèm các trường người viết được phép hiển thị. */
   private reviewQuery(q: ReviewQueryDto) {
     const qb = this.reviews
       .createQueryBuilder('r')
       .innerJoinAndSelect('r.user', 'u')
-      .select(['r', 'u.id', 'u.fullName', 'u.avatarUrl'])
-      .where('r.status = :status', { status: ContentStatus.Approved });
+      .select(['r', 'u.id', 'u.fullName', 'u.avatarUrl']);
     if (q.rating !== undefined)
       qb.andWhere('r.rating = :rating', { rating: q.rating });
     if (q.hasImage !== undefined)

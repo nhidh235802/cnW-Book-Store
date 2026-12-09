@@ -48,12 +48,12 @@ export function BookCard({ book, variant = "compact" }: BookCardProps) {
             {book.badge}
           </span>
         )}
-        {!isFeature && <WishlistButton bookId={book.id} className="absolute top-2 right-2" />}
+        <WishlistButton bookId={book.id} className="absolute top-2 right-2" />
       </div>
 
       <div className="flex flex-1 flex-col pt-4">
         <div className="flex items-center justify-between gap-2">
-          <RatingBadge value={book.rating} suffix={isFeature && book.isNewArrival ? "(New)" : "/ 5.0"} />
+          <RatingBadge value={book.rating} suffix={isFeature && book.isNewArrival ? "(Mới)" : "/ 5.0"} />
           {book.favoriteCount !== undefined && <FavoriteCount count={book.favoriteCount} />}
         </div>
         <h3
@@ -72,7 +72,7 @@ export function BookCard({ book, variant = "compact" }: BookCardProps) {
           <span className="text-ui font-semibold text-black">{formatPrice(book.price)}</span>
           <AddToCartButton
             book={book}
-            label={isFeature ? "Add to cart" : "Add"}
+            label={isFeature ? "Thêm vào giỏ" : "Thêm"}
             showIcon={!isFeature}
             className={cn("ml-auto", isFeature && "px-4")}
           />
