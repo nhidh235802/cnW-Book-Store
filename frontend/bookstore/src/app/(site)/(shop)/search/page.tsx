@@ -62,8 +62,8 @@ async function Results({ searchParams }: { searchParams: PageProps<"/search">["s
           <section>
             <SectionHeader eyebrow="Danh mục" title="Danh mục" />
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {categories.map((category, i) => (
-                <CategoryCard key={category.id} category={category} index={i} bookCount={category.bookCount} />
+              {categories.map((category) => (
+                <CategoryCard key={category.id} category={category} bookCount={category.bookCount} />
               ))}
             </div>
           </section>

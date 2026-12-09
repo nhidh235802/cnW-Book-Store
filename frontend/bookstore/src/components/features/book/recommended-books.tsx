@@ -6,9 +6,9 @@ import { fetchRecommendations } from "@/lib/api/me";
 import { useSignedIn } from "@/lib/hooks/use-signed-in";
 import { cn } from "@/lib/utils/cn";
 import type { Book } from "@/types/book";
-import { BookGrid } from "./book-card";
+import { BookCarouselRow } from "./book-carousel-row";
 
-const SHOWN = 4;
+const SHOWN = 10;
 
 interface RecommendedBooksProps {
   /** Book ids the page already shows, not to be repeated here. */
@@ -46,7 +46,7 @@ export function RecommendedBooks({ skip = [], className }: RecommendedBooksProps
     <section className={cn("py-16", className)}>
       <div className="container-page">
         <SectionHeader eyebrow="Dành riêng cho bạn" title="Gợi ý cho bạn" />
-        <BookGrid books={shown} />
+        <BookCarouselRow books={shown} label="Gợi ý cho bạn" />
       </div>
     </section>
   );

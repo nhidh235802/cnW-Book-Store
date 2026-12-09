@@ -13,6 +13,7 @@ interface AddToCartButtonProps {
   label?: string;
   quantity?: number;
   size?: "xs" | "sm" | "md" | "lg";
+  variant?: "primary" | "brand";
   showIcon?: boolean;
   className?: string;
 }
@@ -22,6 +23,7 @@ export function AddToCartButton({
   label = "Thêm vào giỏ",
   quantity = 1,
   size = "xs",
+  variant = "primary",
   showIcon = false,
   className,
 }: AddToCartButtonProps) {
@@ -42,6 +44,7 @@ export function AddToCartButton({
 
   return (
     <Button
+      variant={variant}
       size={size}
       onClick={handleClick}
       disabled={soldOut || state === "adding"}
