@@ -2,7 +2,7 @@
 
 **Cập nhật 07/12/2026:** Blog và quy trình admin duyệt review đã được gỡ. Review công khai ngay khi tạo; API admin review chỉ đọc. Blog-only database objects được xóa bằng migration `20261207000001_remove_blog_review_moderation.sql`. Phần trang tĩnh, liên hệ và newsletter vẫn hoạt động.
 
-**15/11/2026 — Bổ sung 30 API Member:** hồ sơ/địa chỉ, đơn hàng, yêu thích, review, khiếu nại, trả hàng/hoàn tiền, ngân hàng/giao dịch và upload ảnh. Xem [mục 5.19](#519-member--30-api-mới-15112026) và [ghi chú bàn giao](MEMBER_NOTES.md). Webhook SePay chưa triển khai; các worker đã có từ 03/12/2026 (mục 5.8).
+**15/11/2026 — Bổ sung 30 API Member:** hồ sơ/địa chỉ, đơn hàng, yêu thích, review, khiếu nại, trả hàng/hoàn tiền, ngân hàng/giao dịch và upload ảnh. Xem [mục 5.19](#519-member--30-api-mới-15112026) và [ghi chú bàn giao](MEMBER_NOTES.md). Webhook SePay được bổ sung tại `POST /api/v1/webhooks/sepay`.
 
 **09/11/2026 - Xong Catalog cho khách và người dùng đăng nhập**
 
@@ -279,9 +279,9 @@ Ví dụ thứ hai cần header X-Cart-Token. Ví dụ Member (Bearer):
 
 Quyền như confirmation: Member phải là chủ đơn (Bearer), Guest gửi `token` = trackingToken trong body; sai trả 404. `success` ghi một giao dịch `SIM-<uuid>` đúng số tiền: payment `success`, đơn `pending_payment → confirmed`, lịch sử actor `system`, gửi email sau commit; gọi lại khi đã trả không tạo giao dịch mới. `fail` chuyển payment `pending → failed`; retry chuyển `failed → pending`, giữ nguyên QR và `expiresAt`. Đã hết hạn, đơn không còn chờ thanh toán hoặc đơn COD trả 409. Khi bật simulator mà chưa cấu hình SePay, `qrCodeUrl` là ảnh giữ chỗ `/placeholder-qr.svg` của FE. **Không bật simulator khi nhận đơn thật.**
 
-Xử lý giao dịch nằm ở `PaymentsService.applyBankTransaction()` (phân loại `matched/overpaid/underpaid/late/unmatched`, ghi `record_payment_webhook_event`); webhook SePay sau này chỉ cần thêm route và kiểm tra chữ ký.
+Webhook SePay nhận `POST /api/v1/webhooks/sepay`, xác thực `Authorization: Apikey <SEPAY_WEBHOOK_API_KEY>`, chỉ xử lý tiền vào và trả JSON `{ "success": true }`. Các trường `code`, `content`, `description` được dò mã đơn dạng `DH...`; giao dịch không có mã đơn vẫn được lưu để đối soát. Xử lý giao dịch dùng `PaymentsService.applyBankTransaction()` (phân loại `matched/overpaid/underpaid/late/unmatched`, ghi `record_payment_webhook_event` idempotent). Cấu hình webhook phía SePay dùng loại xác thực **API Key** và bật sự kiện tiền vào.
 
-**Thanh toán ở giai đoạn hiện tại.** COD vào pending_confirmation. Banking vào pending_payment, dùng mã đơn làm nội dung chuyển khoản. Backend cần SEPAY_BANK và SEPAY_ACCOUNT để tạo URL QR (thiếu cấu hình trả 503 và rollback, trừ khi bật simulator). Hạn QR = thời điểm tạo payment + banking_qr_ttl_minutes, mặc định 10 phút. Khi đọc lại confirmation từ mốc hết hạn, payment đang chờ có qrExpired=true và qrCodeUrl=null. FE dừng đếm ngược theo expiresAt. Webhook xác nhận tiền thuộc giai đoạn sau. Hết hạn mà chưa trả: job đơn hàng hủy đơn và trả lại tồn/coupon, chỉ khi bật `ORDER_JOBS_ENABLED` (xem dưới).
+**Thanh toán.** COD vào pending_confirmation. Banking vào pending_payment, dùng mã đơn làm nội dung chuyển khoản. Backend cần `SEPAY_BANK` và `SEPAY_ACCOUNT` để tạo QR động có số tiền và nội dung (thiếu cấu hình trả 503 và rollback, trừ khi bật simulator). VietinBank (`ICB`, `970415`, hoặc `VietinBank`) được thêm tiền tố `SEVQR` trước mã đơn theo yêu cầu ngân hàng; webhook vẫn dò mã `DH...` trong nội dung. Hạn QR = thời điểm tạo payment + banking_qr_ttl_minutes, mặc định 10 phút. Khi đọc lại confirmation từ mốc hết hạn, payment đang chờ có qrExpired=true và qrCodeUrl=null. FE dừng đếm ngược theo expiresAt. Webhook xác nhận giao dịch tiền vào khi có `SEPAY_WEBHOOK_API_KEY` và SePay gửi đủ dữ liệu. Hết hạn mà chưa trả: job đơn hàng hủy đơn và trả lại tồn/coupon, chỉ khi bật `ORDER_JOBS_ENABLED` (xem dưới).
 
 **Job đơn hàng (03/12/2026).** Tắt mặc định; đặt `ORDER_JOBS_ENABLED=true` để quét mỗi 30 giây (hàng đợi BullMQ `order-jobs`). Mỗi đơn một transaction, khóa đơn đang đúng trạng thái cũ; lịch sử ghi actor `system`. Không có endpoint mới.
 
@@ -511,7 +511,7 @@ Tất cả cần Bearer access token. Dữ liệu được giới hạn theo ng�
 
 **Hồ sơ và địa chỉ.** Tái sử dụng `GET /auth/me`, `POST /auth/change-password`, `POST /uploads/avatar`. Avatar phải là ảnh do chính người dùng upload. SĐT 8–15 chữ số, có thể bắt đầu bằng `+` (tổng độ dài tối đa 15); ngày sinh không được ở tương lai. Khi còn địa chỉ phải có đúng một mặc định. Địa chỉ đầu tiên tự mặc định. Không đặt `isDefault=false` cho địa chỉ mặc định hiện tại; chọn địa chỉ khác làm mặc định. Xóa mặc định chọn địa chỉ tạo gần nhất còn lại. Ngân hàng áp dụng cùng quy tắc mặc định; không cho lưu trùng tên ngân hàng (không phân biệt hoa thường) + số tài khoản trong cùng user. Số tài khoản là chuỗi chữ/số, giữ số 0 đầu.
 
-**Đơn hàng.** Dùng `orderNumber` như Checkout. Chi tiết có timeline `{status,at}`, `returnRequest` rút gọn và `returnDeadline`, `canRequestReturn`, `canComplete`, `needsRefundForm`. Không có hủy thủ công. Hoàn tất sớm chỉ khi delivered và không còn yêu cầu requested/approved; yêu cầu rejected không chặn hoàn tất. Banking vẫn chỉ phản ánh trạng thái DB, chưa có webhook tự xác nhận.
+**Đơn hàng.** Dùng `orderNumber` như Checkout. Chi tiết có timeline `{status,at}`, `returnRequest` rút gọn và `returnDeadline`, `canRequestReturn`, `canComplete`, `needsRefundForm`. Không có hủy thủ công. Hoàn tất sớm chỉ khi delivered và không còn yêu cầu requested/approved; yêu cầu rejected không chặn hoàn tất. Banking phản ánh trạng thái DB; tiền vào được xác nhận qua webhook SePay khi cấu hình.
 
 **Review.** Không bắt buộc mua hàng. Mỗi user/sách tối đa một review, kể cả review bị từ chối. Nhãn Đã mua hàng chụp lúc viết từ đơn delivered/completed chứa sách. Review mới pending, Admin duyệt mới công khai. Chưa có sửa/xóa review. Review toàn shop: `GET /reviews` (mục 5.6).
 
@@ -521,7 +521,7 @@ Tất cả cần Bearer access token. Dữ liệu được giới hạn theo ng�
 
 **Lịch sử giao dịch.** `kind=payment` lấy payments (kể cả pending/failed/expired/refunded); `kind=refund` lấy return_requests approved/completed, amount là refund_amount. Bản ghi payment giữ nguyên số tiền thanh toán ban đầu, bản ghi refund là số tiền hoàn không gồm ship; không cộng hai loại này làm doanh thu. `at` là paidAt/createdAt với payment, refundTransferredAt/reviewedAt/createdAt với refund. Không cần bảng giao dịch riêng.
 
-**Triển khai.** Không thêm thư viện, biến môi trường hoặc migration. Dùng schema và bốn bucket Storage hiện có. Đã sửa cách đọc kết quả UPDATE RETURNING ở Admin Returns/Orders để hoàn kho đúng và chặn ghi lịch sử khi cập nhật không tác động dòng nào. Webhook SePay vẫn chưa triển khai; thanh toán lại và các worker S07/S08/S09 đã có từ 03/12/2026 (mục 5.8).
+**Triển khai.** Webhook SePay dùng schema hiện có, không thêm migration/thư viện; cấu hình `SEPAY_WEBHOOK_API_KEY` trong backend. Thanh toán lại và các worker S07/S08/S09 đã có từ 03/12/2026 (mục 5.8).
 
 ### 5.20 Tiến độ backend và phần còn lại
 
@@ -533,7 +533,7 @@ Tình trạng rà theo controller/module hiện có ngày 03/12/2026. Chi tiết
 | Catalog công khai | Hoàn tất | 18 GET cho home/search suggestions, gợi ý sách, review toàn shop, sách, danh mục, tác giả, NXB — mục 5.6 |
 | Catalog Admin | Hoàn tất | CRUD sách, danh mục, tác giả, NXB, lookups và upload ảnh sách — mục 5.9–5.10 |
 | Cart | Hoàn tất | 7 API giỏ Guest/Member, merge, promo — mục 5.7 |
-| Checkout & Order | Hoàn tất phần tạo/tra cứu đơn | 5 route: payment methods, quote, place order, confirmation, guest tracking — mục 5.8. Tạo QR và thời hạn QR đã có; đã có thanh toán lại, thanh toán giả lập và job hủy đơn hết hạn (S07); chưa có webhook |
+| Checkout & Order | Hoàn tất phần tạo/tra cứu đơn | 5 route: payment methods, quote, place order, confirmation, guest tracking — mục 5.8. Tạo QR và thời hạn QR đã có; đã có thanh toán lại, thanh toán giả lập và job hủy đơn hết hạn (S07); webhook SePay nhận tiền vào qua `POST /webhooks/sepay` |
 | Member | Hoàn tất 30 API | Hồ sơ/địa chỉ/ngân hàng, đơn, favorites, review, complaints, returns/refund, transactions và upload — mục 5.19 |
 | Admin nghiệp vụ | Hoàn tất | Orders/customers, review moderation, inventory/import, coupons, reports, complaints/returns, audit/settings, dashboard/search — mục 5.9–5.17 |
 | Content | Đang dùng | Trang tĩnh, contact, newsletter và hộp thư Member — mục 5.18. Blog và saved articles đã gỡ |
@@ -542,7 +542,7 @@ Tình trạng rà theo controller/module hiện có ngày 03/12/2026. Chi tiết
 
 **Còn phải làm hoặc chốt:**
 
-- Webhook SePay: xác minh chữ ký, ghi nhận sự kiện idempotent và cập nhật payment/order theo đặc tả mục 3.2 của `dbV2.md`.
+- Mở rộng webhook nếu cần HMAC-SHA256 hoặc đối soát giao dịch tự động; hiện tại endpoint dùng API Key và idempotency theo transaction ID.
 - Thông báo trong ứng dụng cho thành viên, wishlist mở rộng, 2FA/Google Login, đọc thử và book requests không thuộc phạm vi hiện tại.
 
 ## 6. Schemas dùng chung

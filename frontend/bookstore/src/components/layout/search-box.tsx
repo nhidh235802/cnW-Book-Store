@@ -117,7 +117,7 @@ export function SearchBox({ className }: { className?: string }) {
         aria-label="Tìm kiếm"
         className="absolute top-1/2 right-4 flex -translate-y-1/2 items-center"
       >
-        <Image src={searchIcon} alt="" />
+        <Image src={searchIcon} alt="" className="h-auto w-auto" />
       </button>
 
       <div

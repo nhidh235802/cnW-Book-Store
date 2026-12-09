@@ -36,7 +36,7 @@ export function WishlistButton({ bookId, className }: { bookId: string; classNam
       {saved ? (
         <Icon name="heart" size={15} fill="currentColor" className="text-danger" />
       ) : (
-        <Image src={heartIcon} alt="" />
+        <Image src={heartIcon} alt="" className="h-auto w-auto" />
       )}
     </button>
   );

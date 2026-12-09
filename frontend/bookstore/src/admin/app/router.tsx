@@ -44,10 +44,6 @@ import { complaintDetailLoader, complaintsListLoader } from '@/admin/features/co
 import { MessagesListPage } from '@/admin/features/messages/pages/messages-list-page'
 import { MessageDetailPage } from '@/admin/features/messages/pages/message-detail-page'
 import { messageDetailLoader, messagesLoader } from '@/admin/features/messages/loaders'
-import { PostsListPage } from '@/admin/features/blog/pages/posts-list-page'
-import { PostCreatePage } from '@/admin/features/blog/pages/post-create-page'
-import { PostEditPage } from '@/admin/features/blog/pages/post-edit-page'
-import { postEditLoader, postsLoader } from '@/admin/features/blog/loaders'
 
 import { CustomersListPage } from '@/admin/features/customers/pages/customers-list-page'
 import { CustomerDetailPage } from '@/admin/features/customers/pages/customer-detail-page'
@@ -221,21 +217,6 @@ const routes: RouteObject[] = [
                     (match.loaderData as Awaited<ReturnType<typeof messageDetailLoader>> | undefined)?.message.name ??
                     'Message',
                 }),
-              },
-            ],
-          },
-
-          {
-            path: 'blog',
-            handle: handle({ crumb: 'Blog' }),
-            children: [
-              { index: true, loader: postsLoader, Component: PostsListPage, handle: handle({ searchable: true }) },
-              { path: 'new', Component: PostCreatePage, handle: handle({ crumb: 'Add post' }) },
-              {
-                path: ':id/edit',
-                loader: postEditLoader,
-                Component: PostEditPage,
-                handle: handle({ crumb: 'Edit post' }),
               },
             ],
           },

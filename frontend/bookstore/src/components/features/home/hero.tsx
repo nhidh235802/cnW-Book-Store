@@ -24,7 +24,7 @@ export function Hero() {
           </p>
           <div className="flex flex-wrap gap-4">
             <ButtonLink href="/books" className="shadow-md">
-              Xem sách <Image src={arrowRightWhite} alt="" />
+              Xem sách <Image src={arrowRightWhite} alt="" className="h-auto w-auto" />
             </ButtonLink>
             <ButtonLink href="/categories" variant="secondary">
               Khám phá danh mục
