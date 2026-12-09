@@ -16,7 +16,6 @@ export default function ContactPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Kết nối với chúng tôi"
         title="Liên hệ"
         description="Bạn có câu hỏi về đơn hàng, ấn bản quý hiếm hay món quà tặng? Hãy gửi lời nhắn cho chúng tôi."
       />

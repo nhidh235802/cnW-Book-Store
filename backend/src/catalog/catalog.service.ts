@@ -104,19 +104,19 @@ export class CatalogService {
       OR EXISTS (SELECT 1 FROM publishers p WHERE p.id = b.publisher_id AND public.f_unaccent(p.name) ILIKE public.f_unaccent(:kw)))`,
         { kw: pattern(q.q) },
       );
-    if (q.categoryId)
+    if (q.categoryId?.length)
       qb.andWhere(
-        `EXISTS (SELECT 1 FROM book_categories bc JOIN categories c ON c.id = bc.category_id WHERE bc.book_id = b.id AND (c.id = :categoryId OR c.parent_id = :categoryId))`,
-        { categoryId: q.categoryId },
+        `EXISTS (SELECT 1 FROM book_categories bc JOIN categories c ON c.id = bc.category_id WHERE bc.book_id = b.id AND (c.id IN (:...categoryIds) OR c.parent_id IN (:...categoryIds)))`,
+        { categoryIds: q.categoryId },
       );
-    if (q.authorId)
+    if (q.authorId?.length)
       qb.andWhere(
-        'EXISTS (SELECT 1 FROM book_authors ba WHERE ba.book_id = b.id AND ba.author_id = :authorId)',
-        { authorId: q.authorId },
+        'EXISTS (SELECT 1 FROM book_authors ba WHERE ba.book_id = b.id AND ba.author_id IN (:...authorIds))',
+        { authorIds: q.authorId },
       );
-    if (q.publisherId)
-      qb.andWhere('b.publisher_id = :publisherId', {
-        publisherId: q.publisherId,
+    if (q.publisherId?.length)
+      qb.andWhere('b.publisher_id IN (:...publisherIds)', {
+        publisherIds: q.publisherId,
       });
     if (q.minPrice !== undefined)
       qb.andWhere(`${PRICE} >= :minPrice`, { minPrice: q.minPrice });

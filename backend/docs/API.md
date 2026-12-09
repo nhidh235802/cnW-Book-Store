@@ -205,7 +205,7 @@ Các endpoint đọc Catalog bên dưới là GET, không nhận body. Thành vi
 | `/publishers` | Như `/authors` | `PublisherBrief[]` + `meta` |
 | `/search/suggestions` | `q` bắt buộc ≥ 2 ký tự sau trim, ≤ 100; `limit` mặc định 8, từ 1–20 cho mỗi nhóm | `{ books: [{id,slug,title}], authors: AuthorBrief[], publishers: PublisherBrief[] }` |
 
-**Bộ lọc sách:** `q` (tùy chọn, sau trim 2–100 ký tự), `categoryId`, `authorId`, `publisherId` (UUID), `minPrice`, `maxPrice` (VND nguyên ≥ 0, không vượt số nguyên an toàn JavaScript; min ≤ max), `minRating` (1–5), `inStock` (true/false), `page` mặc định 1, `limit` mặc định 20 (1–100). `sort` chỉ nhận `created_desc` (mặc định), `price_asc`, `price_desc`, `sold_desc`, `rating_desc`, `title_asc`; các tên cũ `newest`, `bestselling`, `rating` trả 422.
+**Bộ lọc sách:** `q` (tùy chọn, sau trim 2–100 ký tự), `categoryId`, `authorId`, `publisherId` (UUID hoặc danh sách UUID phân tách bằng dấu phẩy; mỗi nhóm khớp bất kỳ giá trị nào, các nhóm khác nhau kết hợp bằng AND), `minPrice`, `maxPrice` (VND nguyên ≥ 0, không vượt số nguyên an toàn JavaScript; min ≤ max), `minRating` (1–5), `inStock` (true/false), `page` mặc định 1, `limit` mặc định 20 (1–100). `sort` chỉ nhận `created_desc` (mặc định), `price_asc`, `price_desc`, `sold_desc`, `rating_desc`, `title_asc`; các tên cũ `newest`, `bestselling`, `rating` trả 422.
 
 - Giá lọc/sort là `salePrice ?? price`. Danh mục cha bao gồm con. `inStock=false` chỉ lấy sách hết hàng. Mọi sort có ID làm tiêu chí phụ để ổn định thứ tự.
 - Chỉ sách `active` và chưa xóa mềm xuất hiện ở mọi API sách. Sách hết hàng vẫn công khai. Tìm tên sách/tác giả/NXB không phân biệt dấu và hoa thường; ký tự LIKE `%`, `_`, `\` được escape.

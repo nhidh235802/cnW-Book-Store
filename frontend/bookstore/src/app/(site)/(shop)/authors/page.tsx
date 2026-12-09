@@ -11,7 +11,6 @@ export default async function AuthorsPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Những tiếng nói văn chương"
         title="Tác giả"
         description="Các nhà văn, triết gia, kỹ sư và nhà tiểu luận có tác phẩm mà chúng tôi trân trọng giới thiệu."
       />

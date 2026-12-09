@@ -2,12 +2,14 @@ import { ApiPropertyOptional, ApiProperty } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   IsBoolean,
+  IsArray,
   IsIn,
   IsInt,
   IsNumber,
   IsOptional,
   IsString,
   IsUUID,
+  ArrayNotEmpty,
   Max,
   MaxLength,
   Min,
@@ -19,6 +21,15 @@ const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 const boolean = ({ value }: { value: unknown }) =>
   value === 'true' ? true : value === 'false' ? false : value;
+const uuidList = ({ value }: { value: unknown }) => {
+  if (value === undefined || value === null) return value;
+  const values = Array.isArray(value) ? value : [value];
+  return values.flatMap((item) =>
+    typeof item === 'string'
+      ? item.split(',').map((part) => part.trim()).filter(Boolean)
+      : [item],
+  );
+};
 export const BOOK_SORTS = [
   'created_desc',
   'price_asc',
@@ -37,18 +48,27 @@ export class BookQueryDto extends PageQueryDto {
   @MaxLength(100)
   q?: string;
 
-  @ApiPropertyOptional({ format: 'uuid' })
+  @ApiPropertyOptional({ type: [String], description: 'UUID hoặc danh sách UUID phân tách bằng dấu phẩy; khớp bất kỳ mục nào.' })
   @IsOptional()
-  @IsUUID()
-  categoryId?: string;
-  @ApiPropertyOptional({ format: 'uuid' })
+  @Transform(uuidList)
+  @IsArray()
+  @ArrayNotEmpty()
+  @IsUUID('all', { each: true })
+  categoryId?: string[];
+  @ApiPropertyOptional({ type: [String], description: 'UUID hoặc danh sách UUID phân tách bằng dấu phẩy; khớp bất kỳ mục nào.' })
   @IsOptional()
-  @IsUUID()
-  authorId?: string;
-  @ApiPropertyOptional({ format: 'uuid' })
+  @Transform(uuidList)
+  @IsArray()
+  @ArrayNotEmpty()
+  @IsUUID('all', { each: true })
+  authorId?: string[];
+  @ApiPropertyOptional({ type: [String], description: 'UUID hoặc danh sách UUID phân tách bằng dấu phẩy; khớp bất kỳ mục nào.' })
   @IsOptional()
-  @IsUUID()
-  publisherId?: string;
+  @Transform(uuidList)
+  @IsArray()
+  @ArrayNotEmpty()
+  @IsUUID('all', { each: true })
+  publisherId?: string[];
 
   @ApiPropertyOptional({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER })
   @IsOptional()

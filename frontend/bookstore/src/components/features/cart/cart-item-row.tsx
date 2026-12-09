@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRef, useState } from "react";
 import { BookCover } from "@/components/common/book-cover";
 import { Icon } from "@/components/common/icon";
 import { formatPrice } from "@/lib/utils/format-price";
@@ -21,34 +22,82 @@ interface CartItemRowProps {
   disabled?: boolean;
 }
 
-export function QuantityStepper({
-  value,
-  onChange,
-  min = 1,
-  disabled = false,
-}: {
+interface QuantityStepperProps {
   value: number;
   onChange: (value: number) => void;
   min?: number;
+  max?: number;
   disabled?: boolean;
-}) {
+}
+
+export function QuantityStepper(props: QuantityStepperProps) {
+  const key = `${props.value}:${props.min ?? 1}:${props.max ?? ""}`;
+  return <QuantityStepperInput key={key} {...props} />;
+}
+
+function QuantityStepperInput({
+  value,
+  onChange,
+  min = 1,
+  max = Number.MAX_SAFE_INTEGER,
+  disabled = false,
+}: QuantityStepperProps) {
+  const maximum = Math.max(min, max);
+  const [draft, setDraft] = useState(String(value));
+  const lastRequested = useRef(value);
+
+  function commit(next: number) {
+    const quantity = Math.min(maximum, Math.max(min, next));
+    setDraft(String(quantity));
+    if (quantity !== lastRequested.current) {
+      lastRequested.current = quantity;
+      onChange(quantity);
+    }
+  }
+
+  function handleChange(input: string) {
+    lastRequested.current = value;
+    const digits = input.replace(/\D/g, "");
+    if (!digits) {
+      setDraft("");
+      return;
+    }
+
+    setDraft(String(Math.min(Number(digits), maximum)));
+  }
+
+  function handleBlur() {
+    commit(Number(draft) || min);
+  }
+
+  const draftQuantity = Math.min(maximum, Math.max(min, Number(draft) || min));
+
   return (
     <div className="inline-flex h-9 items-center rounded-[3px] border border-line bg-surface">
       <button
         type="button"
         aria-label="Giảm số lượng"
-        disabled={disabled || value <= min}
-        onClick={() => onChange(value - 1)}
+        disabled={disabled || draftQuantity <= min}
+        onClick={() => commit(draftQuantity - 1)}
         className="flex h-full w-8 items-center justify-center text-muted hover:text-foreground disabled:opacity-40"
       >
         <Icon name="minus" size={12} />
       </button>
-      <span className="w-8 text-center text-sm tabular-nums">{value}</span>
+      <input
+        type="text"
+        inputMode="numeric"
+        aria-label="Số lượng"
+        value={draft}
+        disabled={disabled}
+        onChange={(event) => handleChange(event.target.value)}
+        onBlur={handleBlur}
+        className="h-full w-8 bg-transparent text-center text-sm tabular-nums focus:outline-none disabled:opacity-40"
+      />
       <button
         type="button"
         aria-label="Tăng số lượng"
-        disabled={disabled}
-        onClick={() => onChange(value + 1)}
+        disabled={disabled || draftQuantity >= maximum}
+        onClick={() => commit(draftQuantity + 1)}
         className="flex h-full w-8 items-center justify-center text-muted hover:text-foreground disabled:opacity-40"
       >
         <Icon name="plus" size={12} />

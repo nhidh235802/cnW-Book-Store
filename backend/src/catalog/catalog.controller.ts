@@ -164,7 +164,7 @@ export class CategoriesController {
     @CurrentUser() user?: AuthUser,
   ) {
     const c = await this.catalog.category(slug);
-    return this.catalog.list(Object.assign(q, { categoryId: c.id }), user?.id);
+    return this.catalog.list(Object.assign(q, { categoryId: [c.id] }), user?.id);
   }
 
   @Get(':slug')
@@ -206,7 +206,7 @@ export class AuthorsController {
     @CurrentUser() user?: AuthUser,
   ) {
     await this.catalog.author(id);
-    return this.catalog.list(Object.assign(q, { authorId: id }), user?.id);
+    return this.catalog.list(Object.assign(q, { authorId: [id] }), user?.id);
   }
 
   @Get(':id')

@@ -83,11 +83,28 @@ export async function getBooks({
 }: BookQuery = {}): Promise<Paginated<Book>> {
   "use cache";
   cacheLife("minutes");
-  const path = category ? `/categories/${encodeURIComponent(category)}/books` : "/books";
+  const categories = category?.length ? await getCategories() : [];
+  const categoryIds = (category ?? [])
+    .map((slug) => categories.find((item) => item.slug === slug)?.id)
+    .filter((id): id is string => id !== undefined);
+  if (category?.length && categoryIds.length !== category.length) {
+    return { items: [], total: 0, page: 1, totalPages: 1 };
+  }
+  const { authorId, publisherId, ...otherFilters } = filters;
   const result = await orUndefined(
-    publicRequest<BookSummaryDto[]>(path, { query: { q, ...filters, sort: SORT_PARAM[sort], page, limit } }),
+    publicRequest<BookSummaryDto[]>("/books", {
+      query: {
+        q,
+        ...otherFilters,
+        categoryId: categoryIds.length ? categoryIds.join(",") : undefined,
+        authorId: authorId?.join(","),
+        publisherId: publisherId?.join(","),
+        sort: SORT_PARAM[sort],
+        page,
+        limit,
+      },
+    }),
   );
-  // Unknown category slug.
   if (!result) return { items: [], total: 0, page: 1, totalPages: 1 };
   return toPage(result.data, result.meta, page);
 }
@@ -97,8 +114,18 @@ export async function getBookFacets({ category, ...filters }: BookFilters): Prom
   "use cache";
   cacheLife("minutes");
   const categories = await getCategories();
-  const categoryId = categories.find((c) => c.slug === category)?.id;
-  const { data } = await publicRequest<BookFacetsDto>("/books/facets", { query: { categoryId, ...filters } });
+  const categoryIds = (category ?? [])
+    .map((slug) => categories.find((item) => item.slug === slug)?.id)
+    .filter((id): id is string => id !== undefined);
+  const { authorId, publisherId, ...otherFilters } = filters;
+  const { data } = await publicRequest<BookFacetsDto>("/books/facets", {
+    query: {
+      ...otherFilters,
+      categoryId: categoryIds.length ? categoryIds.join(",") : undefined,
+      authorId: authorId?.join(","),
+      publisherId: publisherId?.join(","),
+    },
+  });
   const counts = new Map(data.categories.map((c) => [c.id, c.count]));
   const all = await getBookCounts();
   const { min, max } = data.priceRange;
@@ -107,7 +134,6 @@ export async function getBookFacets({ category, ...filters }: BookFilters): Prom
     priceRange: min !== null && max !== null ? { min, max } : undefined,
     authors: facetOptions(data.authors, all.authorNames, filters.authorId),
     publishers: facetOptions(data.publishers, all.publisherNames, filters.publisherId),
-    inStockCount: data.availability.find((a) => a.value === "in_stock")?.count ?? 0,
   };
 }
 
@@ -118,14 +144,18 @@ export async function getBookFacets({ category, ...filters }: BookFilters): Prom
 function facetOptions(
   options: BookFacetsDto["authors"],
   names: Record<string, string>,
-  chosen: string | undefined,
+  chosen: string[] | undefined,
 ) {
   const listed = options.map(({ id, name, count }) => ({ id, name, count }));
-  if (chosen && names[chosen] && !listed.some((o) => o.id === chosen)) {
-    listed.push({ id: chosen, name: names[chosen], count: 0 });
+  const chosenIds = chosen ?? [];
+  for (const id of chosenIds) {
+    if (names[id] && !listed.some((option) => option.id === id)) {
+      listed.push({ id, name: names[id], count: 0 });
+    }
   }
-  // The ticked one first: the list scrolls.
-  return listed.sort((a, b) => Number(b.id === chosen) - Number(a.id === chosen));
+  // Keep selected options visible at the top so they can be unticked.
+  const chosenSet = new Set(chosenIds);
+  return listed.sort((a, b) => Number(chosenSet.has(b.id)) - Number(chosenSet.has(a.id)));
 }
 
 /** GET /books/{slug} */

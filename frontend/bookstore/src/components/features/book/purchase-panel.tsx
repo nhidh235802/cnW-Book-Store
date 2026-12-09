@@ -12,7 +12,12 @@ export function PurchasePanel({ book }: { book: BookDetail }) {
 
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <QuantityStepper value={quantity} onChange={(q) => setQuantity(Math.max(1, Math.min(q, book.stock)))} />
+      <QuantityStepper
+        value={quantity}
+        max={Math.max(1, book.stock)}
+        onChange={setQuantity}
+        disabled={!inStock}
+      />
       <AddToCartButton
         book={book}
         quantity={quantity}

@@ -70,7 +70,24 @@ export function BookCard({ book, variant = "compact" }: BookCardProps) {
             {book.title}
           </Link>
         </h3>
-        <p className="mt-1 truncate text-meta text-muted">{book.authorName}</p>
+        <p className="mt-1 truncate text-meta text-muted">
+          {book.authors?.length ? (
+            book.authors.map((author, index) => (
+              <span key={author.id}>
+                {index > 0 && ", "}
+                <Link href={`/authors/${author.id}`} className="underline-offset-4 hover:underline">
+                  {author.name}
+                </Link>
+              </span>
+            ))
+          ) : book.authorId ? (
+            <Link href={`/authors/${book.authorId}`} className="underline-offset-4 hover:underline">
+              {book.authorName}
+            </Link>
+          ) : (
+            book.authorName
+          )}
+        </p>
         {/* Wraps on narrow cards, where the price and the button do not fit side by side. */}
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-5">
           <span className="text-ui font-semibold text-black">{formatPrice(book.price)}</span>
