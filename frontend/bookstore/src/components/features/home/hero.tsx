@@ -1,9 +1,7 @@
 import Image from "next/image";
-import Link from "next/link";
 import arrowRightWhite from "@/assets/icons/arrow-right-white.svg";
 import heroBooks from "@/assets/images/hero-books.jpg";
 import { ButtonLink } from "@/components/common/button";
-import { formatPrice } from "@/lib/utils/format-price";
 
 const stats = [
   { value: "4,800+", label: "Ấn bản tuyển chọn" },
@@ -16,10 +14,6 @@ export function Hero() {
     <section className="container-page pt-4 pb-12">
       <div className="grid items-center gap-8 lg:grid-cols-12">
         <div className="lg:col-span-6">
-          <p className="eyebrow mb-2 flex items-center gap-1">
-            <span className="size-2 rounded-pill bg-tan" aria-hidden="true" />
-            Tuyển chọn sách mùa xuân · Tập XIV
-          </p>
           <h1 className="mb-4 font-serif text-[40px] leading-[1.08] font-semibold tracking-[-1px] text-foreground sm:text-display">
             Những cuốn sách đồng hành cùng bạn
           </h1>
@@ -49,10 +43,7 @@ export function Hero() {
           </dl>
         </div>
 
-        <Link
-          href="/books"
-          className="group relative flex aspect-4/5 overflow-hidden sm:aspect-4/3 rounded-card bg-cream p-7 shadow-xl lg:col-span-6 lg:aspect-auto lg:h-145"
-        >
+        <div className="relative flex aspect-4/5 overflow-hidden rounded-card bg-cream p-7 shadow-xl sm:aspect-4/3 lg:col-span-6 lg:aspect-auto lg:h-145">
           <div className="relative flex-1 overflow-hidden">
             <Image
               src={heroBooks}
@@ -60,19 +51,10 @@ export function Hero() {
               fill
               priority
               sizes="(min-width: 1024px) 512px, 100vw"
-              className="object-cover transition-transform duration-700 group-hover:scale-[1.02]"
+              className="object-cover"
             />
           </div>
-          <div className="absolute inset-x-6 bottom-6 flex items-center justify-between gap-4 bg-background/90 p-4 shadow-lg backdrop-blur-[6px]">
-            <div>
-              <p className="eyebrow">Ấn bản sưu tầm</p>
-              <p className="font-serif text-lg font-semibold text-black sm:text-title">
-                Kiến trúc văn chương
-              </p>
-            </div>
-            <span className="text-ui font-semibold text-black">{formatPrice(45)}</span>
-          </div>
-        </Link>
+        </div>
       </div>
     </section>
   );

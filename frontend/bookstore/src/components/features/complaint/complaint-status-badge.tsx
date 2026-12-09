@@ -2,9 +2,9 @@ import type { ComplaintStatusDto } from "@/lib/api/dto";
 import { cn } from "@/lib/utils/cn";
 
 const statusStyles: Record<ComplaintStatusDto, string> = {
-  new: "bg-accent-soft text-[#7a5a1f]",
-  in_progress: "bg-[#e3ecf3] text-[#24506f]",
-  resolved: "bg-[#e3efe4] text-[#2f6a3a]",
+  new: "bg-accent-soft text-accent-ink",
+  in_progress: "bg-surface text-ink-soft",
+  resolved: "bg-surface text-primary",
   rejected: "bg-[#f4e1dc] text-[#9a3a2a]",
 };
 

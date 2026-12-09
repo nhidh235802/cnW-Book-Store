@@ -1,6 +1,6 @@
 import arrowUpRight from "@/assets/icons/arrow-up-right.svg";
 import { SectionHeader } from "@/components/common/section-header";
-import { BookCard } from "@/components/features/book/book-card";
+import { BookCarouselRow } from "@/components/features/book/book-carousel-row";
 import { RecommendedBooks } from "@/components/features/book/recommended-books";
 import { CategoryCard } from "@/components/features/category/category-card";
 import { CuratorNote } from "@/components/features/home/curator-note";
@@ -15,8 +15,8 @@ import {
 export default async function HomePage() {
   const [categories, bestSellers, newArrivals] = await Promise.all([
     getCategories(),
-    getBestSellers(5),
-    getNewArrivals(4),
+    getBestSellers(10),
+    getNewArrivals(10),
   ]);
 
   return (
@@ -30,9 +30,9 @@ export default async function HomePage() {
             title="Kệ sách được tuyển chọn"
             action={{ href: "/categories", label: "Xem tất cả danh mục", icon: arrowUpRight }}
           />
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-8">
-            {categories.slice(0, 6).map((category, index) => (
-              <CategoryCard key={category.id} category={category} index={index} bookCount={category.bookCount} />
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+            {categories.slice(0, 6).map((category) => (
+              <CategoryCard key={category.id} category={category} bookCount={category.bookCount} />
             ))}
           </div>
         </div>
@@ -43,13 +43,8 @@ export default async function HomePage() {
           <SectionHeader
             eyebrow="Được độc giả yêu thích"
             title="Sách bán chạy"
-            aside="Những tác phẩm kinh điển định hình tư tưởng đương đại, được tái bản với bìa sách lưu trữ tinh tế."
           />
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-            {bestSellers.map((book) => (
-              <BookCard key={book.id} book={book} />
-            ))}
-          </div>
+          <BookCarouselRow books={bestSellers} label="Sách bán chạy" />
         </div>
       </section>
 
@@ -60,11 +55,7 @@ export default async function HomePage() {
             title="Sách mới về"
             action={{ href: "/books?sort=newest", label: "Khám phá sách mới tuần này" }}
           />
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4 lg:gap-8">
-            {newArrivals.map((book) => (
-              <BookCard key={book.id} book={book} variant="feature" />
-            ))}
-          </div>
+          <BookCarouselRow books={newArrivals} label="Sách mới về" />
         </div>
       </section>
 

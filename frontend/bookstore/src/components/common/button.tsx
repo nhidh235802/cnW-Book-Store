@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils/cn";
 
-type Variant = "primary" | "secondary" | "outline" | "ghost";
+type Variant = "primary" | "brand" | "secondary" | "outline" | "brand-outline" | "ghost";
 type Size = "xs" | "sm" | "md" | "lg";
 
 interface StyleProps {
@@ -12,9 +12,11 @@ interface StyleProps {
 }
 
 const variants: Record<Variant, string> = {
-  primary: "bg-black text-white hover:bg-foreground/85",
+  primary: "button-primary text-white",
+  brand: "text-white",
   secondary: "bg-sand text-foreground hover:bg-sand-strong",
-  outline: "border border-line bg-surface text-foreground hover:border-foreground",
+  outline: "border border-line bg-surface text-foreground hover:border-primary",
+  "brand-outline": "border border-primary bg-transparent text-primary hover:bg-primary hover:text-white",
   ghost: "text-foreground hover:bg-cream",
 };
 

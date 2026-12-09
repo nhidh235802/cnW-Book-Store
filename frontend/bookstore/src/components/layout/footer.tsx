@@ -45,7 +45,7 @@ const socialLinks = [
 
 export function Footer() {
   return (
-    <footer className="mt-auto bg-cream">
+    <footer className="mt-auto border-t border-line bg-surface">
       <div className="container-page flex flex-col gap-12 pt-12 pb-7">
         <div className="grid grid-cols-2 gap-8 md:grid-cols-4">
           <div className="col-span-2 flex flex-col gap-2 md:col-span-1">

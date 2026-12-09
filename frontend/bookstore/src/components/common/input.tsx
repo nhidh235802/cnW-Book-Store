@@ -7,7 +7,7 @@ interface FieldProps extends ComponentProps<"input"> {
 }
 
 export const inputStyles =
-  "h-11 w-full rounded-[3px] border border-line bg-surface px-3 text-sm outline-none placeholder:text-muted/70 focus:border-foreground";
+  "h-11 w-full rounded-[3px] border border-line bg-surface px-3 text-sm outline-none placeholder:text-muted/70 focus:border-primary";
 
 export function Field({ label, hint, className, id, name, ...props }: FieldProps) {
   const fieldId = id ?? name;
@@ -32,7 +32,7 @@ export function TextAreaField({ label, className, id, name, ...props }: TextArea
       <textarea
         id={fieldId}
         name={name}
-        className="min-h-32 w-full rounded-[3px] border border-line bg-surface p-3 text-sm outline-none placeholder:text-muted/70 focus:border-foreground"
+        className="min-h-32 w-full rounded-[3px] border border-line bg-surface p-3 text-sm outline-none placeholder:text-muted/70 focus:border-primary"
         {...props}
       />
     </label>

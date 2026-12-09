@@ -34,8 +34,8 @@ export function ReviewFilterBar({ filters, basePath }: ReviewFilterBarProps) {
           scroll={false}
           aria-current={chip.active ? "true" : undefined}
           className={cn(
-            "rounded-[3px] border px-3 py-1.5 text-xs",
-            chip.active ? "border-foreground bg-foreground text-white" : "border-line bg-surface",
+            "rounded-lg border px-3 py-1.5 text-xs transition-colors",
+            chip.active ? "border-primary bg-primary text-white" : "border-line bg-surface",
           )}
         >
           {chip.label}

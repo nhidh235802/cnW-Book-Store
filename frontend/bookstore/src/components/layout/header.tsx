@@ -30,9 +30,9 @@ export function Logo({ size = "lg" }: { size?: "md" | "lg" }) {
 export function Header() {
   return (
     <header className="sticky top-0 z-30 bg-background/95 shadow-header backdrop-blur-[6px]">
-      <div className="bg-sand">
+      <div className="bg-primary">
         <div className="container-page flex h-8 items-center justify-center sm:justify-start">
-          <p className="text-label font-medium tracking-[0.55px] text-muted uppercase">
+          <p className="text-label font-medium tracking-[0.55px] text-white/90 uppercase">
             Thành viên có thể trả tiền khi nhận hàng · Mọi khách hàng đều có thể chuyển khoản
           </p>
         </div>
@@ -56,7 +56,7 @@ export function Header() {
           <Link
             href="/account"
             aria-label="Tài khoản"
-            className="flex size-8 items-center justify-center rounded-pill bg-black transition-opacity hover:opacity-80"
+            className="flex size-8 items-center justify-center rounded-pill bg-primary transition-opacity hover:bg-primary-hover"
           >
             <Image src={userIcon} alt="" />
           </Link>

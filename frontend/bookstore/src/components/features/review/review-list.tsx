@@ -27,10 +27,20 @@ export function ReviewPhotos({ urls, writer }: { urls: string[]; writer: string 
 }
 
 /** Published reviews. On the shop-wide page each one also names its book. */
-export function ReviewList({ reviews, emptyText }: { reviews: Review[]; emptyText: string }) {
+export function ReviewList({
+  reviews,
+  emptyText,
+  emptyClassName,
+}: {
+  reviews: Review[];
+  emptyText: string;
+  emptyClassName?: string;
+}) {
   return (
     <ul className="divide-y divide-line">
-      {reviews.length === 0 && <li className="py-4 text-sm text-muted">{emptyText}</li>}
+      {reviews.length === 0 && (
+        <li className={emptyClassName ?? "py-4 text-sm text-muted"}>{emptyText}</li>
+      )}
       {reviews.map((review) => (
         <li key={review.id} className="py-5 first:pt-0">
           <div className="flex items-center justify-between gap-4">
