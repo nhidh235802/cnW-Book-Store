@@ -62,7 +62,6 @@ export function ReviewList({
           {review.imageUrls.length > 0 && <ReviewPhotos urls={review.imageUrls} writer={review.userName} />}
           <p className="mt-2 text-[11px] font-medium">
             {review.userName}
-            {review.verifiedPurchase && <span className="ml-2 font-normal text-muted">· Đã mua hàng</span>}
           </p>
         </li>
       ))}
