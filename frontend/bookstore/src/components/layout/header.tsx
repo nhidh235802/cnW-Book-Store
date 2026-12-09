@@ -46,10 +46,10 @@ export function Header() {
         <SearchBox className="hidden max-w-xl flex-1 md:block lg:mx-7" />
         <div className="ml-auto flex items-center gap-5 lg:gap-7">
           <Link href="/search" aria-label="Tìm kiếm" className="md:hidden">
-            <Image src={searchIcon} alt="" />
+            <Image src={searchIcon} alt="" className="h-auto w-auto" />
           </Link>
           <Link href="/account/wishlist" aria-label="Sách yêu thích">
-            <Image src={heartIcon} alt="" />
+            <Image src={heartIcon} alt="" className="h-auto w-auto" />
           </Link>
           <CartLink />
           <SignInLink className="hidden text-ui font-semibold text-foreground hover:underline sm:block" />
@@ -58,7 +58,7 @@ export function Header() {
             aria-label="Tài khoản"
             className="flex size-8 items-center justify-center rounded-pill bg-black transition-opacity hover:opacity-80"
           >
-            <Image src={userIcon} alt="" />
+            <Image src={userIcon} alt="" className="h-auto w-auto" />
           </Link>
         </div>
       </div>

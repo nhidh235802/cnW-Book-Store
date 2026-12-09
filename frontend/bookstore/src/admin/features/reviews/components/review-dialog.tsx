@@ -1,13 +1,6 @@
-import { useState } from 'react'
-import { Button } from '@/admin/components/ui/button'
 import { Dialog } from '@/admin/components/ui/dialog'
 import { DetailItem } from '@/admin/components/ui/detail-item'
-import { Field, FormError, Textarea } from '@/admin/components/ui/form'
-import { TONE_TEXT_CLASSES } from '@/admin/components/ui/styles'
-import { useAction } from '@/admin/hooks/use-action'
 import { formatDate } from '@/admin/lib/format'
-import { reviewsApi } from '../api'
-import { REVIEW_STATUS } from '../constants'
 import type { Review } from '../types'
 
 interface ReviewDialogProps {
@@ -16,11 +9,11 @@ interface ReviewDialogProps {
   onClose: () => void
 }
 
-/** "Review details" – xem nội dung và kiểm duyệt (Approve / Reject). */
+/** "Review details" – chỉ xem nội dung đánh giá. */
 export function ReviewDialog({ review, onClose }: ReviewDialogProps) {
   return (
     <Dialog open={review !== null} title="Review details" size="sm" onClose={onClose}>
-      {review && <ReviewModeration review={review} onClose={onClose} />}
+      {review && <ReviewDetails review={review} />}
     </Dialog>
   )
 }
@@ -47,31 +40,9 @@ function ReviewImages({ urls }: { urls: string[] }) {
   )
 }
 
-function ReviewModeration({ review, onClose }: { review: Review; onClose: () => void }) {
-  const approve = useAction(reviewsApi.approve, { refreshOnError: true })
-  const reject = useAction(reviewsApi.reject, { refreshOnError: true })
-  const [reason, setReason] = useState('')
-  const [reasonError, setReasonError] = useState<string>()
-  const pending = approve.pending || reject.pending
-  const status = REVIEW_STATUS[review.status]
-
-  async function handleApprove() {
-    reject.resetError()
-    if (await approve.run(review.id)) onClose()
-  }
-
-  async function handleReject() {
-    if (!reason.trim()) {
-      setReasonError('Enter a reason to reject this review.')
-      return
-    }
-    setReasonError(undefined)
-    approve.resetError()
-    if (await reject.run(review.id, reason.trim())) onClose()
-  }
-
+function ReviewDetails({ review }: { review: Review }) {
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 pb-6">
       <div>
         <h3 className="text-lg font-semibold">{review.title}</h3>
         <p className="mt-3 text-sm leading-6 whitespace-pre-line text-ink-soft">{review.body}</p>
@@ -87,40 +58,9 @@ function ReviewModeration({ review, onClose }: { review: Review; onClose: () => 
           </DetailItem>
           <dd className="font-semibold text-brand-600">{review.rating} / 5</dd>
         </div>
-        <div className="grid grid-cols-2 gap-4 text-[13px]">
-          <span className="text-ink-muted">{formatDate(review.createdAt)}</span>
-          <span className={TONE_TEXT_CLASSES[status.tone]}>{status.label}</span>
-        </div>
-        {review.reviewedAt && (
-          <DetailItem label="Reviewed by">
-            {review.reviewedByName ?? '—'} · {formatDate(review.reviewedAt)}
-          </DetailItem>
-        )}
+        <DetailItem label="Email">{review.customerEmail}</DetailItem>
+        <p className="text-[13px] text-ink-muted">{formatDate(review.createdAt)}</p>
       </dl>
-
-      {review.status === 'rejected' ? (
-        <DetailItem label="Reject reason">{review.rejectReason ?? '—'}</DetailItem>
-      ) : (
-        <Field label="Reject reason" error={reasonError} hint="Required to reject. Emailed to the customer.">
-          <Textarea rows={2} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} />
-        </Field>
-      )}
-
-      <FormError message={approve.error ?? reject.error} />
-
-      <div className="flex justify-end gap-3 pb-6">
-        <Button
-          variant="secondary"
-          className="min-w-28"
-          disabled={pending || review.status === 'rejected'}
-          onClick={handleReject}
-        >
-          Reject
-        </Button>
-        <Button className="min-w-36" disabled={pending || review.status === 'approved'} onClick={handleApprove}>
-          Approve
-        </Button>
-      </div>
     </div>
   )
 }
