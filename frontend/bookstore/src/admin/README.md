@@ -29,12 +29,11 @@ npm run dev      # storefront http://localhost:3000, admin http://localhost:3000
 | `/return-requests`, `/return-requests/:id` | – | Duyệt / từ chối yêu cầu trả hàng, ảnh minh chứng |
 | `/complaints`, `/complaints/:id` | – | Khiếu nại: tab theo trạng thái, lọc loại, ảnh; trả lời khi giải quyết / từ chối |
 | `/messages`, `/messages/:id` | – | Tin từ form liên hệ: tab theo trạng thái, trả lời (không gửi email), đóng / mở lại |
-| `/blog`, `/blog/new`, `/blog/:id/edit` | – | Bài blog: soạn bằng HTML, xem trước trong iframe sandbox, ảnh bìa; nháp / xuất bản / lưu trữ |
 | `/customers`, `/customers/:id` | 05 Customers → 05a Detail | Chi tiết: ảnh, sửa tên/điện thoại, khóa (bắt buộc lý do) / mở khóa |
 | `/inventory` | 06 Inventory | Dialog 06a Adjust stock (đặt lại / cộng / trừ) |
 | `/inventory/imports`, `/inventory/imports/new`, `/inventory/imports/:id` | – | Phiếu nhập: danh sách, tạo (nhà cung cấp, dòng sách, giá nhập), chi tiết |
 | `/inventory/books/:id` | – | Lịch sử biến động tồn kho của một cuốn |
-| `/reviews` | 07 Reviews | Dialog 07a duyệt review (Approve / Reject); chọn nhiều dòng để duyệt / từ chối hàng loạt |
+| `/reviews` | 07 Reviews | Tra cứu đánh giá (chỉ đọc): tìm, lọc số sao, sắp xếp; dialog 07a xem nội dung và ảnh. Không còn kiểm duyệt – mọi review đều hiển thị |
 | `/promotions` | 08 Promotions | Dùng chung editor 08a; nút Enable / Disable trên từng dòng |
 | `/reports` | 01 Reports | Khoảng ngày và gộp theo ngày / tuần / tháng (`?from=&to=&group=`); tab Revenue / Orders / Best sellers / Coupons; Export CSV |
 | `/audit-logs` | – | Nhật ký hoạt động admin: tìm, lọc loại đối tượng và ngày, xem giá trị trước / sau (chỉ đọc) |
@@ -82,10 +81,10 @@ router.tsx ── loader ──► features/x/loaders.ts ──► features/x/ap
 
 ## Quy ước
 
-- **Trang danh sách.** Backend tìm kiếm, lọc, sắp xếp và phân trang; trạng thái nằm trên URL. Khai báo `ListSpec` trong `list.ts`; loader gọi `readListState` → `api.page(state)` → `pageRedirect`; trang truyền kết quả vào `<ServerListPanel>`. Ví dụ mẫu: `features/authors/` (đơn giản), `features/reviews/` (có tab và bộ lọc).
+- **Trang danh sách.** Backend tìm kiếm, lọc, sắp xếp và phân trang; trạng thái nằm trên URL. Khai báo `ListSpec` trong `list.ts`; loader gọi `readListState` → `api.page(state)` → `pageRedirect`; trang truyền kết quả vào `<ServerListPanel>`. Ví dụ mẫu: `features/authors/` (đơn giản), `features/reviews/` (có bộ lọc và sắp xếp).
 - **Xóa.** `useDeleteConfirm(api.remove)` + `<ConfirmDialog>`; lỗi backend (vd. 409) hiện trong hộp thoại.
 - **Tìm nhanh** trên topbar: `layouts/admin-layout/global-search.tsx` + `features/search/` (`GET /admin/search`).
-- **Chuông thông báo** trên topbar: `layouts/admin-layout/notification-bell.tsx` + `features/notifications/` (`GET /admin/notifications`). Đếm đơn chờ xác nhận, yêu cầu trả hàng mới, khiếu nại mới, tin liên hệ mới, review chờ duyệt; mỗi dòng mở danh sách đã lọc. Tải lại khi chuyển trang, sau mỗi thao tác ghi và mỗi 60 giây; không có trạng thái đã đọc.
+- **Chuông thông báo** trên topbar: `layouts/admin-layout/notification-bell.tsx` + `features/notifications/` (`GET /admin/notifications`). Đếm đơn chờ xác nhận, yêu cầu trả hàng mới, khiếu nại mới, tin liên hệ mới; mỗi dòng mở danh sách đã lọc. Tải lại khi chuyển trang, sau mỗi thao tác ghi và mỗi 60 giây; không có trạng thái đã đọc.
 - **Dialog chỉnh sửa.** Bọc `<Dialog>` quanh một component form con. Dialog chỉ mount nội dung khi mở, nên form luôn khởi tạo lại từ dữ liệu mới. Khi cùng một dialog dùng cho cả tạo mới và chỉnh sửa, dùng `useEditorDialog()`.
 - **Trạng thái và badge.** Khai báo `StatusConfig` trong `constants.ts` của feature (vd. `FULFILLMENT_STATUS`) rồi dùng `<StatusBadge status config />`. Không hard-code nhãn hay màu trong page.
 - **Màu sắc.** Chỉ dùng token trong `admin.css` (`bg-brand-600`, `text-ink-muted`, `border-line`...), không viết mã hex trong component.

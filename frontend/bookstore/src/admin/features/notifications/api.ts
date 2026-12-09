@@ -6,13 +6,12 @@ interface NotificationsDto {
   returnRequests: number
   complaints: number
   contactMessages: number
-  reviews: number
   orders: number
   total: number
 }
 
 export const notificationsApi = {
-  /** Đủ 5 loại (kể cả số 0), theo thứ tự trên sidebar. `to` mở đúng tab của danh sách. */
+  /** Đủ 4 loại (kể cả số 0), theo thứ tự trên sidebar. `to` mở đúng tab của danh sách. */
   async pending(): Promise<PendingWork> {
     const dto = await http.get<NotificationsDto>('/admin/notifications')
     return {
@@ -22,7 +21,6 @@ export const notificationsApi = {
         { label: 'New return requests', to: `${paths.returns}?tab=requested`, count: dto.returnRequests },
         { label: 'New complaints', to: `${paths.complaints}?tab=new`, count: dto.complaints },
         { label: 'New messages', to: `${paths.messages}?tab=new`, count: dto.contactMessages },
-        { label: 'Reviews to moderate', to: `${paths.reviews}?tab=pending`, count: dto.reviews },
       ],
     }
   },

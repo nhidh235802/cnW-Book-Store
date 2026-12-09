@@ -94,7 +94,7 @@ export function Footer() {
                 aria-label={link.label}
                 className="transition-opacity hover:opacity-70"
               >
-                <Image src={link.icon} alt="" />
+                <Image src={link.icon} alt="" className="h-auto w-auto" />
               </Link>
             ))}
           </div>

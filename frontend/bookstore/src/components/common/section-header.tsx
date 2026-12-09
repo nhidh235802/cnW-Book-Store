@@ -25,7 +25,7 @@ export function SectionHeader({ eyebrow, title, action, aside }: SectionHeaderPr
           className="inline-flex shrink-0 items-center gap-1 text-meta text-muted transition-colors hover:text-foreground"
         >
           {action.label}
-          <Image src={action.icon ?? arrowRight} alt="" />
+          <Image src={action.icon ?? arrowRight} alt="" className="h-auto w-auto" />
         </Link>
       )}
       {aside && <div className="max-w-96 text-meta text-muted">{aside}</div>}

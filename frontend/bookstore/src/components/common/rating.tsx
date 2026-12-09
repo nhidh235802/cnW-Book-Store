@@ -33,7 +33,7 @@ export function Stars({ value, size = 14, className }: { value: number; size?: n
 export function RatingBadge({ value, suffix = "/ 5.0" }: { value: number; suffix?: string }) {
   return (
     <p className="flex items-center gap-1 text-label tracking-[0.88px]">
-      <Image src={starIcon} alt="" />
+      <Image src={starIcon} alt="" className="h-auto w-auto" />
       <span className="font-semibold text-black">{value.toFixed(1)}</span>
       <span className="font-medium text-muted">{suffix}</span>
     </p>
