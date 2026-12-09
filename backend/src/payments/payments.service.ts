@@ -59,10 +59,7 @@ export class PaymentsService {
     private readonly mail: MailService,
   ) {}
 
-  /**
-   * Xử lý một giao dịch ngân hàng đã được xác thực. Webhook thật sau này chỉ cần thêm route
-   * và kiểm tra chữ ký rồi gọi hàm này.
-   */
+  /** Xử lý giao dịch ngân hàng sau khi webhook đã xác thực nguồn gửi. */
   async applyBankTransaction(
     t: BankTransaction,
   ): Promise<BankTransactionResult> {

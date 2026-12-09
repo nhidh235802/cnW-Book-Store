@@ -30,9 +30,9 @@ export function Logo({ size = "lg" }: { size?: "md" | "lg" }) {
 export function Header() {
   return (
     <header className="sticky top-0 z-30 bg-background/95 shadow-header backdrop-blur-[6px]">
-      <div className="bg-sand">
+      <div className="bg-primary">
         <div className="container-page flex h-8 items-center justify-center sm:justify-start">
-          <p className="text-label font-medium tracking-[0.55px] text-muted uppercase">
+          <p className="text-label font-medium tracking-[0.55px] text-white/90 uppercase">
             Thành viên có thể trả tiền khi nhận hàng · Mọi khách hàng đều có thể chuyển khoản
           </p>
         </div>
@@ -46,19 +46,19 @@ export function Header() {
         <SearchBox className="hidden max-w-xl flex-1 md:block lg:mx-7" />
         <div className="ml-auto flex items-center gap-5 lg:gap-7">
           <Link href="/search" aria-label="Tìm kiếm" className="md:hidden">
-            <Image src={searchIcon} alt="" />
+            <Image src={searchIcon} alt="" className="h-auto w-auto" />
           </Link>
           <Link href="/account/wishlist" aria-label="Sách yêu thích">
-            <Image src={heartIcon} alt="" />
+            <Image src={heartIcon} alt="" className="h-auto w-auto" />
           </Link>
           <CartLink />
           <SignInLink className="hidden text-ui font-semibold text-foreground hover:underline sm:block" />
           <Link
             href="/account"
             aria-label="Tài khoản"
-            className="flex size-8 items-center justify-center rounded-pill bg-black transition-opacity hover:opacity-80"
+            className="flex size-8 items-center justify-center rounded-pill bg-primary transition-opacity hover:bg-primary-hover"
           >
-            <Image src={userIcon} alt="" />
+            <Image src={userIcon} alt="" className="h-auto w-auto" />
           </Link>
         </div>
       </div>

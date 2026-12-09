@@ -42,7 +42,12 @@ export function WriteReview({ bookId, slug }: { bookId: string; slug: string }) 
   if (signedIn === undefined) return null;
   if (!signedIn) {
     return (
-      <ButtonLink href={`/login?next=${encodeURIComponent(`/books/${slug}`)}`} variant="outline" size="sm">
+      <ButtonLink
+        href={`/login?next=${encodeURIComponent(`/books/${slug}`)}`}
+        variant="brand-outline"
+        size="sm"
+        className="w-full rounded-lg"
+      >
         Đăng nhập để viết đánh giá
       </ButtonLink>
     );

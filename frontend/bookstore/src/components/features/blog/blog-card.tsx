@@ -59,7 +59,7 @@ export function BlogCard({ post }: { post: BlogPost }) {
           href={`/blogs/${post.slug}`}
           className="mt-auto inline-flex items-center gap-1 pt-6.5 text-caption font-semibold text-black"
         >
-          Đọc bài viết <Image src={arrowRightSm} alt="" />
+          Đọc bài viết <Image src={arrowRightSm} alt="" className="h-auto w-auto" />
         </Link>
       </div>
     </article>

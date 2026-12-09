@@ -75,7 +75,7 @@ Các biến bắt buộc trong `backend/.env`:
 - Phương thức xác thực: **API Key**, cùng giá trị với `SEPAY_WEBHOOK_API_KEY`
 - Sự kiện: **Có tiền vào**; định dạng JSON
 
-Nội dung chuyển khoản cần có mã đơn `DH...` trong trường `code`, `content` hoặc `description`. Webhook chỉ áp dụng được với tài khoản/nguồn giao dịch mà SePay hỗ trợ gửi webhook; tài khoản chỉ dùng QR tĩnh NAPAS có thể không phát webhook. Nếu chỉ muốn thử giao diện, đặt `PAYMENTS_SIMULATOR=true`. Đơn chuyển khoản sẽ hiện QR giữ chỗ cùng hai nút **Pay** và **Simulate fail**. Không bật simulator khi nhận đơn thật.
+Nội dung chuyển khoản cần có mã đơn `DH...` trong trường `code`, `content` hoặc `description`. Với VietinBank, QR tự thêm `SEVQR` trước mã đơn theo quy tắc của ngân hàng. Webhook chỉ áp dụng được với tài khoản/nguồn giao dịch mà SePay hỗ trợ gửi webhook; tài khoản chỉ dùng QR tĩnh NAPAS có thể không phát webhook. Nếu chỉ muốn thử giao diện nội bộ, đặt `PAYMENTS_SIMULATOR=true`; không bật simulator khi dùng webhook SePay.
 
 Tự hủy đơn hết hạn, hoàn kho đơn khách không nhận và tự hoàn tất đơn đã giao: đặt `ORDER_JOBS_ENABLED=true` (mặc định tắt). Job tác động lên **mọi đơn** trong database đang kết nối, kể cả đơn cũ đã quá hạn (đơn cũ không gửi email). Với database Supabase dùng chung, hãy thống nhất trong nhóm trước khi bật.
 

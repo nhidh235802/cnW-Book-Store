@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "../admin/admin.css";
 
-/* Design tokens taken from the BookStore Figma file (fileKey NoGddmJf2UU9dnnn8Q7mS6). */
+/* Storefront palette tokens. Site-specific values are scoped below to keep admin styling independent. */
 @theme {
   /* Surfaces */
   --color-background: #fef9ea;
@@ -26,6 +26,13 @@
   --color-tan: #dac3a9;
   --color-star: #f8bb70;
   --color-danger: #b5452f;
+  --color-primary: #1e4d36;
+  --color-primary-hover: #143625;
+  --color-cta: #d96b27;
+  --color-cta-hover: #b85316;
+  --color-surface-hover: #e0e8de;
+  --color-accent-hover: #c2591b;
+  --color-black: #000000;
 
   /* Typography */
   --font-sans: var(--font-jakarta), system-ui, sans-serif;
@@ -66,6 +73,49 @@
   --shadow-card: 0 1px 1px rgb(0 0 0 / 0.05);
   --shadow-header: 0 1px 8px rgb(0 0 0 / 0.04);
   --shadow-input: 0 1px 3px rgb(20 18 16 / 0.04);
+}
+
+.site-root {
+  background-color: var(--color-background);
+  color: var(--color-foreground);
+
+  --color-background: #faf7f2;
+  --color-surface: #eaefe8;
+  --color-surface-hover: #e0e8de;
+  --color-cream: #f7f8f5;
+  --color-panel: #eaefe8;
+  --color-sand: #eaefe8;
+  --color-sand-strong: #d5dfd8;
+
+  --color-foreground: #14261c;
+  --color-ink-soft: #43544b;
+  --color-muted: #64746b;
+  --color-subtle: #64746b;
+  --color-mist: #d5dfd8;
+
+  --color-line: #d5dfd8;
+  --color-accent: #d96b27;
+  --color-accent-soft: #fdf0e6;
+  --color-accent-ink: #b85316;
+  --color-accent-hover: #b85316;
+  --color-tan: #d96b27;
+  --color-star: #d96b27;
+  --color-primary: #1e4d36;
+  --color-primary-hover: #143625;
+  --color-cta: #d96b27;
+  --color-cta-hover: #b85316;
+  --color-black: #14261c;
+
+  --shadow-card: 0 2px 10px -3px rgb(28 25 23 / 0.06);
+  --shadow-header: 0 1px 8px rgb(28 25 23 / 0.06);
+}
+
+.site-root .button-primary {
+  background-color: var(--color-cta);
+}
+
+.site-root .button-primary:hover {
+  background-color: var(--color-cta-hover);
 }
 
 /* Page gutter: 16px on phones, 32px on tablets, 56px from desktop up (1440px max). */

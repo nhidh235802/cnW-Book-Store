@@ -16,11 +16,10 @@ export default async function CategoriesPage() {
         description="Bộ sưu tập được sắp xếp như trong một thư viện riêng: theo lĩnh vực, sở thích và những câu hỏi mà mỗi cuốn sách giúp bạn khám phá."
       />
       <div className="container-page grid gap-4 py-12 sm:grid-cols-2 lg:grid-cols-3">
-        {categories.map((category, index) => (
+        {categories.map((category) => (
           <CategoryCard
             key={category.id}
             category={category}
-            index={index}
             bookCount={category.bookCount}
           />
         ))}

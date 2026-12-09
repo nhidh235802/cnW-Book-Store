@@ -17,6 +17,10 @@ interface BookCardProps {
 
 export function BookCard({ book, variant = "compact" }: BookCardProps) {
   const isFeature = variant === "feature";
+  const discountPercent =
+    book.originalPrice && book.originalPrice > book.price
+      ? Math.round(((book.originalPrice - book.price) / book.originalPrice) * 100)
+      : 0;
 
   return (
     <article className="group flex h-full flex-col rounded-card bg-surface p-4 shadow-card transition-shadow hover:shadow-md">
@@ -43,9 +47,9 @@ export function BookCard({ book, variant = "compact" }: BookCardProps) {
             </div>
           )}
         </Link>
-        {isFeature && book.badge && (
-          <span className="absolute top-2 left-2 bg-background/90 px-1 py-0.5 text-label font-medium tracking-[0.55px] text-black uppercase shadow-xs">
-            {book.badge}
+        {discountPercent > 0 && (
+          <span className="absolute top-2 left-2 z-10 rounded bg-[#C85A28] px-2 py-0.5 text-xs font-semibold text-white shadow-sm">
+            -{discountPercent}%
           </span>
         )}
         <WishlistButton bookId={book.id} className="absolute top-2 right-2" />
@@ -82,9 +86,17 @@ export function BookCard({ book, variant = "compact" }: BookCardProps) {
   );
 }
 
-export function BookGrid({ books, variant }: { books: Book[]; variant?: BookCardProps["variant"] }) {
+export function BookGrid({
+  books,
+  variant,
+  className,
+}: {
+  books: Book[];
+  variant?: BookCardProps["variant"];
+  className?: string;
+}) {
   return (
-    <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-8">
+    <div className={className ?? "grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-8"}>
       {books.map((book) => (
         <BookCard key={book.id} book={book} variant={variant} />
       ))}

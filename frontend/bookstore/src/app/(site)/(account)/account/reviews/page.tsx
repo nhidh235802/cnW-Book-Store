@@ -15,8 +15,8 @@ export const metadata: Metadata = { title: "Đánh giá của tôi" };
 const PATH = "/account/reviews";
 
 const STATUS: Record<MemberReviewDto["status"], { label: string; style: string }> = {
-  pending: { label: "Đang chờ duyệt", style: "bg-accent-soft text-[#7a5a1f]" },
-  approved: { label: "Đã đăng", style: "bg-[#e3efe4] text-[#2f6a3a]" },
+  pending: { label: "Đang chờ duyệt", style: "bg-accent-soft text-accent-ink" },
+  approved: { label: "Đã đăng", style: "bg-surface text-primary" },
   rejected: { label: "Chưa được đăng", style: "bg-[#f4e1dc] text-[#9a3a2a]" },
 };
 

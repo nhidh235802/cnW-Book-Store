@@ -5,9 +5,9 @@ import { formatPrice } from "@/lib/utils/format-price";
 import { cn } from "@/lib/utils/cn";
 import type { Order, OrderStatus } from "@/types/order";
 
-const PENDING = "bg-accent-soft text-[#7a5a1f]";
-const MOVING = "bg-[#e3ecf3] text-[#24506f]";
-const DONE = "bg-[#e3efe4] text-[#2f6a3a]";
+const PENDING = "bg-accent-soft text-accent-ink";
+const MOVING = "bg-surface text-primary";
+const DONE = "bg-surface text-primary";
 const STOPPED = "bg-[#f4e1dc] text-[#9a3a2a]";
 
 const STATUS_LABELS: Record<OrderStatus, string> = {

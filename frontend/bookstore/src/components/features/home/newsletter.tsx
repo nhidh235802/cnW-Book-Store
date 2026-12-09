@@ -35,7 +35,7 @@ export function Newsletter() {
 
   return (
     <section className="container-page section-y">
-      <div className="relative overflow-hidden rounded-card bg-black px-6 py-12 shadow-xl sm:px-12">
+      <div className="relative overflow-hidden rounded-card bg-primary px-6 py-12 shadow-xl sm:px-12">
         <Image
           src={watermark}
           alt=""
@@ -85,7 +85,7 @@ export function Newsletter() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="h-10 bg-accent-soft px-7 text-ui font-semibold text-accent-ink transition-colors hover:bg-tan disabled:opacity-60"
+                className="h-10 bg-accent px-7 text-ui font-semibold text-white transition-colors hover:bg-accent-hover disabled:opacity-60"
               >
                 Đăng ký
               </button>

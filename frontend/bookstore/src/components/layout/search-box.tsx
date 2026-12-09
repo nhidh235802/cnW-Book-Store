@@ -110,14 +110,14 @@ export function SearchBox({ className }: { className?: string }) {
         onFocus={() => setOpen(true)}
         onBlur={close}
         onKeyDown={handleKeyDown}
-        className="h-9 w-full bg-surface pr-10 pl-4 text-meta shadow-input outline-none placeholder:text-subtle focus:ring-1 focus:ring-foreground/30 [&::-webkit-search-cancel-button]:hidden"
+        className="h-9 w-full bg-surface pr-10 pl-4 text-meta shadow-input outline-none placeholder:text-subtle focus:ring-1 focus:ring-primary/40 [&::-webkit-search-cancel-button]:hidden"
       />
       <button
         type="submit"
         aria-label="Tìm kiếm"
         className="absolute top-1/2 right-4 flex -translate-y-1/2 items-center"
       >
-        <Image src={searchIcon} alt="" />
+        <Image src={searchIcon} alt="" className="h-auto w-auto" />
       </button>
 
       <div

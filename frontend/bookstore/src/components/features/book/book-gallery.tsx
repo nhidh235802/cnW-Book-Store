@@ -11,19 +11,25 @@ interface BookGalleryProps {
   authorName: string;
   cover: CoverStyle;
   coverUrl?: string;
+  badge?: string;
   /** Extra photos, in the shop's order. */
   images: string[];
 }
 
 /** The cover, with thumbnails to look at the other photos when there are any. */
-export function BookGallery({ title, authorName, cover, coverUrl, images }: BookGalleryProps) {
+export function BookGallery({ title, authorName, cover, coverUrl, badge, images }: BookGalleryProps) {
   const photos = [...new Set(coverUrl ? [coverUrl, ...images] : images)];
   const [selected, setSelected] = useState(0);
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-1 items-center justify-center bg-[#f1ede4] px-[18%] py-[12%]">
+      <div className="relative flex flex-1 items-center justify-center bg-cream px-[18%] py-[12%]">
         <BookCover title={title} authorName={authorName} cover={cover} image={photos[selected] ?? coverUrl} />
+        {badge && (
+          <span className="absolute top-3 left-3 z-10 rounded-md bg-[#C85A28] px-2.5 py-1 text-xs font-semibold text-white shadow-sm">
+            {badge}
+          </span>
+        )}
       </div>
       {photos.length > 1 && (
         <ul aria-label="Ảnh sách" className="flex flex-wrap gap-2">
