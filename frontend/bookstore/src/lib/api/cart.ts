@@ -28,8 +28,8 @@ export function fetchCart() {
 }
 
 /** POST /cart/items — adds to the quantity already in the cart. */
-export function addCartItem(bookId: string, quantity = 1) {
-  return call(() => api.post<CartDto>("/cart/items", { bookId, quantity }));
+export function addCartItem(bookId: string, quantity = 1, selected?: boolean) {
+  return call(() => api.post<CartDto>("/cart/items", { bookId, quantity, selected }));
 }
 
 /** PATCH /cart/items/{itemId} */

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { Button, ButtonLink } from "@/components/common/button";
 import { Icon } from "@/components/common/icon";
 import { useCart } from "@/lib/hooks/use-cart";
@@ -43,6 +44,36 @@ export function OrderSummaryRows({
 
 export function CartView() {
   const cart = useCart();
+  const [selectingAll, setSelectingAll] = useState(false);
+  const selectingAllRef = useRef(false);
+  const selectAllRef = useRef<HTMLInputElement>(null);
+  const selected = cart.items.filter((item) => item.selected);
+  const isAllSelected = cart.items.length > 0 && selected.length === cart.items.length;
+  const interactionPending = cart.pending || selectingAll;
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = selected.length > 0 && !isAllSelected;
+    }
+  }, [cart.items.length, selected.length, isAllSelected]);
+
+  async function handleToggleAll() {
+    if (selectingAllRef.current) return;
+
+    selectingAllRef.current = true;
+    setSelectingAll(true);
+    const nextSelected = !isAllSelected;
+    try {
+      for (const item of cart.items) {
+        if (item.selected !== nextSelected && !(await cart.setSelected(item.id, nextSelected))) {
+          return;
+        }
+      }
+    } finally {
+      selectingAllRef.current = false;
+      setSelectingAll(false);
+    }
+  }
 
   if (cart.loading) {
     return <p className="text-sm text-muted">Đang tải giỏ hàng…</p>;
@@ -64,19 +95,38 @@ export function CartView() {
     );
   }
 
-  const selected = cart.items.filter((item) => item.selected);
   // A changed price only needs to be seen; the other warnings would make the order fail.
   const blocked = selected.some((item) => item.warning && item.warning !== "price_changed");
 
   return (
     <div className="grid gap-10 lg:grid-cols-[1fr_340px]">
       <section aria-label="Sản phẩm trong giỏ">
+        <div className="mb-3 hidden items-center rounded-xl border border-line bg-[#FCFBF7] px-4 py-3 text-xs font-semibold tracking-wider text-foreground uppercase shadow-[0_2px_8px_-3px_rgba(28,25,23,0.04)] sm:flex">
+          <div className="flex min-w-0 flex-1 items-center gap-4">
+            <input
+              ref={selectAllRef}
+              type="checkbox"
+              checked={isAllSelected}
+              onChange={() => void handleToggleAll()}
+              disabled={interactionPending}
+              aria-label={isAllSelected ? "Bỏ chọn tất cả sản phẩm" : "Chọn tất cả sản phẩm"}
+              className="size-4 shrink-0 cursor-pointer accent-[#C85A28]"
+            />
+            <span className="w-20 shrink-0" aria-hidden="true" />
+            <span className="text-foreground">Sản phẩm ({cart.items.length})</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-4">
+            <span className="w-24 text-center">Số lượng</span>
+            <span className="w-24 text-right">Số tiền</span>
+            <span className="w-4" aria-hidden="true" />
+          </div>
+        </div>
         <ul className="divide-y divide-line border-y border-line">
           {cart.items.map((item) => (
             <CartItemRow
               key={item.id}
               item={item}
-              disabled={cart.pending}
+              disabled={interactionPending}
               onQuantityChange={(quantity) => cart.updateQuantity(item.id, quantity)}
               onSelectedChange={(value) => cart.setSelected(item.id, value)}
               onRemove={() => cart.removeItem(item.id)}
@@ -86,7 +136,7 @@ export function CartView() {
         <button
           type="button"
           onClick={cart.clear}
-          disabled={cart.pending}
+          disabled={interactionPending}
           className="mt-4 text-xs text-muted underline-offset-4 hover:text-foreground hover:underline"
         >
           Xóa giỏ hàng
@@ -103,13 +153,17 @@ export function CartView() {
         </dl>
         <p className="mt-2 text-xs text-muted">Phí giao hàng và mã giảm giá được áp dụng khi thanh toán.</p>
         {cart.error && <p className="mt-3 text-xs text-[#9a3a2a]">{cart.error}</p>}
-        {selected.length === 0 || blocked ? (
+        {selected.length === 0 || blocked || interactionPending ? (
           <>
             <Button size="lg" className="mt-6 w-full" disabled>
               Tiến hành thanh toán
             </Button>
             <p className="mt-2 text-center text-xs text-muted">
-              {blocked ? "Vui lòng xử lý các sản phẩm được đánh dấu đỏ trước." : "Chọn ít nhất một cuốn sách để thanh toán."}
+              {interactionPending
+                ? "Đang cập nhật lựa chọn…"
+                : blocked
+                  ? "Vui lòng xử lý các sản phẩm được đánh dấu đỏ trước."
+                  : "Chọn ít nhất một cuốn sách để thanh toán."}
             </p>
           </>
         ) : (

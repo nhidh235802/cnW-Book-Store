@@ -61,7 +61,8 @@ export function useCart() {
     pending,
     error,
     reload: load,
-    addItem: (bookId: string, quantity = 1) => mutate(() => cartApi.addCartItem(bookId, quantity)),
+    addItem: (bookId: string, quantity = 1, selected?: boolean) =>
+      mutate(() => cartApi.addCartItem(bookId, quantity, selected)),
     updateQuantity: (itemId: string, quantity: number) =>
       quantity < 1
         ? mutate(() => cartApi.removeCartItem(itemId))

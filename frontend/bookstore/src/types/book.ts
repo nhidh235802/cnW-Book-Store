@@ -61,6 +61,7 @@ export interface Book {
 export interface BookDetail extends Book {
   description: string;
   stock: number;
+  soldCount: number;
   pages: number;
   publisher: string;
   publishedYear?: number;

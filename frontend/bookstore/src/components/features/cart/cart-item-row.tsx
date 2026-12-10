@@ -107,15 +107,20 @@ function QuantityStepperInput({
 }
 
 export function CartItemRow({ item, onQuantityChange, onSelectedChange, onRemove, disabled }: CartItemRowProps) {
+  const discountPercent =
+    item.originalPrice && item.originalPrice > item.price
+      ? Math.round(((item.originalPrice - item.price) / item.originalPrice) * 100)
+      : 0;
+
   return (
-    <li className="flex gap-4 py-5">
+    <li className="flex gap-4 px-4 py-5">
       <input
         type="checkbox"
         checked={item.selected}
         disabled={disabled}
         onChange={(event) => onSelectedChange(event.target.checked)}
         aria-label={`Chọn ${item.title} để thanh toán`}
-        className="mt-1 size-4 shrink-0 accent-foreground"
+        className="mt-1 size-4 shrink-0 accent-[#C85A28]"
       />
       <Link href={`/books/${item.slug}`} className="w-20 shrink-0">
         <BookCover title={item.title} authorName="" cover={item.cover} image={item.coverUrl} />
@@ -125,7 +130,17 @@ export function CartItemRow({ item, onQuantityChange, onSelectedChange, onRemove
           <Link href={`/books/${item.slug}`} className="font-serif text-lg leading-tight hover:underline">
             {item.title}
           </Link>
-          <p className="mt-2 text-sm">{formatPrice(item.price)}</p>
+          <div className="mt-2 flex flex-wrap items-baseline gap-2">
+            <span className="text-sm font-semibold text-foreground">{formatPrice(item.price)}</span>
+            {item.originalPrice !== undefined && item.originalPrice > item.price && (
+              <span className="text-xs text-muted line-through">{formatPrice(item.originalPrice)}</span>
+            )}
+            {discountPercent > 0 && (
+              <span className="rounded bg-[#C85A28] px-1.5 py-0.5 text-xs font-semibold text-white">
+                -{discountPercent}%
+              </span>
+            )}
+          </div>
           {item.warning && <p className="mt-1 text-xs text-[#9a3a2a]">{CART_WARNINGS[item.warning]}</p>}
         </div>
         <div className="flex items-center gap-4">

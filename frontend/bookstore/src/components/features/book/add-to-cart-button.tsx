@@ -13,9 +13,12 @@ interface AddToCartButtonProps {
   label?: string;
   quantity?: number;
   size?: "xs" | "sm" | "md" | "lg";
-  variant?: "primary" | "brand";
+  variant?: "primary" | "brand" | "brand-outline";
   showIcon?: boolean;
   className?: string;
+  disabled?: boolean;
+  selected?: boolean;
+  onAdded?: () => void;
 }
 
 export function AddToCartButton({
@@ -26,6 +29,9 @@ export function AddToCartButton({
   variant = "primary",
   showIcon = false,
   className,
+  disabled = false,
+  selected,
+  onAdded,
 }: AddToCartButtonProps) {
   const { addItem, error } = useCart();
   const [state, setState] = useState<"idle" | "adding" | "added" | "failed">("idle");
@@ -33,12 +39,14 @@ export function AddToCartButton({
 
   async function handleClick() {
     setState("adding");
-    const ok = await addItem(book.id, quantity);
+    const ok = await addItem(book.id, quantity, selected);
     setState(ok ? "added" : "failed");
+    if (ok) onAdded?.();
     setTimeout(() => setState("idle"), 1500);
   }
 
-  const text = soldOut
+  const unavailable = soldOut || disabled;
+  const text = unavailable
     ? "Hết hàng"
     : { idle: label, adding: "Đang thêm…", added: "Đã thêm", failed: "Thử lại" }[state];
 
@@ -47,15 +55,17 @@ export function AddToCartButton({
       variant={variant}
       size={size}
       onClick={handleClick}
-      disabled={soldOut || state === "adding"}
+      disabled={unavailable || state === "adding"}
       aria-label={`${label}: ${book.title}`}
       title={state === "failed" ? error : undefined}
       className={className}
     >
       {showIcon &&
-        !soldOut &&
+        !unavailable &&
         (state === "added" ? (
           <Icon name="check" size={size === "xs" ? 12 : 16} />
+        ) : variant === "brand-outline" ? (
+          <Icon name="bag" size={size === "xs" ? 12 : 16} />
         ) : (
           <Image src={cartAddIcon} alt="" className="h-auto w-auto" />
         ))}
