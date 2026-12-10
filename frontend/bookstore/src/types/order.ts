@@ -9,6 +9,7 @@ export interface CartItem {
   slug: string;
   title: string;
   price: number;
+  originalPrice?: number;
   quantity: number;
   lineSubtotal: number;
   /** Ticked for checkout. */

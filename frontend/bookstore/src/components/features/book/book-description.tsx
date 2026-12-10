@@ -10,13 +10,13 @@ export function BookDescription({ description }: { description: string }) {
   if (!description) return null;
 
   if (description.length <= COLLAPSED_LENGTH) {
-    return <p className="mt-6 max-w-xl whitespace-pre-line text-sm leading-relaxed text-muted">{description}</p>;
+    return <p className="whitespace-pre-line text-sm leading-relaxed text-muted">{description}</p>;
   }
 
   const preview = `${description.slice(0, COLLAPSED_LENGTH).trimEnd()}…`;
 
   return (
-    <div className="mt-6 max-w-xl">
+    <div>
       <p className="whitespace-pre-line text-sm leading-relaxed text-muted">
         {isExpanded ? description : preview}
       </p>
