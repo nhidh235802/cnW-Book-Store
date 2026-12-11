@@ -23,7 +23,7 @@ export function createSignInHandler(backendPath: string, fields: readonly string
     try {
       // The backend rejects unknown fields, so only the listed ones are forwarded.
       const body = Object.fromEntries(fields.map((field) => [field, input[field]]));
-      const upstream = await postToBackend(backendPath, { body });
+      const upstream = await postToBackend(backendPath, { visitor: request.headers, body });
       if (!upstream.ok) {
         return new NextResponse(await upstream.text(), {
           status: upstream.status,

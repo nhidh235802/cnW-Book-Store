@@ -22,7 +22,8 @@ export function WishlistButton({
   const router = useRouter();
   const wishlist = useWishlist();
   const saved = wishlist.has(bookId);
-  const countLabel = count === undefined ? "" : ` (${count.toLocaleString("vi-VN")})`;
+  const shownCount = wishlist.count(bookId, count);
+  const countLabel = shownCount === undefined ? "" : ` (${shownCount.toLocaleString("vi-VN")})`;
 
   function handleClick() {
     // The wishlist API is for signed-in users only.
@@ -30,7 +31,7 @@ export function WishlistButton({
       router.push(`/login?next=${encodeURIComponent(window.location.pathname)}`);
       return;
     }
-    wishlist.toggle(bookId);
+    wishlist.toggle(bookId, shownCount);
   }
 
   return (

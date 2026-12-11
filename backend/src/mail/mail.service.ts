@@ -12,6 +12,11 @@ export class MailService {
   constructor(@InjectQueue(MAIL_QUEUE) private readonly queue: Queue<MailJob>) {}
 
   async send<T extends MailType>(type: T, to: string, data: MailPayloads[T]) {
+    // Tài khoản mẫu từ seed dùng đuôi .test (tên miền không tồn tại): gửi tới đó chỉ làm Brevo bị bounce.
+    if (to.trim().toLowerCase().endsWith('.test')) {
+      this.logger.log(`Bỏ qua email "${type}" tới địa chỉ mẫu ${to}`);
+      return { jobId: undefined };
+    }
     // Không dùng jobId cố định: hai email cùng loại gửi cho một người vẫn là hai job.
     try {
       const job = await this.queue.add(type, { type, to, data } as MailJob);

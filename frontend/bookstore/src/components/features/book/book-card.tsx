@@ -52,13 +52,13 @@ export function BookCard({ book, variant = "compact" }: BookCardProps) {
             -{discountPercent}%
           </span>
         )}
-        <WishlistButton bookId={book.id} className="absolute top-2 right-2" />
+        <WishlistButton bookId={book.id} count={book.favoriteCount} className="absolute top-2 right-2" />
       </div>
 
       <div className="flex flex-1 flex-col pt-4">
         <div className="flex items-center justify-between gap-2">
           <RatingBadge value={book.rating} suffix={isFeature && book.isNewArrival ? "(Mới)" : "/ 5.0"} />
-          {book.favoriteCount !== undefined && <FavoriteCount count={book.favoriteCount} />}
+          {book.favoriteCount !== undefined && <FavoriteCount bookId={book.id} count={book.favoriteCount} />}
         </div>
         <h3
           className={cn(

@@ -158,10 +158,16 @@ function facetOptions(
   return listed.sort((a, b) => Number(chosenSet.has(b.id)) - Number(chosenSet.has(a.id)));
 }
 
+/**
+ * The book page is refreshed far more often than the lists, so shoppers see an admin's edit within
+ * a minute. Not "seconds": the API limits requests per IP, and every visitor shares this server's.
+ */
+const BOOK_PAGE_CACHE = { stale: 30, revalidate: 10, expire: 60 };
+
 /** GET /books/{slug} */
 export async function getBookBySlug(slug: string): Promise<BookDetail | undefined> {
   "use cache";
-  cacheLife("minutes");
+  cacheLife(BOOK_PAGE_CACHE);
   const result = await orUndefined(publicRequest<BookDetailDto>(`/books/${encodeURIComponent(slug)}`));
   return result && toBookDetail(result.data);
 }
@@ -211,7 +217,7 @@ async function reviewPage(path: string, { stars, photos, verified, page }: Revie
 /** GET /books/{slug}/reviews (approved, newest first). */
 export async function getReviewsByBook(slug: string, filters: ReviewFilters): Promise<Paginated<Review>> {
   "use cache";
-  cacheLife("minutes");
+  cacheLife(BOOK_PAGE_CACHE);
   return reviewPage(`/books/${encodeURIComponent(slug)}/reviews`, filters);
 }
 
