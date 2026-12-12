@@ -1,4 +1,4 @@
-import { Global, Inject, Module, OnApplicationShutdown } from '@nestjs/common';
+import { Global, Inject, Logger, Module, OnApplicationShutdown } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Redis from 'ioredis';
 
@@ -11,8 +11,14 @@ export const InjectRedis = () => Inject(REDIS_CLIENT);
     {
       provide: REDIS_CLIENT,
       inject: [ConfigService],
-      useFactory: (config: ConfigService) =>
-        new Redis(config.getOrThrow<string>('REDIS_URL')),
+      useFactory: (config: ConfigService) => {
+        const logger = new Logger(RedisModule.name);
+        const client = new Redis(config.getOrThrow<string>('REDIS_URL'));
+        client.on('error', (error: Error) => {
+          logger.error(`Redis lỗi kết nối: ${error.message}`);
+        });
+        return client;
+      },
     },
   ],
   exports: [REDIS_CLIENT],

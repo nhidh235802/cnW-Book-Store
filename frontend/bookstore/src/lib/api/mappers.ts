@@ -76,6 +76,7 @@ export function toBook(dto: BookSummaryDto): Book {
     slug: dto.slug,
     title: dto.title,
     authorId: authors[0]?.id,
+    authors: authors.map(({ id, name }) => ({ id, name })),
     authorName: authors.map((author) => author.name).join(", ") || (dto.authors ? "Không rõ tác giả" : ""),
     price,
     originalPrice: onSale ? dto.price : undefined,
@@ -105,6 +106,7 @@ export function toBookDetail(dto: BookDetailDto): BookDetail {
     publisherId: dto.publisher?.id,
     description: dto.description ?? "",
     stock: dto.stock,
+    soldCount: dto.soldCount,
     pages: dto.pageCount ?? 0,
     publisher: dto.publisher?.name ?? "",
     publishedYear: dto.publishYear ?? undefined,
@@ -172,13 +174,14 @@ export function toBlogPostDetail(dto: BlogPostDto): BlogPostDetail {
 // ---- Cart ------------------------------------------------------------------
 
 function toCartItem(dto: CartItemDto): CartItem {
-  const { id: bookId, slug, title, price, cover, coverUrl } = toBook(dto.book);
+  const { id: bookId, slug, title, price, originalPrice, cover, coverUrl } = toBook(dto.book);
   return {
     id: dto.id,
     bookId,
     slug,
     title,
     price,
+    originalPrice,
     quantity: dto.quantity,
     lineSubtotal: price * dto.quantity,
     selected: dto.selected,

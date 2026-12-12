@@ -10,12 +10,13 @@ export async function POST(request: NextRequest) {
   try {
     // /auth/logout needs a live access token.
     if (refreshToken && isExpired(request.cookies.get(EXPIRES_COOKIE)?.value)) {
-      const tokens = await refreshTokens(refreshToken);
+      const tokens = await refreshTokens(refreshToken, request.headers);
       accessToken = tokens?.accessToken;
       refreshToken = tokens?.refreshToken;
     }
     if (accessToken && refreshToken) {
       await postToBackend("/auth/logout", {
+        visitor: request.headers,
         headers: { Authorization: `Bearer ${accessToken}`, ...refreshCookieHeader(refreshToken) },
       });
     }

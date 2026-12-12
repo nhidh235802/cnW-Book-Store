@@ -7,7 +7,6 @@ import { Stars } from "@/components/common/rating";
 import { BookCarouselRow } from "@/components/features/book/book-carousel-row";
 import { BookDescription } from "@/components/features/book/book-description";
 import { BookGallery } from "@/components/features/book/book-gallery";
-import { FavoriteCount } from "@/components/features/book/favorite-count";
 import { PurchasePanel } from "@/components/features/book/purchase-panel";
 import { Pagination } from "@/components/features/book/pagination";
 import { RecommendedBooks } from "@/components/features/book/recommended-books";
@@ -16,6 +15,7 @@ import { ReviewFilterBar } from "@/components/features/review/review-filters";
 import { ReviewList } from "@/components/features/review/review-list";
 import { ReviewSummary } from "@/components/features/review/review-summary";
 import { WriteReview } from "@/components/features/review/write-review";
+import { WishlistButton } from "@/components/features/wishlist/wishlist-button";
 import {
   getBestSellers,
   getBookBySlug,
@@ -37,11 +37,15 @@ export async function generateMetadata({ params }: PageProps<"/books/[slug]">): 
   return book ? { title: book.title, description: book.description.slice(0, 160) } : {};
 }
 
-const STOCK_LABELS = {
-  in_stock: "Còn hàng",
-  low_stock: "Chỉ còn ít",
-  out_of_stock: "Hết hàng",
-};
+function formatCompactCount(value: number) {
+  if (value >= 1_000_000) {
+    return `${(value / 1_000_000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}tr`;
+  }
+  if (value >= 1_000) {
+    return `${(value / 1_000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}k`;
+  }
+  return value.toLocaleString("vi-VN");
+}
 
 function separateDescriptionMetadata(description: string) {
   let format: string | undefined;
@@ -134,7 +138,7 @@ async function BookDetailPageContent({ params, searchParams }: PageProps<"/books
         </nav>
 
         <div className="grid gap-8 lg:grid-cols-12 lg:items-start lg:gap-10">
-          <div className="mx-auto w-full max-w-[420px] lg:col-span-5 lg:max-w-none">
+          <div className="mx-auto w-full max-w-[340px] lg:col-span-5">
             <BookGallery
               key={book.id}
               title={book.title}
@@ -144,30 +148,47 @@ async function BookDetailPageContent({ params, searchParams }: PageProps<"/books
               badge={discountPercent > 0 ? `-${discountPercent}%` : undefined}
               images={book.images}
             />
+            <div className="mt-4 flex justify-center">
+              <WishlistButton bookId={book.id} count={book.favoriteCount} showLabel />
+            </div>
           </div>
 
-          <div className="lg:col-span-7">
-            <h1 className="font-serif text-4xl leading-tight sm:text-5xl">{book.title}</h1>
-            <p className="mt-3 text-sm text-muted">
-              bởi{" "}
-              {book.authorId ? (
-                <Link href={`/authors/${book.authorId}`} className="text-foreground underline-offset-4 hover:underline">
-                  {book.authorName}
-                </Link>
-              ) : (
-                book.authorName
-              )}
-            </p>
-            <div className="mt-4 flex items-center gap-2 text-xs text-muted">
-              <Stars value={book.rating} />
-              <span className="font-medium text-foreground">{book.rating.toFixed(1)}</span>
-              <ReviewCountLink>({book.reviewCount.toLocaleString("vi-VN")} lượt đánh giá)</ReviewCountLink>
-              {book.favoriteCount !== undefined && <FavoriteCount count={book.favoriteCount} />}
+          <div className="flex flex-col gap-5 lg:col-span-7">
+            <div>
+              <h1 className="font-serif text-4xl leading-tight sm:text-5xl">{book.title}</h1>
+              <p className="mt-3 text-sm text-muted">
+                bởi{" "}
+                {book.authorId ? (
+                  <Link href={`/authors/${book.authorId}`} className="text-foreground underline-offset-4 hover:underline">
+                    {book.authorName}
+                  </Link>
+                ) : (
+                  book.authorName
+                )}
+              </p>
+              <div className="mt-4 flex flex-wrap items-center text-xs sm:text-sm">
+                <ReviewCountLink>
+                  <span className="flex items-center gap-2 border-r border-line pr-4">
+                    <span className="font-semibold text-[#C85A28]">{book.rating.toFixed(1)}</span>
+                    <Stars value={book.rating} size={12} />
+                  </span>
+                </ReviewCountLink>
+                <ReviewCountLink>
+                  <span className="flex items-center gap-1.5 border-r border-line px-4">
+                    <span className="font-semibold text-foreground">{book.reviewCount.toLocaleString("vi-VN")}</span>
+                    <span className="text-muted">Đánh giá</span>
+                  </span>
+                </ReviewCountLink>
+                <div className="flex items-center gap-1.5 pl-4">
+                  <span className="text-muted">Đã bán</span>
+                  <span className="font-semibold text-foreground">{formatCompactCount(book.soldCount)}</span>
+                </div>
+              </div>
             </div>
 
-            <div className="mt-6 rounded-2xl border border-line bg-[#FCFBF7] p-5 shadow-card sm:p-6">
+            <div className="rounded-2xl border border-line bg-[#FCFBF7] p-5 shadow-card sm:p-6">
               <div className="flex flex-wrap items-baseline gap-3">
-                <span className="text-3xl font-semibold text-foreground">{formatPrice(book.price)}</span>
+                <span className="text-3xl font-semibold text-[#C85A28]">{formatPrice(book.price)}</span>
                 {book.originalPrice && book.originalPrice > book.price && (
                   <span className="text-sm text-muted line-through">{formatPrice(book.originalPrice)}</span>
                 )}
@@ -177,32 +198,39 @@ async function BookDetailPageContent({ params, searchParams }: PageProps<"/books
                   </span>
                 )}
               </div>
-              <p className="mt-2 text-xs text-muted">
-                {STOCK_LABELS[book.stockStatus]}
-                {book.stock > 0 && ` · ${book.stock} cuốn sẵn sàng giao`}
-              </p>
               <div className="mt-5">
                 <PurchasePanel book={book} />
               </div>
             </div>
-
-            <BookDescription description={bookMetadata.description} />
-
-            <dl className="mt-6 grid grid-cols-2 gap-x-8 gap-y-3 border-t border-line pt-5 text-sm">
-              {details.map(([label, value]) => (
-                <div key={String(label)}>
-                  <dt className="eyebrow text-[9px]">{label}</dt>
-                  <dd className="mt-1">{value}</dd>
-                </div>
-              ))}
-            </dl>
           </div>
         </div>
       </div>
 
-      <section id="reviews" className="scroll-mt-24 border-t border-line bg-cream py-12">
+      <section className="border-y border-line py-10">
         <div className="container-page">
-          <SectionHeader eyebrow="Đánh giá từ độc giả" title="Đánh giá" />
+          <div className="rounded-2xl border border-line bg-[#FCFBF7] p-6 shadow-card sm:p-8">
+            <h2 className="font-serif text-2xl font-bold text-stone-900">Chi tiết sản phẩm</h2>
+            <dl className="mt-5 grid grid-cols-1 gap-x-12 gap-y-3 border-b border-line pb-6 text-sm sm:grid-cols-2">
+              {details.map(([label, value]) => (
+                <div key={String(label)} className="flex items-center justify-between gap-4 py-1">
+                  <dt className="text-muted">{label}</dt>
+                  <dd className="text-right font-medium text-foreground">{value}</dd>
+                </div>
+              ))}
+            </dl>
+            {bookMetadata.description && (
+              <div className="pt-6">
+                <h3 className="mb-3 text-base font-bold text-stone-900">Mô tả sản phẩm</h3>
+                <BookDescription description={bookMetadata.description} />
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <section id="reviews" className="scroll-mt-24 border-t-0 bg-cream py-12">
+        <div className="container-page">
+          <SectionHeader title="Đánh giá" />
           <ReviewSummary
             rating={book.rating}
             reviewCount={book.reviewCount}

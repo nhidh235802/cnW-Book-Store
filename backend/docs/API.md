@@ -56,7 +56,7 @@ Kiểm tra bàn giao đã đạt TypeScript, lint và build. Bộ test backend c
 
 Swagger (dev): `http://localhost:5000/docs` · API: `http://localhost:5000/api/v1`. Swagger có đủ schema thành công/lỗi cho từng API; file này là bản tổng hợp để rà soát nhanh sau mỗi session.
 
-**Chuẩn bị:** `docker compose up -d` (Redis) · `.env` đủ (kể cả `MAIL_*`) · có sẵn một tài khoản admin (xem bên dưới) · `npm run start:dev` · mở `/docs`.
+**Chuẩn bị:** `docker compose up -d` (Redis) · `.env` đủ (kể cả `BREVO_API_KEY` và `BREVO_SENDER_EMAIL`) · có sẵn một tài khoản admin (xem bên dưới) · `npm run start:dev` · mở `/docs`.
 
 **Tạo tài khoản admin đầu tiên** (chưa có API/script tạo admin): đăng ký một user bình thường và xác thực OTP, rồi chạy trong Supabase SQL editor `update users set role = 'admin' where email = 'email-cua-ban';`. Các admin sau cấp bằng `PATCH /admin/users/{id}/role`.
 
@@ -77,7 +77,7 @@ docker exec bookstore-redis redis-cli zrange bull:mail:failed 0 -1   # email g�
 |---|---|
 | App không khởi động, báo `Thiếu biến môi trường` | Điền biến còn thiếu trong `.env` (xem `.env.example`) |
 | `/health` có `redis` down | Chưa `docker compose up -d`, hoặc `REDIS_URL` sai |
-| Không nhận email | `MAIL_PASS` phải là Gmail **App Password** (16 ký tự, bật 2FA); xem `bull:mail:failed`; kiểm tra Spam. BullMQ tự thử lại 3 lần |
+| Không nhận email | Kiểm tra `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` và sender đã được xác minh trong Brevo; xem `bull:mail:failed` và Brevo Transactional logs. BullMQ tự thử lại 3 lần |
 | Authorize rồi vẫn 401 | Token hết hạn (15 phút) / đã đăng xuất / đã đổi mật khẩu → đăng nhập lại |
 | `refresh` luôn 401 | Mở Swagger đúng origin API (`localhost:5000`); cookie chỉ gửi cho path của nó |
 | Upload lỗi 500 `Upload Supabase thất bại` | Kiểm tra `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` và bucket đã tồn tại |
@@ -205,7 +205,7 @@ Các endpoint đọc Catalog bên dưới là GET, không nhận body. Thành vi
 | `/publishers` | Như `/authors` | `PublisherBrief[]` + `meta` |
 | `/search/suggestions` | `q` bắt buộc ≥ 2 ký tự sau trim, ≤ 100; `limit` mặc định 8, từ 1–20 cho mỗi nhóm | `{ books: [{id,slug,title}], authors: AuthorBrief[], publishers: PublisherBrief[] }` |
 
-**Bộ lọc sách:** `q` (tùy chọn, sau trim 2–100 ký tự), `categoryId`, `authorId`, `publisherId` (UUID), `minPrice`, `maxPrice` (VND nguyên ≥ 0, không vượt số nguyên an toàn JavaScript; min ≤ max), `minRating` (1–5), `inStock` (true/false), `page` mặc định 1, `limit` mặc định 20 (1–100). `sort` chỉ nhận `created_desc` (mặc định), `price_asc`, `price_desc`, `sold_desc`, `rating_desc`, `title_asc`; các tên cũ `newest`, `bestselling`, `rating` trả 422.
+**Bộ lọc sách:** `q` (tùy chọn, sau trim 2–100 ký tự), `categoryId`, `authorId`, `publisherId` (UUID hoặc danh sách UUID phân tách bằng dấu phẩy; mỗi nhóm khớp bất kỳ giá trị nào, các nhóm khác nhau kết hợp bằng AND), `minPrice`, `maxPrice` (VND nguyên ≥ 0, không vượt số nguyên an toàn JavaScript; min ≤ max), `minRating` (1–5), `inStock` (true/false), `page` mặc định 1, `limit` mặc định 20 (1–100). `sort` chỉ nhận `created_desc` (mặc định), `price_asc`, `price_desc`, `sold_desc`, `rating_desc`, `title_asc`; các tên cũ `newest`, `bestselling`, `rating` trả 422.
 
 - Giá lọc/sort là `salePrice ?? price`. Danh mục cha bao gồm con. `inStock=false` chỉ lấy sách hết hàng. Mọi sort có ID làm tiêu chí phụ để ổn định thứ tự.
 - Chỉ sách `active` và chưa xóa mềm xuất hiện ở mọi API sách. Sách hết hàng vẫn công khai. Tìm tên sách/tác giả/NXB không phân biệt dấu và hoa thường; ký tự LIKE `%`, `_`, `\` được escape.

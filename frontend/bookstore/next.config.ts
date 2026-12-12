@@ -21,6 +21,9 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     agentFeedback: true,
+    // proxy.ts runs on /api/v1, which buffers request bodies and cuts them off at this size.
+    // Uploads go up to 10MB, plus the multipart wrapping.
+    proxyClientMaxBodySize: "12mb",
   },
   cacheComponents: true,
   partialPrefetching: true,

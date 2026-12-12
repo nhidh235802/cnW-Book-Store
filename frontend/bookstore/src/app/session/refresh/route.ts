@@ -7,7 +7,7 @@ export async function POST(request: NextRequest) {
   if (isCrossSite(request)) return new NextResponse(null, { status: 403 });
   const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
   try {
-    const tokens = refreshToken ? await refreshTokens(refreshToken) : undefined;
+    const tokens = refreshToken ? await refreshTokens(refreshToken, request.headers) : undefined;
     if (!tokens) {
       const response = new NextResponse(null, { status: 401 });
       clearSession(response);

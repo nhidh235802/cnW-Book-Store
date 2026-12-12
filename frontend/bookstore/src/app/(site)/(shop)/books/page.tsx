@@ -53,7 +53,6 @@ export default function BooksPage({ searchParams }: PageProps<"/books">) {
   return (
     <>
       <PageHeader
-        eyebrow="Danh mục sách"
         title="Tất cả sách"
         description="Khám phá bộ sưu tập từ những tác phẩm kinh điển vượt thời gian đến các ấn bản đầu tiên mới nhất."
       />

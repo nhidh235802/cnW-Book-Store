@@ -40,12 +40,11 @@ export function BookFiltersPanel({ filters, facets, sort }: BookFiltersPanelProp
 
   const update = (patch: Partial<BookFilters>) => apply({ ...current, ...patch });
   const activeCount = [
-    current.category,
+    current.category?.length,
     current.minPrice ?? current.maxPrice,
     current.minRating,
-    current.inStock,
-    current.authorId,
-    current.publisherId,
+    current.authorId?.length,
+    current.publisherId?.length,
   ].filter((value) => value !== undefined).length;
 
   return (
@@ -80,8 +79,8 @@ export function BookFiltersPanel({ filters, facets, sort }: BookFiltersPanelProp
               key={category.id}
               type="checkbox"
               name="category"
-              checked={current.category === category.slug}
-              onSelect={(checked) => update({ category: checked ? category.slug : undefined })}
+              checked={current.category?.includes(category.slug) ?? false}
+              onSelect={() => update({ category: toggleFilterItem(current.category, category.slug) })}
               count={category.count}
             >
               {category.name}
@@ -133,28 +132,23 @@ export function BookFiltersPanel({ filters, facets, sort }: BookFiltersPanelProp
           ))}
         </Group>
 
-        <Group title="Tình trạng hàng">
-          <Option
-            type="checkbox"
-            name="inStock"
-            checked={current.inStock === true}
-            onSelect={(checked) => update({ inStock: checked || undefined })}
-            count={facets.inStockCount}
-          >
-            Còn hàng
-          </Option>
-        </Group>
       </div>
     </aside>
   );
+}
+
+function toggleFilterItem(selected: string[] | undefined, value: string) {
+  const values = selected ?? [];
+  const next = values.includes(value) ? values.filter((item) => item !== value) : [...values, value];
+  return next.length ? next : undefined;
 }
 
 interface NameFilterProps {
   title: string;
   name: string;
   options: BookFacets["authors"];
-  chosen: string | undefined;
-  onChoose: (id: string | undefined) => void;
+  chosen: string[] | undefined;
+  onChoose: (ids: string[] | undefined) => void;
 }
 
 /** A long list of names, one of which can be ticked. */
@@ -168,8 +162,8 @@ function NameFilter({ title, name, options, chosen, onChoose }: NameFilterProps)
             key={option.id}
             type="checkbox"
             name={name}
-            checked={chosen === option.id}
-            onSelect={(checked) => onChoose(checked ? option.id : undefined)}
+            checked={chosen?.includes(option.id) ?? false}
+            onSelect={() => onChoose(toggleFilterItem(chosen, option.id))}
             count={option.count}
           >
             {option.name}

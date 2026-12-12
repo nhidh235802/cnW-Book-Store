@@ -32,7 +32,7 @@ Website bán sách trực tuyến gồm trang mua sắm cho khách, trang quản
 | Backend | NestJS 12, TypeScript, TypeORM, class-validator, Swagger |
 | Cơ sở dữ liệu và lưu trữ | PostgreSQL và Storage của Supabase |
 | Cache và hàng đợi | Redis, BullMQ |
-| Xác thực, email, ảnh | JWT, argon2, Nodemailer, Sharp |
+| Xác thực, email, ảnh | JWT, argon2, Brevo transactional email API, Sharp |
 | Frontend | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4; trang quản trị là SPA dùng React Router 7 |
 | Kiểm thử | Vitest |
 
@@ -42,7 +42,7 @@ Website bán sách trực tuyến gồm trang mua sắm cho khách, trang quản
 - Node.js 22.12 trở lên
 - Docker (để chạy Redis), hoặc một Redis cloud
 - Một project [Supabase](https://supabase.com)
-- Một tài khoản Gmail có App Password (để gửi OTP và email thông báo)
+- Tài khoản Brevo đã bật transactional email và có sender đã xác minh
 
 ### 1. Chuẩn bị Supabase
 1. Trong **SQL Editor**, chạy lần lượt các file trong [backend/supabase/migrations](backend/supabase/migrations) theo thứ tự tên file.
@@ -67,7 +67,7 @@ Các biến bắt buộc trong `backend/.env`:
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Lấy trong Project Settings |
 | `REDIS_URL` | Mặc định `redis://localhost:6379` |
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | Tạo bằng `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
-| `MAIL_HOST`, `MAIL_USER`, `MAIL_PASS`, `MAIL_FROM` | `MAIL_PASS` là App Password |
+| `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` | API key Brevo và sender email đã đăng ký/xác minh trong Brevo |
 
 Để đặt hàng bằng chuyển khoản QR, điền `SEPAY_BANK` và `SEPAY_ACCOUNT`. Để tự động xác nhận chuyển khoản, điền thêm `SEPAY_WEBHOOK_API_KEY`, sau đó tạo webhook SePay với:
 

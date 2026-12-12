@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/common/button";
 import { Field } from "@/components/common/input";
 import { register } from "@/lib/api/auth";
 import { errorMessage } from "@/lib/api/client";
+import { readRegisterDraft, saveRegisterDraft } from "@/lib/auth/register-draft";
 import { PASSWORD_MAX_LENGTH, passwordProblem } from "@/lib/utils/password";
 
 const PASSWORD_HINT = "Ít nhất 8 ký tự, gồm ít nhất một chữ cái và một chữ số.";
@@ -21,12 +22,34 @@ function localizedPasswordProblem(password: string) {
 
 export function RegisterForm() {
   const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    const form = formRef.current;
+    const draft = readRegisterDraft();
+    if (form && draft) {
+      const fill = (name: keyof typeof draft) => {
+        const input = form.elements.namedItem(name) as HTMLInputElement | null;
+        if (input && !input.value) input.value = draft[name];
+      };
+      fill("firstName");
+      fill("lastName");
+      fill("email");
+    }
+
+    const resetSubmitting = () => setSubmitting(false);
+    window.addEventListener("pageshow", resetSubmitting);
+    return () => window.removeEventListener("pageshow", resetSubmitting);
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
+    const firstName = String(data.get("firstName") ?? "").trim();
+    const lastName = String(data.get("lastName") ?? "").trim();
+    const email = String(data.get("email") ?? "").trim();
     const password = String(data.get("password") ?? "");
     const confirmPassword = String(data.get("confirm") ?? "");
     const problem = localizedPasswordProblem(password);
@@ -36,26 +59,24 @@ export function RegisterForm() {
 
     setSubmitting(true);
     setError(null);
+    saveRegisterDraft({ firstName, lastName, email });
     try {
       await register({
-        fullName: [data.get("firstName"), data.get("lastName")]
-          .map((part) => String(part ?? "").trim())
-          .filter(Boolean)
-          .join(" "),
-        email: String(data.get("email") ?? "").trim(),
+        fullName: [firstName, lastName].filter(Boolean).join(" "),
+        email,
         password,
         confirmPassword,
       });
-      const email = String(data.get("email") ?? "").trim();
       router.push(`/verify-email?email=${encodeURIComponent(email)}`);
     } catch (err) {
       setError(errorMessage(err));
+    } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Tên" name="firstName" autoComplete="given-name" required />
         <Field label="Họ" name="lastName" autoComplete="family-name" required />

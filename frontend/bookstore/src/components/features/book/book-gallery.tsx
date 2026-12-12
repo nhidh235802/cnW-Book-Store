@@ -23,10 +23,17 @@ export function BookGallery({ title, authorName, cover, coverUrl, badge, images 
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="relative flex flex-1 items-center justify-center bg-cream px-[18%] py-[12%]">
-        <BookCover title={title} authorName={authorName} cover={cover} image={photos[selected] ?? coverUrl} />
+      <div className="relative mx-auto aspect-[2/3] w-full max-w-[340px] overflow-hidden rounded-xl shadow-md">
+        <BookCover
+          title={title}
+          authorName={authorName}
+          cover={cover}
+          image={photos[selected] ?? coverUrl}
+          sizes="(min-width: 640px) 340px, 100vw"
+          className="!absolute !inset-0 !aspect-auto !h-full !w-full !rounded-none !shadow-none"
+        />
         {badge && (
-          <span className="absolute top-3 left-3 z-10 rounded-md bg-[#C85A28] px-2.5 py-1 text-xs font-semibold text-white shadow-sm">
+          <span className="absolute top-3 left-3 z-10 rounded-md bg-orange-600 px-2.5 py-1 text-xs font-bold text-white shadow-sm">
             {badge}
           </span>
         )}

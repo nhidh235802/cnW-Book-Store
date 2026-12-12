@@ -38,6 +38,7 @@ export interface Book {
   slug: string;
   title: string;
   authorId?: string;
+  authors?: Pick<Author, "id" | "name">[];
   authorName: string;
   categoryId?: string;
   categoryName?: string;
@@ -60,6 +61,7 @@ export interface Book {
 export interface BookDetail extends Book {
   description: string;
   stock: number;
+  soldCount: number;
   pages: number;
   publisher: string;
   publishedYear?: number;
@@ -84,15 +86,14 @@ export interface Review {
 
 /** Catalogue filters, as kept in the URL. */
 export interface BookFilters {
-  /** Category slug; the API filters by one category at a time. */
-  category?: string;
+  /** Selected category slugs; books matching any selected category are included. */
+  category?: string[];
   minPrice?: number;
   maxPrice?: number;
   minRating?: number;
-  inStock?: boolean;
-  /** The API filters by one author and one publisher at a time. */
-  authorId?: string;
-  publisherId?: string;
+  /** Selected IDs; books matching any selected author/publisher are included. */
+  authorId?: string[];
+  publisherId?: string[];
 }
 
 /** Options and counts for the filter panel. */
@@ -102,7 +103,6 @@ export interface BookFacets {
   priceRange?: { min: number; max: number };
   authors: { id: string; name: string; count: number }[];
   publishers: { id: string; name: string; count: number }[];
-  inStockCount: number;
 }
 
 export type BookSort = "featured" | "newest" | "price-asc" | "price-desc" | "rating";

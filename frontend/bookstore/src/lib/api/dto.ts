@@ -39,6 +39,7 @@ export interface BookDetailDto extends BookSummaryDto {
   pageCount: number | null;
   publishYear: number | null;
   language: string;
+  soldCount: number;
 }
 
 export interface ReviewDto {

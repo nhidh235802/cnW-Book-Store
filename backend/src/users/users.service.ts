@@ -41,6 +41,16 @@ export class UsersService {
     return this.repo.save(this.repo.create(data));
   }
 
+  async createVerified(data: { email: string; passwordHash: string; fullName: string }) {
+    return this.repo.save(
+      this.repo.create({
+        ...data,
+        status: UserStatus.Active,
+        emailVerifiedAt: new Date(),
+      }),
+    );
+  }
+
   async updateUnverified(id: string, data: { passwordHash: string; fullName: string }) {
     await this.repo.update(id, data);
   }

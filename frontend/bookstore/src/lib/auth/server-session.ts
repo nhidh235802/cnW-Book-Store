@@ -3,6 +3,7 @@
 // /api/v1/auth path; we keep it in our own HttpOnly cookie so the proxy can read it on every page.
 import type { NextRequest, NextResponse } from "next/server";
 import { serverApiUrl } from "@/lib/api/client";
+import { internalHeaders } from "@/lib/api/internal";
 import { AUTH_COOKIE, EXPIRES_COOKIE, REFRESH_COOKIE, REMEMBER_COOKIE, SESSION_COOKIE_NAMES } from "./session";
 
 const BACKEND_REFRESH_COOKIE = "refresh_token";
@@ -20,11 +21,15 @@ function readExpiry(accessToken: string) {
   return payload.exp * 1000;
 }
 
-/** POSTs to a backend auth endpoint. */
-export function postToBackend(path: string, init: { body?: unknown; headers?: Record<string, string> } = {}) {
+/** POSTs to a backend auth endpoint on behalf of a visitor (`visitor` = their request headers). */
+export function postToBackend(
+  path: string,
+  init: { visitor: Headers; body?: unknown; headers?: Record<string, string> },
+) {
   return fetch(`${serverApiUrl()}${path}`, {
     method: "POST",
     headers: {
+      ...internalHeaders(init.visitor),
       Accept: "application/json",
       ...(init.body !== undefined && { "Content-Type": "application/json" }),
       ...init.headers,
@@ -60,12 +65,12 @@ const globalStore = globalThis as typeof globalThis & {
 const refreshes = (globalStore.__cnwRefreshes ??= new Map());
 
 /** Resolves to undefined when the session is over; rejects when the backend is unavailable. */
-export function refreshTokens(refreshToken: string): Promise<SessionTokens | undefined> {
+export function refreshTokens(refreshToken: string, visitor: Headers): Promise<SessionTokens | undefined> {
   const current = refreshes.get(refreshToken);
   if (current) return current;
 
   const exchange = (async () => {
-    const response = await postToBackend("/auth/refresh", { headers: refreshCookieHeader(refreshToken) });
+    const response = await postToBackend("/auth/refresh", { visitor, headers: refreshCookieHeader(refreshToken) });
     if (response.status === 401) return undefined;
     if (!response.ok) throw new Error(`Refresh failed with status ${response.status}`);
     return readTokens(response);

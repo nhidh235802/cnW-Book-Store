@@ -199,12 +199,12 @@ export async function fetchWishlist(): Promise<Book[]> {
   return pages.flatMap((page) => page.data.map((favorite) => toBook(favorite.book)));
 }
 
-/** PUT /users/me/favorites/{bookId} */
+/** PUT /users/me/favorites/{bookId} — answers with the book's new favorite count. */
 export function addToWishlist(bookId: string) {
-  return api.put<unknown>(`/users/me/favorites/${bookId}`);
+  return api.put<{ favoriteCount: number }>(`/users/me/favorites/${bookId}`);
 }
 
-/** DELETE /users/me/favorites/{bookId} */
+/** DELETE /users/me/favorites/{bookId} — answers with the book's new favorite count. */
 export function removeFromWishlist(bookId: string) {
-  return api.delete<unknown>(`/users/me/favorites/${bookId}`);
+  return api.delete<{ favoriteCount: number }>(`/users/me/favorites/${bookId}`);
 }
