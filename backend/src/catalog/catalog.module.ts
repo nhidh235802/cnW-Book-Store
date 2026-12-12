@@ -36,5 +36,6 @@ import { CatalogService } from './catalog.service';
     CatalogController,
   ],
   providers: [CatalogService],
+  exports: [CatalogService],
 })
 export class CatalogModule {}
