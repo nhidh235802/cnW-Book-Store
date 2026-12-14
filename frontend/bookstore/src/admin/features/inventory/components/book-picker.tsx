@@ -119,7 +119,7 @@ export function BookPicker({ taken, onPick, disabled }: BookPickerProps) {
       />
 
       {expanded && (
-        <div className="mt-1 overflow-hidden rounded-md border border-line bg-surface shadow-lg">
+        <div className="mt-1 overflow-hidden rounded-xl border border-line bg-surface shadow-lg">
           {status && (
             <p role="status" className="px-3 py-3 text-sm text-ink-muted">
               {status}

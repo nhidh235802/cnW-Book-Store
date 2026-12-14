@@ -164,7 +164,7 @@ export function MultiSelect({
         <ul
           id={listId}
           role="listbox"
-          className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-md border border-line bg-surface py-1 shadow-lg"
+          className="absolute z-20 mt-1 max-h-56 w-full overflow-auto rounded-xl border border-line bg-surface p-1 shadow-lg"
         >
           {available.length === 0 ? (
             <li className="px-3 py-2 text-sm text-ink-muted">No {noun} found.</li>
@@ -176,7 +176,7 @@ export function MultiSelect({
                 aria-selected={index === activeIndex}
                 tabIndex={-1}
                 className={cn(
-                  'cursor-pointer px-3 py-2 text-sm text-ink',
+                  'cursor-pointer rounded-lg px-3 py-2 text-sm text-ink',
                   index === activeIndex ? 'bg-brand-50' : 'hover:bg-surface-muted',
                 )}
                 // mousedown (không phải click) để chọn trước khi ô nhập mất focus và đóng danh sách.

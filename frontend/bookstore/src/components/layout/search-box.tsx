@@ -127,7 +127,7 @@ export function SearchBox({ className }: { className?: string }) {
         hidden={!expanded}
         // Keeps the focus in the input, so a click lands before the list closes.
         onMouseDown={(event) => event.preventDefault()}
-        className="absolute inset-x-0 top-full z-40 mt-1 max-h-96 overflow-y-auto border border-line bg-surface py-2 text-left shadow-lg"
+        className="absolute inset-x-0 top-full z-40 mt-1 max-h-96 overflow-y-auto rounded-xl border border-line bg-white py-2 text-left shadow-lg"
       >
         {expanded &&
           groups.map((group) => (

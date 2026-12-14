@@ -1,10 +1,11 @@
-import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiTags, ApiSecurity } from '@nestjs/swagger';
 import {
   CurrentUser,
   type AuthUser,
 } from '../common/decorators/current-user.decorator';
 import { validationError } from '../common/errors';
+import { ParseIdPipe } from '../common/ids';
 import { OptionalAuth } from '../common/decorators/optional-auth.decorator';
 import { ApiData, ApiErrors, ApiPaged, E } from '../common/swagger/api-docs';
 import { CatalogService } from './catalog.service';
@@ -28,7 +29,7 @@ import {
   SuggestionsDto,
 } from './dto/catalog-response.dto';
 
-const authorIdPipe = new ParseUUIDPipe({
+const authorIdPipe = new ParseIdPipe({
   exceptionFactory: () => validationError('id', 'ID tác giả phải là UUID'),
 });
 const errors = () =>

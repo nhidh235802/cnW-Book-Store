@@ -14,10 +14,11 @@ export function SalesOverviewCard({ points, periodName }: { points: readonly Cha
   return (
     <Card>
       <CardHeader
+        className="flex-col sm:flex-row"
         title="Sales Overview"
         description="Revenue and order volume"
         aside={
-          <div className="flex flex-col items-end gap-2 sm:flex-row sm:items-center sm:gap-4">
+          <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-4">
             <ChartLegend items={LEGEND} />
             <span className="rounded bg-surface-muted px-2 py-1 text-xs font-medium text-ink">{periodName}</span>
           </div>

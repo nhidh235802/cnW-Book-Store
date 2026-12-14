@@ -12,7 +12,7 @@ interface TopbarProps {
 
 export function Topbar({ adminName, adminAvatar, onOpenMenu }: TopbarProps) {
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center gap-4 border-b border-line bg-surface px-4 lg:px-8">
+    <header className="sticky top-0 z-20 flex h-16 items-center gap-1 border-b border-line bg-surface px-2 sm:gap-4 sm:px-4 lg:px-8">
       <button
         type="button"
         onClick={onOpenMenu}

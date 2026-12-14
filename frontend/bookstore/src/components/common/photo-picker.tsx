@@ -48,7 +48,7 @@ export function PhotoPicker({
           multiple
           disabled={disabled || photos.length >= max}
           onChange={addPhotos}
-          className="text-xs file:mr-3 file:border file:border-line file:bg-surface file:px-3 file:py-2 file:text-xs"
+          className="w-full min-w-0 text-xs file:mr-3 file:border file:border-line file:bg-surface file:px-3 file:py-2 file:text-xs"
         />
       </label>
       {photos.length > 0 && (

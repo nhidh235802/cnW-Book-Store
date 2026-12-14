@@ -15,7 +15,7 @@ export function Select({ options, className, ...props }: SelectProps) {
   return (
     <div className={cn("relative", className)}>
       <select
-        className="h-10 w-full appearance-none rounded-[3px] border border-line bg-surface pr-9 pl-3 text-sm outline-none focus:border-foreground"
+        className="h-10 w-full appearance-none rounded-lg border border-line bg-white pr-9 pl-3 text-sm outline-none focus:border-foreground"
         {...props}
       >
         {options.map((option) => (

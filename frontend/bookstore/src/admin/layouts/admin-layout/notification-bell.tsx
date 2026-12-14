@@ -117,7 +117,7 @@ export function NotificationBell() {
       <div
         id={panelId}
         hidden={!open}
-        className="absolute top-full right-0 z-30 mt-1 w-64 overflow-hidden rounded-md border border-line bg-surface shadow-lg"
+        className="absolute top-full right-0 z-30 mt-1 w-64 overflow-hidden rounded-xl border border-line bg-surface shadow-lg"
       >
         <p className="border-b border-line px-3 py-2 text-sm font-medium text-ink">Notifications</p>
         {status && (

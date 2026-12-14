@@ -318,8 +318,6 @@ export interface MemberReviewDto {
   content: string | null;
   imageUrls: string[];
   isVerifiedPurchase: boolean;
-  status: "pending" | "approved" | "rejected";
-  rejectReason: string | null;
   createdAt: string;
 }
 

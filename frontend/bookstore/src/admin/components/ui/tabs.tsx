@@ -1,7 +1,7 @@
 import { NavLink } from 'react-router'
 import { cn } from '@/admin/lib/cn'
 
-const LIST_CLASSES = 'flex gap-1 overflow-x-auto'
+const LIST_CLASSES = 'flex gap-1 overflow-x-auto overflow-y-hidden'
 
 function tabClasses(active: boolean) {
   return cn(

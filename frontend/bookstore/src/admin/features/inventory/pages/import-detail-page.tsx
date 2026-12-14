@@ -12,6 +12,7 @@ const LINE_COLUMNS: Column<StockImportLine>[] = [
   {
     key: 'book',
     header: 'Book',
+    className: 'max-md:min-w-52',
     render: (line) => (
       <Link to={paths.inventoryHistory(line.bookId)} className="font-medium text-brand-600 hover:underline">
         {line.title}

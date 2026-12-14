@@ -56,8 +56,9 @@ export function TrendChart({
       ? { line: 'var(--color-ink)', area: 'var(--color-ink-muted)', dot: 'white', dotStroke: 'var(--color-ink)' }
       : { line: 'var(--color-accent)', area: 'var(--color-accent)', dot: 'var(--color-brand-600)', dotStroke: 'white' }
 
-  // Hiển thị tối đa ~8 nhãn trục X để không bị chồng chữ.
-  const labelEvery = Math.ceil(points.length / 8)
+  // Hiển thị tối đa ~8 nhãn trục X, ít hơn khi khung hẹp (mỗi nhãn cần khoảng 52px) để không chồng chữ.
+  const maxLabels = Math.max(2, Math.min(8, Math.floor(plotWidth / 52)))
+  const labelEvery = Math.ceil(points.length / maxLabels)
   // Điểm dày (vd. 90 ngày) thì chỉ vẽ chấm đang rê, và cột phải hẹp lại để không đè nhau.
   const dense = columnWidth < 14
   const barWidth = Math.max(1, Math.min(16, columnWidth - 2))

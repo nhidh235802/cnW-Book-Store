@@ -23,7 +23,7 @@ async function Catalogue({ searchParams }: { searchParams: SearchParams }) {
   const urlParams = bookFilterParams(filters, sort);
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[260px_1fr] lg:gap-10">
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-10">
       <BookFiltersPanel filters={filters} facets={facets} sort={sort} />
 
       <div>

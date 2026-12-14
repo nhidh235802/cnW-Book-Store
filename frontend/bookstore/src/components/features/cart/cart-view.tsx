@@ -100,8 +100,8 @@ export function CartView() {
 
   return (
     <div className="grid gap-10 lg:grid-cols-[1fr_340px]">
-      <section aria-label="Sản phẩm trong giỏ">
-        <div className="mb-3 hidden items-center rounded-xl border border-line bg-[#FCFBF7] px-4 py-3 text-xs font-semibold tracking-wider text-foreground uppercase shadow-[0_2px_8px_-3px_rgba(28,25,23,0.04)] sm:flex">
+      <section aria-label="Sản phẩm trong giỏ" className="min-w-0">
+        <div className="mb-3 flex items-center rounded-xl border border-line bg-[#FCFBF7] px-4 py-3 text-xs font-semibold tracking-wider text-foreground uppercase shadow-[0_2px_8px_-3px_rgba(28,25,23,0.04)]">
           <div className="flex min-w-0 flex-1 items-center gap-4">
             <input
               ref={selectAllRef}
@@ -112,10 +112,10 @@ export function CartView() {
               aria-label={isAllSelected ? "Bỏ chọn tất cả sản phẩm" : "Chọn tất cả sản phẩm"}
               className="size-4 shrink-0 cursor-pointer accent-[#C85A28]"
             />
-            <span className="w-20 shrink-0" aria-hidden="true" />
+            <span className="hidden w-20 shrink-0 sm:block" aria-hidden="true" />
             <span className="text-foreground">Sản phẩm ({cart.items.length})</span>
           </div>
-          <div className="flex shrink-0 items-center gap-4">
+          <div className="hidden shrink-0 items-center gap-4 sm:flex">
             <span className="w-24 text-center">Số lượng</span>
             <span className="w-24 text-right">Số tiền</span>
             <span className="w-4" aria-hidden="true" />

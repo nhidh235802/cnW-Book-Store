@@ -1,9 +1,10 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Query, Req } from '@nestjs/common';
 import { ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
 import { AuditService } from '../../audit/audit.service';
 import { CurrentUser, type AuthUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { ParseIdPipe } from '../../common/ids';
 import { ApiAuth, ApiData, ApiErrors, ApiPaged, E } from '../../common/swagger/api-docs';
 import { UserRole } from '../../entities';
 import {
@@ -15,7 +16,7 @@ import {
 } from './admin-complaints.dto';
 import { AdminComplaintsService } from './admin-complaints.service';
 
-const uuidPipe = new ParseUUIDPipe({ errorHttpStatusCode: 422 });
+const uuidPipe = new ParseIdPipe({ errorHttpStatusCode: 422 });
 const idParam = () => ApiParam({ name: 'id', format: 'uuid', description: 'Id khiếu nại' });
 
 /** A06 Quản lý khiếu nại. */

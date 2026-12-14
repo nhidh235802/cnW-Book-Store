@@ -13,13 +13,7 @@ import { useSignedIn } from "@/lib/hooks/use-signed-in";
 
 const MAX_PHOTOS = 5;
 
-const MINE: Record<MemberReviewDto["status"], string> = {
-  pending: "Cảm ơn bạn. Đánh giá đang chờ được duyệt.",
-  approved: "Bạn đã đánh giá sách này.",
-  rejected: "Đánh giá của bạn chưa được đăng.",
-};
-
-/** Under the book's score: sign in, write the one review, or see where it stands. */
+/** Under the book's score: sign in, write the one review, or go to the one already written. */
 export function WriteReview({ bookId, slug }: { bookId: string; slug: string }) {
   const signedIn = useSignedIn();
   // undefined: not known yet. null: no review of this book.
@@ -58,8 +52,7 @@ export function WriteReview({ bookId, slug }: { bookId: string; slug: string }) 
   if (mine) {
     return (
       <div role="status" className="text-xs leading-relaxed text-muted">
-        <p>{MINE[mine.status]}</p>
-        {mine.status === "rejected" && mine.rejectReason && <p className="mt-1">Lý do: {mine.rejectReason}</p>}
+        <p>Bạn đã đánh giá sách này.</p>
         <Link href="/account/reviews" className="mt-1 inline-block underline underline-offset-4">
           Đánh giá của tôi
         </Link>
@@ -141,7 +134,7 @@ function ReviewForm({ bookId, onSent, onCancel }: ReviewFormProps) {
         onChange={setPhotos}
         onError={setError}
       />
-      <p className="text-xs text-muted">Mỗi sách chỉ được đánh giá một lần. Đánh giá sẽ hiển thị sau khi được duyệt và không thể chỉnh sửa.</p>
+      <p className="text-xs text-muted">Mỗi sách chỉ được đánh giá một lần. Đánh giá hiển thị công khai ngay khi gửi và không thể chỉnh sửa.</p>
       {error && (
         <p role="alert" className="text-xs text-[#9a3a2a]">
           {error}

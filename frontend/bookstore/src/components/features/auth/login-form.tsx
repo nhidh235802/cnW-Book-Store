@@ -48,7 +48,7 @@ export function LoginForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-4" noValidate>
       <Field label="Email" name="email" type="email" autoComplete="email" placeholder="ban@example.com" />
-      <Field label="Mật khẩu" name="password" type="password" autoComplete="current-password" />
+      <Field label="Mật khẩu" name="password" type="password" autoComplete="current-password" placeholder="Nhập mật khẩu" />
       <div className="flex items-center justify-between text-xs">
         <label className="flex items-center gap-2 text-muted">
           <input type="checkbox" name="remember" className="accent-foreground" /> Ghi nhớ đăng nhập

@@ -292,7 +292,7 @@ export function CheckoutView({ guest, addresses: savedAddresses }: CheckoutViewP
         Sau khi đặt, đơn hàng <strong className="text-foreground">không thể bị hủy</strong>.
         {totals && <> Tổng giá trị đơn hàng là {formatPrice(totals.totalAmount)}.</>}
       </ConfirmDialog>
-      <form onSubmit={handleSubmit} className="grid gap-10 lg:grid-cols-[1fr_360px]">
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="space-y-10">
           <fieldset>
             <legend className="mb-4 font-serif text-xl">{guest ? "Thông tin liên hệ và giao hàng" : "Địa chỉ giao hàng"}</legend>

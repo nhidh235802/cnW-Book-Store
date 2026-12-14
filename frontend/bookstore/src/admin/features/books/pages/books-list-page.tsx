@@ -81,6 +81,7 @@ export function BooksListPage() {
     {
       key: 'book',
       header: 'Book',
+      className: 'max-md:min-w-60',
       render: (book) => (
         <div className="flex items-center gap-3">
           <BookCover src={book.coverUrl} title={book.title} />
