@@ -173,12 +173,13 @@ export function PasswordForm() {
   return (
     <form onSubmit={onSubmit} className="space-y-4 rounded-sm border border-line bg-surface p-6">
       <h2 className="font-serif text-xl">Mật khẩu</h2>
-      <Field label="Mật khẩu hiện tại" name="currentPassword" type="password" autoComplete="current-password" required />
+      <Field label="Mật khẩu hiện tại" name="currentPassword" type="password" autoComplete="current-password" placeholder="Nhập mật khẩu hiện tại" required />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field
           label="Mật khẩu mới"
           name="newPassword"
           type="password"
+          placeholder="Nhập mật khẩu mới"
           autoComplete="new-password"
           minLength={8}
           maxLength={PASSWORD_MAX_LENGTH}
@@ -189,6 +190,7 @@ export function PasswordForm() {
           label="Xác nhận mật khẩu mới"
           name="confirmPassword"
           type="password"
+          placeholder="Nhập lại mật khẩu mới"
           autoComplete="new-password"
           minLength={8}
           maxLength={PASSWORD_MAX_LENGTH}

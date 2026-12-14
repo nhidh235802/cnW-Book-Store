@@ -29,12 +29,12 @@ function WishlistItem({ book, onRemove }: { book: Book; onRemove: () => void }) 
       <Link href={`/books/${book.slug}`} className="w-20 shrink-0">
         <BookCover title={book.title} authorName={book.authorName} cover={book.cover} image={book.coverUrl} />
       </Link>
-      <div className="flex flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col break-words">
         <Link href={`/books/${book.slug}`} className="font-serif text-lg leading-tight hover:underline">
           {book.title}
         </Link>
         <p className="mt-2 text-sm font-semibold">{formatPrice(book.price)}</p>
-        <div className="mt-auto flex items-center gap-3 pt-3">
+        <div className="mt-auto flex flex-wrap items-center gap-3 pt-3">
           <Button size="sm" onClick={handleMoveToCart} disabled={soldOut || moving}>
             {soldOut ? "Hết hàng" : moving ? "Đang chuyển…" : "Chuyển vào giỏ hàng"}
           </Button>
@@ -70,7 +70,7 @@ export function WishlistList() {
   }
 
   return (
-    <ul className="grid gap-4 md:grid-cols-2">
+    <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
       {wishlist.books.map((book) => (
         <WishlistItem key={book.id} book={book} onRemove={() => wishlist.remove(book.id)} />
       ))}

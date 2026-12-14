@@ -4,7 +4,6 @@ import {
   Delete,
   Get,
   Param,
-  ParseUUIDPipe,
   Post,
   Put,
   Query,
@@ -16,6 +15,7 @@ import type { Request } from 'express';
 import { AuditService } from '../../audit/audit.service';
 import { CurrentUser, type AuthUser } from '../../common/decorators/current-user.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
+import { ParseIdPipe } from '../../common/ids';
 import { ApiAuth, ApiData, ApiErrors, ApiPaged, E } from '../../common/swagger/api-docs';
 import { UserRole } from '../../entities';
 import {
@@ -33,7 +33,7 @@ import {
 } from './admin-taxonomy.dto';
 import { AdminTaxonomyService } from './admin-taxonomy.service';
 
-const uuidPipe = new ParseUUIDPipe({ errorHttpStatusCode: 422 });
+const uuidPipe = new ParseIdPipe({ errorHttpStatusCode: 422 });
 
 /** Giá trị ghi vào audit: bỏ id, thời gian và số đếm dẫn xuất. */
 const auditValues = (row: object) => {

@@ -18,6 +18,7 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+import { IsId } from '../../common/ids';
 import { PageQueryDto } from '../../common/dto/page.dto';
 import { BookStatus } from '../../entities';
 
@@ -48,7 +49,7 @@ export class AdminBookQueryDto extends PageQueryDto {
 
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()
-  @IsUUID()
+  @IsId()
   authorId?: string;
 
   @ApiPropertyOptional({ format: 'uuid' })
@@ -149,7 +150,7 @@ export class SaveBookDto {
   @IsOptional()
   @IsArray()
   @ArrayMaxSize(10)
-  @IsUUID(undefined, { each: true })
+  @IsId({ each: true })
   authorIds?: string[];
 
   @ApiPropertyOptional({ type: [String], description: 'Danh sách id danh mục' })

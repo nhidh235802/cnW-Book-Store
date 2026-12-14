@@ -142,13 +142,13 @@ function PasswordForm() {
         <Form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid gap-x-5 gap-y-4 md:grid-cols-3">
             <Field label="Current password" error={errors.currentPassword}>
-              <Input type="password" autoComplete="current-password" {...form.field('currentPassword')} />
+              <Input type="password" autoComplete="current-password" placeholder="Enter current password" {...form.field('currentPassword')} />
             </Field>
             <Field label="New password" error={errors.newPassword}>
-              <Input type="password" autoComplete="new-password" {...form.field('newPassword')} />
+              <Input type="password" autoComplete="new-password" placeholder="Enter new password" {...form.field('newPassword')} />
             </Field>
             <Field label="Confirm new password" error={errors.confirmPassword}>
-              <Input type="password" autoComplete="new-password" {...form.field('confirmPassword')} />
+              <Input type="password" autoComplete="new-password" placeholder="Re-enter new password" {...form.field('confirmPassword')} />
             </Field>
           </div>
           <FormError message={error} />

@@ -19,7 +19,7 @@ import type { returnDetailLoader } from '../loaders'
 import type { ReturnDetail, ReturnItem } from '../types'
 
 const ITEM_COLUMNS: Column<ReturnItem>[] = [
-  { key: 'book', header: 'Book', render: (item) => <span className="font-medium">{item.title}</span> },
+  { key: 'book', header: 'Book', className: 'max-md:min-w-44', render: (item) => <span className="font-medium">{item.title}</span> },
   { key: 'unit', header: 'Unit price', render: (item) => formatCurrency(item.unitPrice) },
   { key: 'qty', header: 'Quantity', render: (item) => item.quantity },
   { key: 'line', header: 'Line total', render: (item) => formatCurrency(item.lineTotal) },
@@ -53,7 +53,7 @@ export function ReturnDetailPage() {
           </Card>
 
           <Card>
-            <CardHeader title="Returned items" aside="The whole order is returned" />
+            <CardHeader title="Returned items" aside="The whole order is returned" className="flex-wrap" />
             <DataTable columns={ITEM_COLUMNS} rows={request.items} getRowKey={(item) => item.bookId} />
           </Card>
 

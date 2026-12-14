@@ -17,6 +17,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
+import { IsId } from '../../common/ids';
 import { PageQueryDto } from '../../common/dto/page.dto';
 
 const SLUG_RULE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -124,7 +125,7 @@ export class SavePublisherDto {
 
 export class TaxonomyBulkActionDto {
   @ApiProperty({ type: [String], minItems: 1, maxItems: 100 })
-  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100) @ArrayUnique() @IsUUID('all', { each: true })
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100) @ArrayUnique() @IsId({ each: true })
   ids: string[];
 
   // Categories and authors have no active/inactive column in the current schema.

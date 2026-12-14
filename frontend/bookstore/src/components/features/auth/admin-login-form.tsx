@@ -60,7 +60,7 @@ export function AdminLoginForm({ next }: { next: string | null }) {
   return (
     <form onSubmit={handleSubmit} className="space-y-4" noValidate>
       <Field label="Email" name="email" type="email" autoComplete="username" placeholder="admin@example.com" />
-      <Field label="Password" name="password" type="password" autoComplete="current-password" />
+      <Field label="Password" name="password" type="password" autoComplete="current-password" placeholder="Enter your password" />
       {error && <p className="text-xs text-[#9a3a2a]">{error}</p>}
       <Button type="submit" size="lg" className="w-full" disabled={submitting}>
         {submitting ? "Signing in…" : "Sign in as admin"}

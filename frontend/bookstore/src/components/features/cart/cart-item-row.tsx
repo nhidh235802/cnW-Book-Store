@@ -125,8 +125,8 @@ export function CartItemRow({ item, onQuantityChange, onSelectedChange, onRemove
       <Link href={`/books/${item.slug}`} className="w-20 shrink-0">
         <BookCover title={item.title} authorName="" cover={item.cover} image={item.coverUrl} />
       </Link>
-      <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
+      <div className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 break-words">
           <Link href={`/books/${item.slug}`} className="font-serif text-lg leading-tight hover:underline">
             {item.title}
           </Link>
@@ -143,9 +143,9 @@ export function CartItemRow({ item, onQuantityChange, onSelectedChange, onRemove
           </div>
           {item.warning && <p className="mt-1 text-xs text-[#9a3a2a]">{CART_WARNINGS[item.warning]}</p>}
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:shrink-0 sm:flex-nowrap">
           <QuantityStepper value={item.quantity} onChange={onQuantityChange} disabled={disabled} />
-          <span className="w-24 text-right text-sm font-semibold">
+          <span className="text-right text-sm font-semibold sm:w-24">
             {formatPrice(item.lineSubtotal)}
           </span>
           <button

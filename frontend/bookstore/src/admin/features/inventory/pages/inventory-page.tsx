@@ -20,6 +20,7 @@ export function InventoryPage() {
     {
       key: 'book',
       header: 'Book',
+      className: 'max-md:min-w-52',
       render: (book) => <CellTitle title={book.title} subtitle={book.authorName} />,
     },
     { key: 'category', header: 'Category', render: (book) => book.categoryName },

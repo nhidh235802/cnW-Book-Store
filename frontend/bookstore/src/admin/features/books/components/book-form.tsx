@@ -67,7 +67,8 @@ export function BookForm({ book, options, submitLabel, pending, error, onSubmit 
       <Form onSubmit={handleSubmit} className="space-y-5">
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="space-y-5">
-            <Card>
+            {/* overflow-visible: the category and author lists open past the card. */}
+            <Card className="overflow-visible">
               <CardHeader title="Book information" />
               <CardBody className="space-y-4">
                 <Field label="Title" required error={errors.title}>

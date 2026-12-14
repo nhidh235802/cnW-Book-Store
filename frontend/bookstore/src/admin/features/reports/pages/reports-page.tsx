@@ -29,7 +29,7 @@ type RankedBestSeller = BestSeller & { rank: number }
 
 const BEST_SELLER_COLUMNS: Column<RankedBestSeller>[] = [
   { key: 'rank', header: '#', className: 'w-12', render: (book) => book.rank },
-  { key: 'book', header: 'Book', render: (book) => <span className="font-medium">{book.title}</span> },
+  { key: 'book', header: 'Book', className: 'max-md:min-w-44', render: (book) => <span className="font-medium">{book.title}</span> },
   { key: 'units', header: 'Units sold', align: 'right', render: (book) => formatNumber(book.quantitySold) },
   { key: 'revenue', header: 'Revenue', align: 'right', render: (book) => formatCurrency(book.revenue) },
 ]

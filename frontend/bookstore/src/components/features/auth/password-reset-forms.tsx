@@ -29,7 +29,7 @@ export function ForgotPasswordForm() {
         router.push(`/reset-password?email=${encodeURIComponent(email)}`);
       }}
     >
-      <Field label="Email" name="email" type="email" autoComplete="email" required />
+      <Field label="Email" name="email" type="email" autoComplete="email" placeholder="ban@example.com" required />
     </SimpleRequestForm>
   );
 }
@@ -49,12 +49,13 @@ export function ResetPasswordForm() {
         await resetPassword(text("email").trim(), text("otp").trim(), text("password"));
       }}
     >
-      <Field label="Email" name="email" type="email" autoComplete="email" defaultValue={email} required />
+      <Field label="Email" name="email" type="email" autoComplete="email" placeholder="ban@example.com" defaultValue={email} required />
       <Field
         label="Mã đặt lại"
         name="otp"
         inputMode="numeric"
         autoComplete="one-time-code"
+        placeholder="123456"
         pattern="[0-9]{6}"
         maxLength={6}
         hint="Mã gồm sáu chữ số chúng tôi đã gửi qua email."
@@ -64,6 +65,7 @@ export function ResetPasswordForm() {
         label="Mật khẩu mới"
         name="password"
         type="password"
+        placeholder="Nhập mật khẩu mới"
         autoComplete="new-password"
         minLength={8}
         maxLength={PASSWORD_MAX_LENGTH}
@@ -74,6 +76,7 @@ export function ResetPasswordForm() {
         label="Xác nhận mật khẩu"
         name="confirm"
         type="password"
+        placeholder="Nhập lại mật khẩu mới"
         autoComplete="new-password"
         minLength={8}
         maxLength={PASSWORD_MAX_LENGTH}

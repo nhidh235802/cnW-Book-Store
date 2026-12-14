@@ -20,6 +20,7 @@ import {
   Min,
   ValidateIf,
 } from 'class-validator';
+import { IsId } from '../common/ids';
 import { PageQueryDto } from '../common/dto/page.dto';
 import {
   ComplaintStatus,
@@ -32,7 +33,7 @@ import {
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 export class MemberIdDto {
-  @ApiProperty({ format: 'uuid' }) @IsUUID() id: string;
+  @ApiProperty({ format: 'uuid' }) @IsId() id: string;
 }
 export class BookIdDto {
   @ApiProperty({ format: 'uuid' }) @IsUUID() bookId: string;

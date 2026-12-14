@@ -17,7 +17,7 @@ import type { orderDetailLoader } from '../loaders'
 import type { OrderItem } from '../types'
 
 const ITEM_COLUMNS: Column<OrderItem>[] = [
-  { key: 'book', header: 'Book', render: (item) => <span className="font-medium">{item.title}</span> },
+  { key: 'book', header: 'Book', className: 'max-md:min-w-44', render: (item) => <span className="font-medium">{item.title}</span> },
   { key: 'unit', header: 'Unit price', render: (item) => formatCurrency(item.unitPrice) },
   { key: 'qty', header: 'Quantity', render: (item) => item.quantity },
   { key: 'line', header: 'Line total', render: (item) => formatCurrency(item.lineTotal) },

@@ -100,7 +100,7 @@ interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, 'chi
 export function Select({ options, placeholder, className, ...props }: SelectProps) {
   return (
     <div className="relative">
-      <select className={cn(CONTROL_CLASSES, 'h-10 appearance-none pr-9', className)} {...props}>
+      <select className={cn(CONTROL_CLASSES, 'h-10 appearance-none rounded-lg pr-9', className)} {...props}>
         {placeholder !== undefined && <option value="">{placeholder}</option>}
         {options.map((option) => (
           <option key={option.value} value={option.value}>

@@ -22,6 +22,14 @@ const items: { href: string; label: string; icon: IconName }[] = [
 
 const linkStyles = "flex items-center gap-3 rounded-[3px] px-3 py-2 text-sm whitespace-nowrap transition-colors";
 
+/** On narrow screens the links scroll sideways: bring the current one into view. */
+function revealInNav(link: HTMLAnchorElement | null) {
+  const nav = link?.parentElement;
+  if (!link || !nav) return;
+  const offset = link.getBoundingClientRect().left - nav.getBoundingClientRect().left;
+  nav.scrollLeft += offset - (nav.clientWidth - link.offsetWidth) / 2;
+}
+
 /** Links without active state; Suspense fallback while the pathname resolves. */
 export function AccountNavLinks({ pathname = "" }: { pathname?: string }) {
   return (
@@ -32,6 +40,8 @@ export function AccountNavLinks({ pathname = "" }: { pathname?: string }) {
           <Link
             key={item.href}
             href={item.href}
+            ref={active ? revealInNav : undefined}
+            aria-current={active ? "page" : undefined}
             className={cn(linkStyles, active ? "bg-surface font-medium shadow-sm" : "text-muted hover:text-foreground")}
           >
             <Icon name={item.icon} size={15} />

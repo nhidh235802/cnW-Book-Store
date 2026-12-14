@@ -84,7 +84,7 @@ export function BankAccounts({ accounts }: { accounts: BankAccount[] }) {
             <div className="mb-3 flex items-center justify-between">
               <h2 className="font-serif text-lg">{account.bankName}</h2>
               {account.isDefault && (
-                <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-medium">Mặc định</span>
+                <span className="shrink-0 rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-medium whitespace-nowrap">Mặc định</span>
               )}
             </div>
             <p className="text-sm font-medium">{account.accountNumber}</p>

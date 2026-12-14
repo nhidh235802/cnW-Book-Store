@@ -39,7 +39,7 @@ async function OrderDetailPageContent({ params }: { params: PageProps<"/account/
       </div>
       <p className="-mt-4 mb-8 text-sm text-muted">Đặt ngày {formatDate(order.date)}</p>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="space-y-6">
           {returnRequest && <ReturnPanel request={returnRequest} bankAccounts={bankAccounts} />}
           {(order.canComplete || order.canRequestReturn) && (
@@ -57,7 +57,7 @@ async function OrderDetailPageContent({ params }: { params: PageProps<"/account/
                 <div className="w-14 shrink-0">
                   <BookCover title={item.title} authorName="" cover={item.cover} image={item.coverUrl} />
                 </div>
-                <div className="flex-1">
+                <div className="min-w-0 flex-1 break-words">
                   <p className="font-serif">{item.title}</p>
                   <p className="text-xs text-muted">Số lượng: {item.quantity}</p>
                 </div>

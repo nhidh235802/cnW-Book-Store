@@ -32,13 +32,13 @@ export function Pagination({ page, pageSize, total, noun, onPageChange, onPageSi
   const to = Math.min(page * pageSize, total)
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line px-6 py-3">
+    <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line px-4 py-3 sm:px-6">
       <p className="text-[13px] text-ink-muted">
         Showing {from}–{to} of {total} {noun}
       </p>
 
-      <div className="flex items-center gap-4">
-        <label className="flex items-center gap-2 text-[13px] text-ink-muted">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <label className="flex shrink-0 items-center gap-2 text-[13px] text-ink-muted">
           Per page
           <Select
             className="h-9 w-20"
@@ -48,7 +48,7 @@ export function Pagination({ page, pageSize, total, noun, onPageChange, onPageSi
           />
         </label>
 
-        <nav aria-label="Pagination" className="flex items-center gap-1">
+        <nav aria-label="Pagination" className="flex flex-wrap items-center gap-1">
           <PageButton label="Previous page" disabled={page <= 1} onClick={() => onPageChange(page - 1)}>
             <ChevronLeft className="size-4" />
           </PageButton>

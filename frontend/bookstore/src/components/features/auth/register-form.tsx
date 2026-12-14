@@ -78,19 +78,20 @@ export function RegisterForm() {
   return (
     <form ref={formRef} onSubmit={handleSubmit} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Tên" name="firstName" autoComplete="given-name" required />
-        <Field label="Họ" name="lastName" autoComplete="family-name" required />
+        <Field label="Tên" name="firstName" autoComplete="given-name" placeholder="An" required />
+        <Field label="Họ" name="lastName" autoComplete="family-name" placeholder="Nguyễn" required />
       </div>
-      <Field label="Email" name="email" type="email" autoComplete="email" required />
+      <Field label="Email" name="email" type="email" autoComplete="email" placeholder="ban@example.com" required />
       <Field
         label="Mật khẩu"
         name="password"
         type="password"
         autoComplete="new-password"
+        placeholder="Nhập mật khẩu"
         hint={PASSWORD_HINT}
         required
       />
-      <Field label="Xác nhận mật khẩu" name="confirm" type="password" autoComplete="new-password" required />
+      <Field label="Xác nhận mật khẩu" name="confirm" type="password" autoComplete="new-password" placeholder="Nhập lại mật khẩu" required />
       <label className="flex items-start gap-2 text-xs text-muted">
         <input type="checkbox" name="agreeTerms" className="mt-0.5 accent-foreground" required />
         <span>

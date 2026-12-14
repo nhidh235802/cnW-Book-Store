@@ -15,6 +15,7 @@ import {
   Min,
   MinLength,
 } from 'class-validator';
+import { IsId } from '../../common/ids';
 import { PageQueryDto } from '../../common/dto/page.dto';
 
 const trim = ({ value }: { value: unknown }) =>
@@ -60,7 +61,7 @@ export class BookQueryDto extends PageQueryDto {
   @Transform(uuidList)
   @IsArray()
   @ArrayNotEmpty()
-  @IsUUID('all', { each: true })
+  @IsId({ each: true })
   authorId?: string[];
   @ApiPropertyOptional({ type: [String], description: 'UUID hoặc danh sách UUID phân tách bằng dấu phẩy; khớp bất kỳ mục nào.' })
   @IsOptional()

@@ -75,13 +75,16 @@ function PromotionEditorForm({ promotion, onClose }: Omit<PromotionEditorProps, 
 
         <Field label="Discount" error={errors.discountValue}>
           <div className="flex gap-2">
-            <Select
-              className="w-40"
-              aria-label="Discount type"
-              options={DISCOUNT_TYPE_OPTIONS}
-              disabled={locked}
-              {...form.field('discountType')}
-            />
+            {/* Keeps its width: the amount input next to it would otherwise squeeze it on phones. */}
+            <div className="shrink-0">
+              <Select
+                className="w-40"
+                aria-label="Discount type"
+                options={DISCOUNT_TYPE_OPTIONS}
+                disabled={locked}
+                {...form.field('discountType')}
+              />
+            </div>
             <Input
               type="number"
               min={1}
