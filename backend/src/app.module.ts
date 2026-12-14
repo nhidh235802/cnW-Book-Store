@@ -23,6 +23,7 @@ import { ContentModule } from './content/content.module';
 import { MemberModule } from './member/member.module';
 import { PaymentsModule } from './payments/payments.module';
 import { OrderJobsModule } from './order-jobs/order-jobs.module';
+import { ChatbotModule } from './chatbot/chatbot.module';
 
 @Module({
   imports: [
@@ -62,6 +63,7 @@ import { OrderJobsModule } from './order-jobs/order-jobs.module';
     AdminModule,
     ContentModule,
     MemberModule,
+    ChatbotModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ClientThrottlerGuard }],
 })

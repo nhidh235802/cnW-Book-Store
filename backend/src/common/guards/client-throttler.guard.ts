@@ -11,10 +11,16 @@ type IncomingRequest = {
 const digest = (value: string) => createHash('sha256').update(value).digest();
 
 /** Đúng là server frontend gửi (biết INTERNAL_API_KEY). Chưa đặt key thì không tin ai. */
-function fromFrontend(req: IncomingRequest) {
+export function fromFrontend(req: IncomingRequest) {
   const expected = process.env.INTERNAL_API_KEY?.trim();
   const given = req.headers['x-internal-key'];
   return !!expected && typeof given === 'string' && timingSafeEqual(digest(given), digest(expected));
+}
+
+/** IP thật của khách: header `x-client-ip` nếu do frontend gửi (đúng key), ngược lại IP kết nối. */
+export function clientIp(req: IncomingRequest & { ip?: string }) {
+  const ip = req.headers['x-client-ip'];
+  return fromFrontend(req) && typeof ip === 'string' && isIP(ip) ? ip : (req.ip ?? 'unknown');
 }
 
 /**

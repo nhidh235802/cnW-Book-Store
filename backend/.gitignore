@@ -61,3 +61,6 @@ report.[0-9]*.[0-9]*.[0-9]*.[0-9]*.json
 
 # Ảnh bìa sách sinh cục bộ bởi supabase/data/generate_covers.py (tái tạo được)
 supabase/data/covers/
+
+# Tài liệu nghiệp vụ nội bộ
+NghiepVu.md
